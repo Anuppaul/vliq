@@ -304,6 +304,7 @@ export const LiquidEffect = GObject.registerClass({
   // ApplicationManager notice an inner re-render and repair the outer.
   declare private _recaptureSerial: number;
   // See setLiveGeometryHook().
+  declare private _cleanedUp: boolean;
   declare private _liveGeometryHook: (() => void) | null;
   declare private _inLiveGeometry: boolean;
 
@@ -337,6 +338,7 @@ export const LiquidEffect = GObject.registerClass({
     this._owner = owner ?? '?';
     this._diagOwnerLabel = '';
 
+    this._cleanedUp = false;
     this._shadersLoaded = false;
         this._shadersFailed = false;
         this._pipelineFailures = 0;
@@ -397,6 +399,8 @@ export const LiquidEffect = GObject.registerClass({
     try {
       await this._pipelines.load(this._extensionPath);
 
+      if (this._cleanedUp) return;
+
       this._shadersLoaded = true;
 
       const elapsedMs = (GLib.get_monotonic_time() - diagStart) / 1000;
@@ -411,6 +415,7 @@ export const LiquidEffect = GObject.registerClass({
       actor?.queue_redraw();
       actor?.get_parent()?.queue_redraw();
     } catch (e) {
+      if (this._cleanedUp) return;
       this._shadersFailed = true;
       this._logger?.error(`[Liquid Glass] Failed to load shaders asynchronously: ${e}`);
     }
@@ -1152,6 +1157,8 @@ export const LiquidEffect = GObject.registerClass({
 
   // ─── Public API (compatible with the previous ShaderEffect-based interface) ──
   cleanup(): void {
+    if (this._cleanedUp) return;
+    this._cleanedUp = true;
     // Drop the manager's closure before anything else: it captures the
     // manager, its actors and its settings, and a paint can still arrive
     // while the rest of this teardown runs.
