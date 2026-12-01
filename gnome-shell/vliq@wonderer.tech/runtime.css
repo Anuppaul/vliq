@@ -3042,3 +3042,26 @@
 #panel.vliq-status-ink-dark #panelActivities .workspace-dot {
     background-color: #19171D !important;
 }
+
+/* Restore direct native status cluster selectors without removing panel workspace rules. */
+#panel .vliq-status-ink-light,
+#panel .vliq-status-ink-light StIcon,
+#panel .vliq-status-ink-light .system-status-icon,
+#panel .vliq-status-ink-light StLabel,
+#panel .vliq-status-ink-light:hover StIcon,
+#panel .vliq-status-ink-light:focus StIcon,
+#panel .vliq-status-ink-light:active StIcon,
+#panel .vliq-status-ink-light:checked StIcon {
+    color: #F9F6F2 !important;
+}
+
+#panel .vliq-status-ink-dark,
+#panel .vliq-status-ink-dark StIcon,
+#panel .vliq-status-ink-dark .system-status-icon,
+#panel .vliq-status-ink-dark StLabel,
+#panel .vliq-status-ink-dark:hover StIcon,
+#panel .vliq-status-ink-dark:focus StIcon,
+#panel .vliq-status-ink-dark:active StIcon,
+#panel .vliq-status-ink-dark:checked StIcon {
+    color: #19171D !important;
+}
