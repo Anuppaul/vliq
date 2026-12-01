@@ -24,7 +24,7 @@ export class DisplayColorManager {
             toggleMode: true,
         });
         this._toggle = toggle;
-        toggle.connect('notify::checked', () => {
+        this._toggleId = toggle.connect('notify::checked', () => {
             if (this._syncing)
                 return;
             this._syncing = true;
@@ -92,12 +92,17 @@ export class DisplayColorManager {
 
     cleanup() {
         if (this._monitorsId) {
-            Main.layoutManager.disconnect(this._monitorsId);
+            try { Main.layoutManager.disconnect(this._monitorsId); } catch {}
             this._monitorsId = 0;
         }
         this._removeEffect();
         const toggle = this._toggle;
         this._toggle = null;
-        toggle?.destroy();
+        if (toggle && this._toggleId) {
+            try { toggle.disconnect(this._toggleId); } catch {}
+        }
+        this._toggleId = 0;
+        try { toggle?.menu?.actor?.destroy(); } catch {}
+        try { toggle?.destroy(); } catch {}
     }
 }
