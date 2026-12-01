@@ -40,7 +40,7 @@
     min-height: 0;
     padding: 0;
     margin: 0;
-    color: #f7f8fc;
+    color: #F9F6F2;
     background-color: transparent;
     icon-shadow: none;
 }
@@ -56,7 +56,7 @@
     padding: 0;
     margin: 0;
     border-radius: 999px;
-    color: #f7f8fc;
+    color: #F9F6F2;
     background-color: transparent !important;
     background-image: none !important;
     border: 0 !important;
@@ -185,7 +185,7 @@
 .vliq-orb-page-indicator {
     padding: 4px 8px;
     border-radius: 999px;
-    color: rgba(247, 248, 252, 0.92);
+    color: #F9F6F2;
     background-color: rgba(255, 255, 255, 0.085);
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow: none;
@@ -196,7 +196,7 @@
 .vliq-tooltip {
     padding: 6px 10px;
     border-radius: 999px;
-    color: #ffffff;
+    color: #F9F6F2;
     background-color: rgba(20, 22, 28, 0.92);
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow: 0 5px 18px 0 rgba(0, 0, 0, 0.30);
@@ -208,11 +208,11 @@
 /* Applied directly to ordinary StLabel/StEntry actors by SharedAdaptiveText.
  * Semantic selected/default/error/accent text is deliberately excluded. */
 .vliq-shared-text-light {
-    color: #f7f8fc !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-shared-text-dark {
-    color: #17191f !important;
+    color: #19171D !important;
 }
 
 /* PopupGlassManager keeps the original GNOME menu.box as the content layer.
@@ -593,13 +593,13 @@
 .vliq-taskbar-preview-title,
 .vliq-taskbar-preview-empty,
 .vliq-taskbar-preview-extra {
-    color: #ffffff;
+    color: #F9F6F2;
     font-size: 11px;
 }
 .vliq-taskbar-preview-close {
     padding: 2px;
     border-radius: 6px;
-    color: #ffffff;
+    color: #F9F6F2;
     background-color: transparent;
     border: 0;
     box-shadow: none;
@@ -610,7 +610,7 @@
 }
 
 #panel.vliq-bottom-taskbar .vliq-taskbar-launcher-icon {
-    color: #ffffff;
+    color: #F9F6F2;
 }
 
 /* Keep ONLY the native GNOME Date/Clock white in Bottom Taskbar.
@@ -797,23 +797,23 @@
 .vliq-native-notification-glass.vliq-notification-text-light,
 .vliq-native-notification-glass.vliq-notification-text-light StLabel,
 .vliq-native-notification-glass.vliq-notification-text-light StIcon {
-    color: rgba(248, 249, 253, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-native-notification-glass.vliq-notification-text-dark,
 .vliq-native-notification-glass.vliq-notification-text-dark StLabel,
 .vliq-native-notification-glass.vliq-notification-text-dark StIcon {
-    color: rgba(23, 25, 31, 0.95) !important;
+    color: #19171D !important;
 }
 
 .vliq-native-notification-glass.vliq-notification-text-light .message-header,
 .vliq-native-notification-glass.vliq-notification-text-light .event-time {
-    color: rgba(248, 249, 253, 0.66) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-native-notification-glass.vliq-notification-text-dark .message-header,
 .vliq-native-notification-glass.vliq-notification-text-dark .event-time {
-    color: rgba(23, 25, 31, 0.64) !important;
+    color: #19171D !important;
 }
 
 /* Keep controls native, but don't let their theme card/shadow compete with
@@ -1282,7 +1282,7 @@
     background-image: none !important;
     border-color: transparent !important;
     box-shadow: none !important;
-    color: rgba(248, 249, 253, 0.98) !important;
+    color: #F9F6F2 !important;
 }
 
 #overviewGroup .window-close.vliq-window-close-shared-glass StIcon {
@@ -1328,7 +1328,7 @@
     border: 1px solid rgba(255, 255, 255, 0.20) !important;
     border-radius: 14px !important;
     box-shadow: none !important;
-    color: #f7f8fc !important;
+    color: #F9F6F2 !important;
     font-weight: 500;
     padding: 7px 13px;
 }
@@ -1341,11 +1341,11 @@
 }
 
 #overviewGroup .window-caption.vliq-window-caption-text-dark {
-    color: #17191f !important;
+    color: #19171D !important;
 }
 
 #overviewGroup .window-caption.vliq-window-caption-text-light {
-    color: #f7f8fc !important;
+    color: #F9F6F2 !important;
 }
 
 /* Workspace switcher strip ---------------------------------------------- */
@@ -1461,7 +1461,7 @@
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light StLabel,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light StIcon,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .message-media-control {
-    color: rgba(248, 249, 253, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .day-label,
@@ -1469,14 +1469,14 @@
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .event-placeholder,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .world-clocks-timezone,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .message-header {
-    color: rgba(248, 249, 253, 0.66) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark StLabel,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark StIcon,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .message-media-control {
-    color: rgba(23, 25, 31, 0.95) !important;
+    color: #19171D !important;
 }
 
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .day-label,
@@ -1484,7 +1484,7 @@
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .event-placeholder,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .world-clocks-timezone,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .message-header {
-    color: rgba(23, 25, 31, 0.64) !important;
+    color: #19171D !important;
 }
 
 /* Month navigation is a control layer inside the nested calendar card. */
@@ -1519,11 +1519,11 @@
 }
 
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .calendar-day {
-    color: rgba(248, 249, 253, 0.91) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .calendar-day {
-    color: rgba(23, 25, 31, 0.90) !important;
+    color: #19171D !important;
 }
 
 .vliq-liquid-popup-content.datemenu-popover .calendar-day:hover,
@@ -1776,25 +1776,25 @@
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light StLabel,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light StIcon {
-    color: rgba(248, 249, 253, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light .quick-toggle-subtitle,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light .device-subtitle,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light .subtitle {
-    color: rgba(248, 249, 253, 0.68) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark StLabel,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark StIcon {
-    color: rgba(23, 25, 31, 0.95) !important;
+    color: #19171D !important;
 }
 
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark .quick-toggle-subtitle,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark .device-subtitle,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark .subtitle {
-    color: rgba(23, 25, 31, 0.66) !important;
+    color: #19171D !important;
 }
 
 /* Interaction sheen changes polarity with the material below it instead of
@@ -1921,12 +1921,12 @@
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .device-subtitle,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .popup-menu-icon,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .popup-menu-ornament {
-    color: rgba(248, 249, 253, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .header .subtitle,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .device-subtitle {
-    color: rgba(248, 249, 253, 0.68) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark,
@@ -1940,12 +1940,12 @@
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark .device-subtitle,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark .popup-menu-icon,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark .popup-menu-ornament {
-    color: rgba(23, 25, 31, 0.95) !important;
+    color: #19171D !important;
 }
 
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark .header .subtitle,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark .device-subtitle {
-    color: rgba(23, 25, 31, 0.66) !important;
+    color: #19171D !important;
 }
 
 /* Match the expanded list to the Quick Settings tile palette. */
@@ -2127,13 +2127,13 @@
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-light,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-light StLabel.hint-text,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-light .search-entry-icon {
-    color: #f7f8fc !important;
+    color: #F9F6F2 !important;
 }
 
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-dark,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-dark StLabel.hint-text,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-dark .search-entry-icon {
-    color: #17191f !important;
+    color: #19171D !important;
 }
 
 .vliq-spotlight-layer {
@@ -2226,13 +2226,13 @@
     border: 0 !important;
     border-radius: 18px !important;
     box-shadow: inset 0 0 0 1px rgba(255,255,255,0.20) !important;
-    color: #20252e !important;
+    color: #19171D !important;
 }
 .vliq-global-milky .popup-menu-content.quick-settings StLabel,
 .vliq-global-milky .popup-menu-content.datemenu-popover StLabel,
 .vliq-native-css.vliq-native-css-dark.vliq-global-milky .popup-menu-content.quick-settings StLabel,
 .vliq-native-css.vliq-native-css-dark.vliq-global-milky .popup-menu-content.datemenu-popover StLabel {
-    color: #20252e !important;
+    color: #19171D !important;
 }
 
 /* Fixed Milky expanded Quick Settings menus.
@@ -2250,7 +2250,7 @@
     border: 0 !important;
     border-radius: 16px !important;
     box-shadow: inset 0 0 0 1px rgba(255,255,255,0.20) !important;
-    color: #20252e !important;
+    color: #19171D !important;
 }
 /* The container only positions/animates the native menu; it must not
  * introduce a second opaque plate or dark GNOME theme background. */
@@ -2269,7 +2269,7 @@
 .vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .popup-inactive-menu-item,
 .vliq-native-css.vliq-global-milky .quick-toggle-menu StLabel,
 .vliq-native-css.vliq-global-milky .quick-toggle-menu StIcon {
-    color: #20252e !important;
+    color: #19171D !important;
 }
 /* Preserve GNOME's active/accent identification, list focus and click flow. */
 .vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StLabel,
@@ -2315,7 +2315,7 @@
 .vliq-global-milky .vliq-milky-osd StIcon,
 .vliq-global-milky .vliq-liquid-popup-content StLabel,
 .vliq-global-milky .vliq-liquid-popup-content StIcon {
-    color: #20252e !important;
+    color: #19171D !important;
 }
 /* The fixed white Milky background always uses the dark selected color. */
 .vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,
@@ -2465,7 +2465,7 @@
     border: 1px solid rgba(255, 255, 255, 0.16) !important;
     border-radius: 16px !important;
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.055) !important;
-    color: #f7f8fc !important;
+    color: #F9F6F2 !important;
 }
 .search-entry.vliq-spotlight-glass-entry:focus,
 .vliq-global-milky .search-entry.vliq-spotlight-glass-entry:focus {
@@ -2480,7 +2480,7 @@
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-light StLabel.hint-text,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-dark .search-entry-icon,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-light .search-entry-icon {
-    color: rgba(246, 248, 252, 0.94) !important;
+    color: #F9F6F2 !important;
 }
 /* Keep results as a distinct, modestly rounded card; never allow the
  * search entry's dark CSS to style the independent App Grid search. */
@@ -2501,7 +2501,7 @@
     border: 1px solid rgba(255, 255, 255, 0.16) !important;
     border-radius: 16px !important;
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.055) !important;
-    color: rgba(246, 248, 252, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result,
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result-content,
@@ -2510,18 +2510,18 @@
     background-image: none !important;
     border: 0 !important;
     box-shadow: none !important;
-    color: rgba(246, 248, 252, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result-title,
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result-title StLabel,
 .vliq-spotlight-card .vliq-spotlight-results .vliq-spotlight-empty,
 .vliq-global-milky .vliq-spotlight-card .vliq-spotlight-results .list-search-result-title {
-    color: rgba(246, 248, 252, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result-description,
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result-description StLabel,
 .vliq-global-milky .vliq-spotlight-card .vliq-spotlight-results .list-search-result-description {
-    color: rgba(199, 204, 215, 0.82) !important;
+    color: #F9F6F2 !important;
 }
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result:hover,
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result:focus,
@@ -2550,7 +2550,7 @@
     background-color: rgba(230, 234, 241, 0.96) !important;
     background-image: none !important;
     border-color: rgba(80, 90, 104, 0.18) !important;
-    color: #20252e !important;
+    color: #19171D !important;
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.32) !important;
 }
 .vliq-native-css #panel.vliq-three-islands .vliq-panel-island.vliq-panel-island-inactive {
@@ -2566,7 +2566,7 @@
 .vliq-native-css .quick-settings StLabel,
 .vliq-native-css .datemenu-popover StLabel,
 .vliq-native-css .modal-dialog StLabel {
-    color: #20252e !important;
+    color: #19171D !important;
 }
 /* Respect GNOME's Dark Style without introducing an extra VLIQ dark preset. */
 .vliq-native-css.vliq-native-css-dark #panel.vliq-three-islands #panelLeft.vliq-panel-island,
@@ -2581,14 +2581,14 @@
 .vliq-native-css.vliq-native-css-dark .message-banner {
     background-color: rgba(29, 31, 35, 0.97) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
-    color: #f5f7fb !important;
+    color: #F9F6F2 !important;
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.08) !important;
 }
 .vliq-native-css.vliq-native-css-dark .popup-menu-content StLabel,
 .vliq-native-css.vliq-native-css-dark .quick-settings StLabel,
 .vliq-native-css.vliq-native-css-dark .datemenu-popover StLabel,
 .vliq-native-css.vliq-native-css-dark .modal-dialog StLabel {
-    color: #f5f7fb !important;
+    color: #F9F6F2 !important;
 }
 /* Checked native tiles use GNOME's accent background, so their labels
  * and icons need the paired foreground in Light, Dark and Milky. */
@@ -2610,7 +2610,7 @@
 .vliq-global-milky #panel .panel-button,
 .vliq-global-milky #panel .panel-button StLabel,
 .vliq-global-milky #panel .clock {
-    color: #f4f6fa !important;
+    color: #F9F6F2 !important;
 }
 
 /* Bottom taskbar alone uses the requested white 60% material. */
@@ -2629,7 +2629,7 @@
 .vliq-global-milky #panel.vliq-bottom-taskbar .panel-button,
 .vliq-global-milky #panel.vliq-bottom-taskbar .panel-button StLabel,
 .vliq-global-milky #panel.vliq-bottom-taskbar .clock {
-    color: #20252e !important;
+    color: #19171D !important;
 }
 .vliq-native-css .datemenu-popover .calendar .calendar-day.calendar-today,
 .vliq-native-css.vliq-global-milky .datemenu-popover .calendar .calendar-day.calendar-today {
