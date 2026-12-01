@@ -2110,19 +2110,7 @@ export class LiquidGlassIntegration {
     _applyCardAppearanceStylesheet(
         state = this._readSharedCardAppearance()
     ) {
-        // Notifications and popup menus have dedicated filter actors. Generic
-        // Shell cards use their native card actor itself as the neutral white
-        // veil, which is paint-only and therefore does not add another blur
-        // pass or disturb layout.
-        const filterOpacity = Math.max(
-            0,
-            Math.min(0.20, state.filterOpacity ?? 0.05)
-        );
-        const barFilterOpacity = Math.min(
-            0.08,
-            filterOpacity * 0.6
-        );
-
+        // GPU surfaces own their optical tint; native wrappers stay clear.
         const dir = GLib.build_filenamev([
             GLib.get_user_cache_dir(),
             'vliq@wonderer.tech',
@@ -2221,9 +2209,7 @@ export class LiquidGlassIntegration {
             '  box-shadow: none !important;\n' +
             '}\n' +
             '.vliq-liquid-shell-card {\n' +
-            '  background-color: rgba(255,255,255,' +
-            filterOpacity.toFixed(3) +
-            ') !important;\n' +
+            '  background-color: transparent !important;\n' +
             '  background-image: none !important;\n' +
             '  box-shadow: none !important;\n' +
             '}\n' +
@@ -2248,9 +2234,7 @@ export class LiquidGlassIntegration {
             '.liquid-glass-transparent #dashtodockContainer,\n' +
             '.liquid-glass-transparent .dashtodock-box,\n' +
             '.liquid-glass-transparent .dash-background {\n' +
-            '  background-color: rgba(255,255,255,' +
-            barFilterOpacity.toFixed(3) +
-            ') !important;\n' +
+            '  background-color: transparent !important;\n' +
             '  background-image: none !important;\n' +
             '  box-shadow: none !important;\n' +
             '}\n' +
