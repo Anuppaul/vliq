@@ -309,12 +309,6 @@ export default class VLIQPreferences extends ExtensionPreferences {
             'Amount of white or custom tint mixed into the glass.',
             0, 100, 1
         );
-        addIntSpin(
-            glass, settings, 'glass-filter-opacity',
-            'White filter',
-            'Neutral veil above refraction and below native content.',
-            0, 20, 1
-        );
 
         const tint = new Adw.EntryRow({
             title: 'Tint color',
@@ -387,12 +381,6 @@ export default class VLIQPreferences extends ExtensionPreferences {
             dateMenu, settings, 'date-menu-glass-opacity',
             'Tint',
             'Date Menu tint strength only.',
-            0, 20, 1
-        );
-        addIntSpin(
-            dateMenu, settings, 'date-menu-glass-filter-opacity',
-            'White filter',
-            'Date Menu neutral white veil only.',
             0, 20, 1
         );
 
