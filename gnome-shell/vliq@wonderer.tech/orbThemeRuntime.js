@@ -2431,10 +2431,11 @@ export default class VLIQRuntime extends Extension {
             if (!actor || actor === global.window_group)
                 return;
 
-            if (
-                actor.get_name?.() ===
-                'dashtodockDashContainer'
-            ) {
+            const name = actor.get_name?.() ?? '';
+            if (name.startsWith('vliq-') || name.startsWith('lg-'))
+                return;
+
+            if (name === 'dashtodockDashContainer') {
                 found.push(actor);
                 return;
             }
