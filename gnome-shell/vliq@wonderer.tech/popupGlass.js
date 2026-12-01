@@ -282,7 +282,6 @@ class PopupGlassSurface {
         this._overviewSceneClone = null;
         this._overviewSceneSource = null;
         this._lastOverviewSceneGeometryKey = '';
-        this._filterLayer = null;
         this._effect = null;
 
         // Date Menu and Quick Settings share one nested multi-region
@@ -579,13 +578,6 @@ class PopupGlassSurface {
         effect.setBlurMethod?.(1);
         liquidBox.add_effect(effect);
 
-        const filterLayer = new St.Widget({
-            name: 'vliq-popup-white-filter',
-            style_class: 'vliq-glass-white-filter',
-            reactive: false,
-        });
-        root.add_child(filterLayer);
-
         let dateInnerRoot = null;
         let dateInnerLiquidBox = null;
         let dateInnerClone = null;
@@ -601,7 +593,7 @@ class PopupGlassSurface {
                 this._resolvePaintRoot();
 
             if (paintRoot) {
-                // Both material layers must remain BELOW the full native popup
+                // The single shader material must remain BELOW the full native popup
                 // paint root. QuickSettingsMenu wraps BoxPointer + overlay in
                 // an extra actor, unlike Date Menu; anchoring to BoxPointer
                 // alone put glass above Quick Settings content.
@@ -671,7 +663,6 @@ class PopupGlassSurface {
         this._overviewSceneClone = overviewSceneClone;
         this._overviewSceneSource = overviewSceneSource;
         this._lastOverviewSceneGeometryKey = '';
-        this._filterLayer = filterLayer;
         this._effect = effect;
         this._syncQuickFirstPaintFallback?.();
         this._dateInnerRoot = dateInnerRoot;
@@ -2135,34 +2126,6 @@ class PopupGlassSurface {
             }
         }
 
-        const filterOpacity = Math.max(
-            0,
-            Math.min(
-                0.20,
-                this._surfaceAdapter?.filterOpacityOverride ??
-                    profile.filterOpacity ??
-                    0.04
-            )
-        );
-        const filterBorder =
-            popupChrome?.filterBorder === false
-                ? 'border: none;'
-                : (
-                    'border: 1px solid rgba(255,255,255,' +
-                    Math.min(0.12, filterOpacity + 0.025).toFixed(3) +
-                    ');'
-                );
-
-        this._filterLayer?.set_style?.(
-            'background-color: rgba(255,255,255,' +
-            filterOpacity.toFixed(3) +
-            '); border-radius: ' +
-            Math.round(this._radius) +
-            'px; ' +
-            filterBorder +
-            ' box-shadow: none;'
-        );
-
         // Outer + nested Quick Settings now consume the same live
         // brightness/contrast/saturation values resolved above.
         this._root?.queue_redraw?.();
@@ -2688,37 +2651,6 @@ class PopupGlassSurface {
             this._lastScreenH = screenH;
         }
 
-        const filterUsesContentBounds =
-            this._surfaceAdapter?.filterUsesContentBounds === true;
-
-        const filterX =
-            filterUsesContentBounds
-                ? absX - monitorX
-                : glassX;
-        const filterY =
-            filterUsesContentBounds
-                ? absY - monitorY
-                : glassY;
-        const filterW =
-            filterUsesContentBounds
-                ? width
-                : glassW;
-        const filterH =
-            filterUsesContentBounds
-                ? height
-                : glassH;
-
-        this._vendor.setPositionIfChanged(
-            this._filterLayer,
-            filterX,
-            filterY
-        );
-        this._vendor.setSizeIfChanged(
-            this._filterLayer,
-            filterW,
-            filterH
-        );
-
         const appearanceProfile =
             this._surfaceAdapter?.appearanceProfile ??
             (this._isDateMenu ? 'dateMenu' : null);
@@ -2961,7 +2893,6 @@ class PopupGlassSurface {
         this._root = null;
         this._liquidBox = null;
         this._sceneManager = null;
-        this._filterLayer = null;
         this._effect = null;
         this._dateInnerRoot = null;
         this._dateInnerLiquidBox = null;
