@@ -170,3 +170,43 @@ assert.equal(banner.style, original, 'GPU allocation failure preserves native ba
 assert.equal(banner.classes.size, 0);
 assert.equal(notificationManager._materials.size, 0);
 console.log('Notification allocation rollback regression PASS');
+
+for (const name of ['panelGlass.js','popupGlass.js','notificationGlass.js','orbGlass.js',
+    'overviewCloseGlass.js','spotlightGlass.js','shellCards.js','overviewSearchGlass.js']) {
+    const code = await readFile(new URL(name, root), 'utf8');
+    assert.match(code, /(material|liquidBox)\.connect\?\.\('destroy', \(\) => effect\.cleanup\?\.\(\)\);\s*\1\.add_effect\(effect\)/,
+        name + ' must release effect registration and GPU resources on actor teardown');
+}
+const cleanupStart = effectSource.indexOf('    cleanup() {');
+const cleanupEnd = effectSource.indexOf('\n    /**', cleanupStart);
+const loadStart = effectSource.indexOf('    async _loadAllShadersAsync() {');
+const loadEnd = effectSource.indexOf('\n    /**', loadStart);
+assert.ok(cleanupStart >= 0 && cleanupEnd > cleanupStart && loadStart >= 0 && loadEnd > loadStart);
+let captureRemovals = 0, effectRemovals = 0, repaints = 0;
+const ResourceEffect = new Function('unregisterCaptureOwner','unregisterGlassEffect','GLib',
+    'return class {' + effectSource.slice(cleanupStart, cleanupEnd) +
+    effectSource.slice(loadStart, loadEnd) + '}')(
+    () => captureRemovals++, () => effectRemovals++, {get_monotonic_time: () => 1});
+for (let cycle = 0; cycle < 100; cycle++) {
+    let finishLoad, clears = 0;
+    const resource = Object.assign(new ResourceEffect(), {
+        _cleanedUp: false, _registeredCaptureTex: {}, _liveGeometryHook() {},
+        _pipelines: {load: () => new Promise(resolve => {finishLoad = resolve;}), clear() {clears++;}},
+        _material: {clear() {clears++;}}, _blur: {clear() {clears++;}},
+        _crop: {clear() {clears++;}}, _passes: {clear() {clears++;}}, _uniforms: {clear() {clears++;}},
+        queue_repaint() {repaints++;}, get_actor() {throw Error('stale actor access');},
+    });
+    const pending = resource._loadAllShadersAsync();
+    resource.cleanup();
+    resource.cleanup();
+    finishLoad();
+    await pending;
+    assert.equal(clears, 6);
+    assert.equal(resource._liveGeometryHook, null);
+    assert.equal(resource._registeredCaptureTex, null);
+    assert.notEqual(resource._shadersLoaded, true);
+}
+assert.equal(captureRemovals, 100);
+assert.equal(effectRemovals, 100);
+assert.equal(repaints, 0, 'late async shader completion must not repaint disposed actors');
+console.log('100-cycle effect teardown and asynchronous load regression PASS');
