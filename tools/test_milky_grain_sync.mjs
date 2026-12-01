@@ -71,12 +71,14 @@ state.milky=false;
 apply();
 assert.equal(loads.length,2);
 assert.ok(unloads.includes(oldPath));
-assert.ok(!host._cardCssSignature.includes('vliq-global-milky'));
+const liquidSignature = host._cardCssSignature;
+assert.ok(!liquidSignature.endsWith(buildMilkyAppearanceCss({milky:true})),
+    'Liquid mode must omit the fixed Milky material, not semantic accent selectors');
 theme.rejectNext=true;
 state.milky=true;
 apply();
 assert.equal(loads.length,2,'invalid CSS retains previously active theme');
-assert.equal(host._cardCssSignature.includes('vliq-global-milky'),false);
+assert.equal(host._cardCssSignature, liquidSignature, 'failed load retains exact previous stylesheet');
 apply();
 assert.equal(loads.length,3);
 methods._unloadCardAppearanceStylesheet.call(host);
