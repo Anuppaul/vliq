@@ -138,6 +138,7 @@ export class SharedAdaptiveTextManager {
         this._targets = new Map();
         this._styledActors = new Map();
         this._statusIconRoot = null;
+        this._statusClusterRoot = null;
 
         this._stageId = 0;
         this._lastTickUs = 0;
@@ -500,6 +501,11 @@ export class SharedAdaptiveTextManager {
             useDarkText = Boolean(milky || panel.has_style_class_name?.('vliq-system-dark-taskbar'));
         else if (milky)
             useDarkText = false;
+        const cluster = panel?.statusArea?.quickSettings ?? null;
+        if (this._statusClusterRoot !== cluster) {
+            this._clearStatusClusterPolarity();
+            this._statusClusterRoot = cluster;
+        }
         if (useDarkText === null || useDarkText === undefined)
             return;
         const wanted = useDarkText ? 'vliq-status-ink-dark' : 'vliq-status-ink-light';
@@ -508,6 +514,10 @@ export class SharedAdaptiveTextManager {
             root.remove_style_class_name(other);
         if (!root.has_style_class_name?.(wanted))
             root.add_style_class_name(wanted);
+        if (cluster?.has_style_class_name?.(other))
+            cluster.remove_style_class_name(other);
+        if (!cluster?.has_style_class_name?.(wanted))
+            cluster?.add_style_class_name?.(wanted);
     }
 
     _clearStatusIconPolarity() {
