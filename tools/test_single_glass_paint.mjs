@@ -72,3 +72,13 @@ for (const owner of ['vliq-popup', 'vliq-panel-local', 'dock', 'application']) {
     }
 }
 console.log('Raw capture fallback regression PASS');
+
+const preferences = await readFile(new URL('prefs.js', root), 'utf8');
+assert.doesNotMatch(preferences, /settings, '(?:date-menu-)?glass-filter-opacity'/,
+    'removed filter must not expose a no-op control');
+const syncStart = dock.indexOf('    _setupSharedCardAppearanceSync() {');
+const syncEnd = dock.indexOf('    _cleanupSharedCardAppearanceSync()', syncStart);
+assert.ok(syncStart >= 0 && syncEnd > syncStart);
+assert.doesNotMatch(dock.slice(syncStart, syncEnd), /'(?:date-menu-)?glass-filter-opacity'/,
+    'retired setting must not schedule a renderer refresh');
+console.log('Retired overlay settings regression PASS');
