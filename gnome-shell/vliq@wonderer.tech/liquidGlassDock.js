@@ -569,20 +569,30 @@ export class LiquidGlassIntegration {
                     this._shaderHealthWatchId = 0;
                     return GLib.SOURCE_REMOVE;
                 }
-                const effect = this._topPanelIslands?._regions
-                    ?.map(region => region.surface?._effect)
-                    .find(Boolean) ??
-                    this._nativeDashEntries.find(
-                        entry => entry.manager?.effect
-                    )?.manager?.effect ?? null;
-
                 const panelRegions = this._topPanelIslands?._regions;
+                const candidates = [
+                    ...(panelRegions ?? []).map(region => ({
+                        effect: region.surface?._effect,
+                        actor: region.surface?._material,
+                    })),
+                    ...this._nativeDashEntries.map(entry => ({
+                        effect: entry.manager?.effect,
+                        actor: entry.manager?.bgActor,
+                    })),
+                    ...this._nativeDashEntries.map(entry => ({
+                        effect: entry.panelLiquidSurface?._effect,
+                        actor: entry.panelLiquidSurface?._material,
+                    })),
+                ].filter(candidate => candidate.effect);
+                const active = candidates.filter(({actor}) =>
+                    actor?.mapped !== false && actor?.visible !== false &&
+                    (actor?.opacity ?? 255) > 0);
                 const panelAttachFailed = Boolean(
                     panelRegions?.some(region => region.cssOnly) ||
                     (this._topPanelIslands?._layoutMode === 'bottom' &&
                         panelRegions?.length === 0)
                 );
-                if (effect?._shadersFailed || panelAttachFailed) {
+                if (candidates.some(({effect}) => effect._shadersFailed) || panelAttachFailed) {
                     this._shaderHealthWatchId = 0;
                     this._shaderHealthReported = true;
                     try {
@@ -596,9 +606,9 @@ export class LiquidGlassIntegration {
                     }
                     return GLib.SOURCE_REMOVE;
                 }
-                if (effect?._shadersLoaded &&
-                    effect?._pipelines?.composite &&
-                    (effect?._diagCompositedPaintCount ?? 0) > 0) {
+                if (active.length && active.every(({effect}) =>
+                    effect._shadersLoaded && effect._pipelines?.composite &&
+                    (effect._diagCompositedPaintCount ?? 0) > 0)) {
                     this._shaderHealthWatchId = 0;
                     return GLib.SOURCE_REMOVE;
                 }
