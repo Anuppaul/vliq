@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
@@ -2658,11 +2659,92 @@ export default class VLIQRuntime extends Extension {
         this._dockPreviewHooks.set(actor, entry);
     }
 
+    _nativeDockIndicatorInk() {
+        const group = Main.layoutManager?.uiGroup;
+        if (group?.has_style_class_name?.('vliq-global-milky'))
+            return '#19171D';
+        if (group?.has_style_class_name?.('vliq-native-css'))
+            return group.has_style_class_name('vliq-native-css-dark')
+                ? '#F9F6F2' : '#19171D';
+        return Main.panel?.has_style_class_name?.('vliq-status-ink-dark')
+            ? '#19171D' : '#F9F6F2';
+    }
+
+    _restoreNativeDockIndicator(actor) {
+        const entry = this._nativeDockIndicatorHooks?.get(actor);
+        if (!entry)
+            return;
+        this._nativeDockIndicatorHooks.delete(actor);
+        for (const {indicator, original, wrapper, own} of entry.hooks) {
+            try {
+                if (indicator._computeStyle === wrapper) {
+                    if (own)
+                        indicator._computeStyle = original;
+                    else
+                        delete indicator._computeStyle;
+                    indicator._area?.queue_repaint?.();
+                }
+            } catch {}
+        }
+        try {
+            if (entry.dot?.get_style?.() === entry.applied)
+                entry.dot.set_style(entry.originalStyle);
+        } catch {}
+    }
+
+    _syncNativeDockIndicator(actor, ink) {
+        this._nativeDockIndicatorHooks ??= new Map();
+        const owner = actor._indicator;
+        const dot = actor._dot;
+        let entry = this._nativeDockIndicatorHooks.get(actor);
+        if (entry && (entry.owner !== owner || entry.dot !== dot)) {
+            this._restoreNativeDockIndicator(actor);
+            entry = null;
+        }
+        if (!entry) {
+            entry = {owner, dot, hooks: [], ink,
+                originalStyle: dot?.get_style?.() ?? null, applied: null};
+            this._nativeDockIndicatorHooks.set(actor, entry);
+            for (const indicator of owner?._indicators ?? []) {
+                if (!indicator?._area || typeof indicator._computeStyle !== 'function')
+                    continue;
+                const original = indicator._computeStyle;
+                const own = Object.prototype.hasOwnProperty.call(indicator, '_computeStyle');
+                const wrapper = function (...args) {
+                    const result = original.apply(this, args);
+                    const Color = Clutter.Color ?? Cogl.Color;
+                    const [ok, color] = Color.from_string(entry.ink);
+                    if (ok) {
+                        this._bodyColor = color;
+                        this._borderColor = color;
+                    }
+                    return result;
+                };
+                indicator._computeStyle = wrapper;
+                entry.hooks.push({indicator, original, wrapper, own});
+            }
+            entry.ink = null;
+        }
+        if (entry.ink === ink)
+            return;
+        entry.ink = ink;
+        if (dot) {
+            const base = (entry.originalStyle ?? '').replace(
+                /(?:^|;)\s*background-color\s*:[^;]*/gi, '');
+            entry.applied = base + (base && !base.endsWith(';') ? ';' : '') +
+                'background-color: ' + ink + ';';
+            dot.set_style?.(entry.applied);
+        }
+        for (const {indicator} of entry.hooks)
+            indicator._area?.queue_repaint?.();
+    }
+
     _scanDockHoverPreviews() {
         if (this._disabled)
             return;
 
         const live = new Set();
+        const ink = this._nativeDockIndicatorInk();
 
         for (
             const container of
@@ -2673,8 +2755,14 @@ export default class VLIQRuntime extends Extension {
                 this._findDockAppActors(container)
             ) {
                 live.add(actor);
+                this._syncNativeDockIndicator(actor, ink);
                 this._hookDockPreviewActor(actor, app);
             }
+        }
+
+        for (const actor of this._nativeDockIndicatorHooks?.keys() ?? []) {
+            if (!live.has(actor))
+                this._restoreNativeDockIndicator(actor);
         }
 
         for (
@@ -2730,6 +2818,8 @@ export default class VLIQRuntime extends Extension {
     }
 
     _cleanupDockHoverPreviews() {
+        for (const actor of this._nativeDockIndicatorHooks?.keys() ?? [])
+            this._restoreNativeDockIndicator(actor);
         if (this._dockPreviewRescanId) {
             try {
                 GLib.source_remove(
