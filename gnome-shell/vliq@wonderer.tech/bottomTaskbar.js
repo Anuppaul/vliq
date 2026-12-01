@@ -303,8 +303,8 @@ export class BottomTaskbar {
             }
 
             for (const [actor, signal, callback] of [
-                [panel, 'style-changed', () => this._syncRunningDotInk()],
-                [this._layout?.uiGroup, 'style-changed', () => this._syncRunningDotInk()],
+                [panel, 'notify::style-class', () => this._syncRunningDotInk()],
+                [this._layout?.uiGroup, 'notify::style-class', () => this._syncRunningDotInk()],
                 [this._layout, 'monitors-changed', () => {
                     this._previewManager?.close();
                     // GNOME may rebuild Dock chrome under a different root.
@@ -690,15 +690,13 @@ export class BottomTaskbar {
     _readRunningDotInk() {
         const panel = this._panel;
         const host = this._layout?.uiGroup ?? Main.uiGroup;
-        if (panel?.has_style_class_name?.('vliq-status-ink-dark'))
-            return '#19171D';
-        if (panel?.has_style_class_name?.('vliq-status-ink-light'))
-            return '#F9F6F2';
-        // Native CSS backend has no adaptive-text manager.
         if (host?.has_style_class_name?.('vliq-global-milky') ||
-            panel?.has_style_class_name?.('vliq-system-dark-taskbar') ||
-            (host?.has_style_class_name?.('vliq-native-css') &&
-             !host.has_style_class_name('vliq-native-css-dark')))
+            panel?.has_style_class_name?.('vliq-system-dark-taskbar'))
+            return '#19171D';
+        if (host?.has_style_class_name?.('vliq-native-css'))
+            return host.has_style_class_name('vliq-native-css-dark')
+                ? '#F9F6F2' : '#19171D';
+        if (panel?.has_style_class_name?.('vliq-status-ink-dark'))
             return '#19171D';
         return '#F9F6F2';
     }
@@ -710,9 +708,16 @@ export class BottomTaskbar {
         if (this._runningDotInk === ink)
             return;
         this._runningDotInk = ink;
-        const style = 'background-color: ' + ink + ' !important;';
         for (const item of this._appItems.values())
-            item.dot.set_style?.(style);
+            this._paintRunningDot(item.dot, ink);
+        console.log('[VLIQ][TaskbarDot] ink=' + ink +
+            ' count=' + this._appItems.size);
+    }
+
+    _paintRunningDot(dot, ink = this._readRunningDotInk()) {
+        const style = 'background-color: ' + ink + ';';
+        if (dot.get_style?.() !== style)
+            dot.set_style(style);
     }
 
     _refreshApps() {
@@ -835,7 +840,7 @@ export class BottomTaskbar {
                     height: 5,
                     x_align: Clutter.ActorAlign.CENTER,
                 });
-                dot.set_style?.('background-color: ' + this._readRunningDotInk() + ' !important;');
+                this._paintRunningDot(dot);
                 content.add_child(dot);
                 const button = new St.Button({
                     style_class: 'vliq-taskbar-app-button',
