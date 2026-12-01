@@ -450,6 +450,7 @@ export const LiquidEffect = GObject.registerClass({
    * @param paintContext Current paint context, holding a reference to the on-screen framebuffer
    */
   vfunc_paint_target(_paintNode: Clutter.PaintNode, paintContext: Clutter.PaintContext): void {
+    if (this._cleanedUp) return;
     this._notePaint();
     // ── Live geometry ───────────────────────────────────────────────────────
     // [FIX] The one place in the frame where an animated actor's position is
