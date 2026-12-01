@@ -301,20 +301,8 @@ export class SharedAdaptiveTextManager {
                 addedSurface = true;
         }
 
-        // Set the fixed palette immediately on mode entry; also repair any GNOME
-        // theme restyle on the next cheap scan. _styleTextActor avoids
-        // writing the same style twice.
-        if (dateClock) {
-            // White Milky / native dark-style override taskbar uses dark ink;
-            // otherwise preserve the panel's existing binary polarity.
-            const panel = Main.panel;
-            const milky = Main.layoutManager?.uiGroup?.has_style_class_name?.('vliq-global-milky');
-            const whiteBar = milky || panel?.has_style_class_name?.('vliq-system-dark-taskbar');
-            this._applyRootPolarity(dateClock, Boolean(whiteBar));
-        }
-
-        // A newly discovered surface should not wait for the slower steady
-        // state cadence. Force the next tick to sample it immediately.
+        // Keep the native clock and status cluster on one panel polarity.
+        // The clock is still excluded from screenshot sampling.
         this._syncStatusIconPolarity(this._targets.get(Main.panel)?.useDarkText);
         if (addedSurface)
             this._lastSurfaceSampleUs = 0;
@@ -370,7 +358,7 @@ export class SharedAdaptiveTextManager {
 
     _textActors(root) {
         const found = [];
-        // Only in Bottom mode: the user-pinned white clock must not be
+        // Only in Bottom mode: the shared-polarity clock must not be
         // overwritten by the whole-panel contrast sampler.
         const separatelySampledClock =
             root === Main.panel ? this._bottomTaskbarClock() : null;
@@ -518,6 +506,9 @@ export class SharedAdaptiveTextManager {
             cluster.remove_style_class_name(other);
         if (!cluster?.has_style_class_name?.(wanted))
             cluster?.add_style_class_name?.(wanted);
+        const clock = this._bottomTaskbarClock();
+        if (clock)
+            this._styleTextActor(clock, clock, useDarkText);
     }
 
     _clearStatusClusterPolarity() {
