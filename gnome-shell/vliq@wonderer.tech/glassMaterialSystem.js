@@ -8,8 +8,8 @@
 // Changing a role here intentionally updates every surface consuming that role.
 
 export const GLASS_TEXT_PALETTE = Object.freeze({
-    light: '#f7f8fc',
-    dark: '#17191f',
+    light: '#F9F6F2',
+    dark: '#19171D',
 });
 
 export const GLASS_INTERACTION = Object.freeze({
