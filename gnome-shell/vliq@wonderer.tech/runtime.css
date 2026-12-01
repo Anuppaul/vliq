@@ -3065,3 +3065,18 @@
 #panel .vliq-status-ink-dark:checked StIcon {
     color: #19171D !important;
 }
+
+/* Start is a theme-provided symbolic icon, not an application texture.
+ * Force symbolic rendering even when a theme supplies a colored fallback.
+ * Match the existing panel ink without changing any sibling control. */
+#panel.vliq-bottom-taskbar .vliq-taskbar-launcher .vliq-taskbar-launcher-icon {
+    -st-icon-style: symbolic;
+}
+#panel.vliq-bottom-taskbar.vliq-status-ink-light .vliq-taskbar-launcher .vliq-taskbar-launcher-icon {
+    color: #F9F6F2 !important;
+}
+#panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-launcher .vliq-taskbar-launcher-icon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .vliq-taskbar-launcher .vliq-taskbar-launcher-icon,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher .vliq-taskbar-launcher-icon {
+    color: #19171D !important;
+}
