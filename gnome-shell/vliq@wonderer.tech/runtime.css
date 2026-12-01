@@ -1599,7 +1599,7 @@
 .vliq-liquid-popup-content.datemenu-popover .message-list-clear-button:focus,
 .vliq-liquid-popup-content.datemenu-popover .calendar-month-label:focus,
 .vliq-liquid-popup-content.datemenu-popover .calendar-month-header .pager-button:focus {
-    border-color: #547cae !important;
+    border-color: -st-accent-color !important;
     box-shadow: none !important;
 }
 
@@ -1608,8 +1608,8 @@
 .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today,
 .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:hover,
 .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:focus {
-    background-color: #315a86 !important;
-    color: #ffffff !important;
+    background-color: -st-accent-color !important;
+    color: -st-accent-fg-color !important;
     font-weight: 700;
     opacity: 1;
 }
@@ -1700,7 +1700,7 @@
 .vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today:focus,
 .vliq-liquid-popup-content.datemenu-popover .calendar-month-header .pager-button:focus,
 .vliq-liquid-popup-content.datemenu-popover .datemenu-today-button:focus {
-    box-shadow: inset 0 0 0 2px #547cae !important;
+    box-shadow: inset 0 0 0 2px -st-accent-color !important;
 }
 
 /* Quick Settings --------------------------------------------------------- */
@@ -1836,7 +1836,7 @@
 /* Slider track is a control painted on top of the glass pod. */
 .vliq-liquid-popup-content.quick-settings .quick-slider .slider {
     -barlevel-background-color: rgba(255, 255, 255, 0.18);
-    -barlevel-active-background-color: #547cae;
+    -barlevel-active-background-color: -st-accent-color;
 }
 
 /* Expanded Wi-Fi/Bluetooth/device menu is itself a nested-glass region now. */
@@ -1865,12 +1865,12 @@
 .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-active StIcon,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-active .quick-toggle-title {
-    color: #234f7d !important;
+    color: -st-accent-color !important;
 }
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StLabel,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StIcon,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active .quick-toggle-title {
-    color: #bbd8ff !important;
+    color: -st-accent-color !important;
 }
 
 /* Quick Settings expanded overlay ---------------------------------------- */
@@ -1954,12 +1954,12 @@
 .vliq-liquid-quick-menu-root .vliq-quick-active StLabel,
 .vliq-liquid-quick-menu-root .vliq-quick-active StIcon,
 .vliq-liquid-quick-menu-root .vliq-quick-active .popup-menu-ornament {
-    color: #234f7d !important;
+    color: -st-accent-color !important;
 }
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StLabel,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StIcon,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active .popup-menu-ornament {
-    color: #bbd8ff !important;
+    color: -st-accent-color !important;
 }
 
 /* Quick Settings inner cards: same always-visible cool gray-white paint as
@@ -2101,7 +2101,7 @@
 .vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle:focus,
 .vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:focus,
 .vliq-liquid-quick-menu-root .quick-toggle-menu .popup-menu-item:focus {
-    box-shadow: inset 0 0 0 2px #547cae !important;
+    box-shadow: inset 0 0 0 2px -st-accent-color !important;
 }
 
 .vliq-liquid-quick-menu-root .quick-toggle-menu .header .title {
@@ -2278,7 +2278,7 @@
 /* Preserve GNOME's active/accent identification, list focus and click flow. */
 .vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StLabel,
 .vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StIcon {
-    color: #234f7d !important;
+    color: -st-accent-color !important;
 }
 
 /* Milky material parity with VLIQ's existing Liquid Glass surfaces.
@@ -2324,7 +2324,7 @@
 /* The fixed white Milky background always uses the dark selected color. */
 .vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,
 .vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StIcon {
-    color: #234f7d !important;
+    color: -st-accent-color !important;
 }
 
 /* VLIQ app icon consistency -----------------------------------------------
