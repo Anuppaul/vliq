@@ -240,6 +240,8 @@ export class SpotlightGlassManager {
                 this._syncEffectRegion()
         );
 
+        // Actor destruction must also release the vendor's strong effect registry.
+        liquidBox.connect?.('destroy', () => effect.cleanup?.());
         liquidBox.add_effect(effect);
 
         this._root = root;
