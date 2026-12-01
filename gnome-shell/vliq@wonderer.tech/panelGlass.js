@@ -83,6 +83,8 @@ export class PanelGlassSurface {
             effect.setIsDock?.(false);
             effect.setMultiRegionMode?.(false);
             effect.setCornerRadius?.(this._cornerRadius);
+            // Actor destruction must also release the vendor's strong effect registry.
+            material.connect?.('destroy', () => effect.cleanup?.());
             material.add_effect(effect);
 
             // The material is at most as large as the native panel, and
