@@ -47,3 +47,28 @@ hiddenOrb._orbFace = {visible: true, mapped: true, opacity: 255};
 hiddenOrb._maybeSampleGlyph();
 assert.equal(hiddenOrb.reads, 1, 'visible Orb keeps normal adaptive contrast');
 console.log('Orb hidden sampling regression PASS');
+
+const effectSource = await readFile(new URL('vendor/liquid-glass/dist/liquidEffect.js', root), 'utf8');
+const paintStart = effectSource.indexOf('    vfunc_paint_target(_paintNode, paintContext) {');
+const paintEnd = effectSource.indexOf('    _notePaint() {', paintStart);
+assert.ok(paintStart >= 0 && paintEnd > paintStart);
+class RawPaint { vfunc_paint_target() { this.rawPaints++; } }
+const CaptureEffect = new Function('RawPaint', 'frameSerialIsLive', 'ensureFrameSerialHook',
+    'frameSerial', 'isLiveGlassEffect', 'return class extends RawPaint {' +
+    effectSource.slice(paintStart, paintEnd) + '}')(RawPaint, () => true, () => {}, 1, () => false);
+for (const owner of ['vliq-popup', 'vliq-panel-local', 'dock', 'application']) {
+    for (const failure of ['prepare', 'texture', 'resize']) {
+        const effect = Object.assign(new CaptureEffect(), {
+            rawPaints: 0, _owner: owner, _notePaint() {}, _runLiveGeometryHook() {},
+            _preparePaint() { return failure !== 'prepare'; },
+            get_texture() { return failure === 'texture' ? null : {}; },
+            _captureLayout() { return {srcUV: [0, 0, 1, 1]}; },
+            _blurReuse() { return {}; }, _cropSource(_node, tex) { return tex; },
+            _resizeBlur() { return false; },
+        });
+        effect.vfunc_paint_target({}, {});
+        assert.equal(effect.rawPaints, owner === 'application' ? 1 : 0,
+            owner + ' raw capture fallback on ' + failure);
+    }
+}
+console.log('Raw capture fallback regression PASS');
