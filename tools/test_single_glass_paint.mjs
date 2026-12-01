@@ -210,3 +210,32 @@ assert.equal(captureRemovals, 100);
 assert.equal(effectRemovals, 100);
 assert.equal(repaints, 0, 'late async shader completion must not repaint disposed actors');
 console.log('100-cycle effect teardown and asynchronous load regression PASS');
+
+const adaptive = await readFile(new URL('sharedAdaptiveText.js', root), 'utf8');
+const fixedStart = adaptive.indexOf('    _fixedPanelPolarity() {');
+const fixedEnd = adaptive.indexOf('    async _sampleEntries(', fixedStart);
+assert.ok(fixedStart >= 0 && fixedEnd > fixedStart);
+const panelActor = {classes: new Set(), has_style_class_name(n) {return this.classes.has(n);}};
+const group = {classes: new Set(), has_style_class_name(n) {return this.classes.has(n);}};
+const Adaptive = new Function('Main', 'finiteRect', 'return class {' +
+    adaptive.slice(fixedStart, fixedEnd) + '}')({panel: panelActor, layoutManager: {uiGroup: group}}, () => true);
+let reads = 0;
+const adaptiveManager = Object.assign(new Adaptive(), {
+    _targets: new Map([[panelActor, {kind: 'panel'}]]), _rootVisible: () => true,
+    _vendor: {getTransformedRect() {reads++; return [0,0,1920,44];}}
+});
+assert.equal(adaptiveManager._visibleEntries('panel').length, 1);
+group.classes.add('vliq-global-milky');
+assert.equal(adaptiveManager._fixedPanelPolarity(), false);
+assert.equal(adaptiveManager._visibleEntries('panel').length, 0);
+panelActor.classes.add('vliq-bottom-taskbar');
+assert.equal(adaptiveManager._fixedPanelPolarity(), true);
+assert.equal(adaptiveManager._visibleEntries('panel').length, 0);
+group.classes.clear();
+panelActor.classes.add('vliq-system-dark-taskbar');
+assert.equal(adaptiveManager._fixedPanelPolarity(), true);
+assert.equal(adaptiveManager._visibleEntries('panel').length, 0);
+panelActor.classes.clear();
+assert.equal(adaptiveManager._visibleEntries('panel').length, 1);
+assert.equal(reads, 2, 'fixed panels do not read screenshot geometry');
+console.log('Fixed panel sampling isolation PASS');
