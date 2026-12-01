@@ -803,9 +803,12 @@ class PopupGlassSurface {
             const useDarkText = this._milky || luma < 0.5;
             this._quickUseDarkText = useDarkText;
             for (const root of [this._box, this._menu?.actor]) {
-                root?.remove_style_class_name?.('vliq-quick-foreground-light');
-                root?.remove_style_class_name?.('vliq-quick-foreground-dark');
-                root?.add_style_class_name?.(useDarkText ? 'vliq-quick-foreground-dark' : 'vliq-quick-foreground-light');
+                const wanted = useDarkText ? 'vliq-quick-foreground-dark' : 'vliq-quick-foreground-light';
+                const other = useDarkText ? 'vliq-quick-foreground-light' : 'vliq-quick-foreground-dark';
+                if (root?.has_style_class_name?.(other))
+                    root.remove_style_class_name(other);
+                if (!root?.has_style_class_name?.(wanted))
+                    root?.add_style_class_name?.(wanted);
             }
 
             for (const actor of this._dateCardActors) {
@@ -3063,7 +3066,8 @@ export class PopupGlassManager {
             if (
                 manager._enabled &&
                 !manager._surfaces.has(this) &&
-                this === Main.panel?.statusArea?.quickSettings?.menu
+                (this === Main.panel?.statusArea?.quickSettings?.menu ||
+                 this === Main.panel?.statusArea?.dateMenu?.menu)
             ) {
                 // First click must never wait on WindowCloneManager, shader
                 // imports or scene capture. Open GNOME's native menu on the
