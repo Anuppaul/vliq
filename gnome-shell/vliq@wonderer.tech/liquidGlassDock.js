@@ -1967,7 +1967,7 @@ export class LiquidGlassIntegration {
                 this._desktopAccentChangedId =
                     this._desktopInterfaceSettings.connect(
                         'changed::accent-color',
-                        () => this._queueSharedCardAppearanceApply()
+                        () => this._applyCardAppearanceStylesheet()
                     );
                 // GNOME Quick Settings -> Dark Style updates this key.
                 this._desktopColorSchemeChangedId =
@@ -2174,7 +2174,7 @@ export class LiquidGlassIntegration {
             "    opacity: 1 !important;\n" +
             "    font-weight: 700;\n" +
             "    background-color: " + accentColor + " !important;\n" +
-            "    color: " + accentForeground + " !important;\n" +
+            "    color: #ffffff !important;\n" +
             "}\n" +
             "\n" +
             ".vliq-liquid-popup-content.datemenu-popover .calendar-day:focus,\n" +
@@ -2189,25 +2189,21 @@ export class LiquidGlassIntegration {
             "}\n" +
             "\n" +
             ".vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,\n" +
-            ".vliq-liquid-popup-content.quick-settings .vliq-quick-active StIcon,\n" +
             ".vliq-liquid-popup-content.quick-settings .vliq-quick-active .quick-toggle-title {\n" +
             "    color: " + accentDark + " !important;\n" +
             "}\n" +
             "\n" +
             ".vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StLabel,\n" +
-            ".vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StIcon,\n" +
             ".vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active .quick-toggle-title {\n" +
             "    color: " + accentLight + " !important;\n" +
             "}\n" +
             "\n" +
             ".vliq-liquid-quick-menu-root .vliq-quick-active StLabel,\n" +
-            ".vliq-liquid-quick-menu-root .vliq-quick-active StIcon,\n" +
             ".vliq-liquid-quick-menu-root .vliq-quick-active .popup-menu-ornament {\n" +
             "    color: " + accentDark + " !important;\n" +
             "}\n" +
             "\n" +
             ".vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StLabel,\n" +
-            ".vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StIcon,\n" +
             ".vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active .popup-menu-ornament {\n" +
             "    color: " + accentLight + " !important;\n" +
             "}\n" +
@@ -2222,12 +2218,12 @@ export class LiquidGlassIntegration {
             "}\n" +
             "\n" +
             ".vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StLabel,\n" +
-            ".vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StIcon {\n" +
+            ".vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StLabel {\n" +
             "    color: " + accentDark + " !important;\n" +
             "}\n" +
             "\n" +
             ".vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,\n" +
-            ".vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StIcon {\n" +
+            ".vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel {\n" +
             "    color: " + accentDark + " !important;\n" +
             "}\n" +
             '#overviewGroup .workspace-thumbnail-indicator {\n' +
