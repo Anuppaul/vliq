@@ -1009,6 +1009,8 @@ class PopupGlassSurface {
             this._dateNotificationStack.delete(actor);
             try {
                 actor.disconnect(state.signalId);
+                if (state.destroyId)
+                    actor.disconnect(state.destroyId);
                 if (state.opacity !== null)
                     actor.opacity = state.opacity;
             } catch {
@@ -1023,6 +1025,12 @@ class PopupGlassSurface {
             state.signalId = actor.connect('style-changed', () =>
                 this._syncDateNotificationStack(actor, state)
             );
+            state.destroyId = actor.connect('destroy', () => {
+                this._dateNotificationStack.delete(actor);
+                this._dateCardTextState.delete(actor);
+                this._dateCardResponses.delete(actor);
+                this._dateCardActors = this._dateCardActors.filter(item => item !== actor);
+            });
             this._dateNotificationStack.set(actor, state);
             this._syncDateNotificationStack(actor, state);
         }
