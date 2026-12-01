@@ -576,6 +576,8 @@ class PopupGlassSurface {
         effect.setSurfaceLightEnabled?.(true);
         effect.setCornerRadius?.(this._radius);
         effect.setBlurMethod?.(1);
+        // Actor destruction must also release the vendor's strong effect registry.
+        liquidBox.connect?.('destroy', () => effect.cleanup?.());
         liquidBox.add_effect(effect);
 
         let dateInnerRoot = null;
