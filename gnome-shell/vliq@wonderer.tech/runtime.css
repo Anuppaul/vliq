@@ -3080,3 +3080,17 @@
 #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher .vliq-taskbar-launcher-icon {
     color: #19171D !important;
 }
+
+/* Fixed-color Start assets. The panel's existing ink class selects the
+ * image; no extra actors, signals, screenshot or shader are required. */
+#panel.vliq-bottom-taskbar .vliq-taskbar-launcher .vliq-start-fixed-glyph {
+    background-image: url("icons/ubuntu-start-light.svg") !important;
+    background-size: contain;
+    background-color: transparent !important;
+}
+#panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-launcher .vliq-start-fixed-glyph,
+.vliq-global-milky #panel.vliq-bottom-taskbar .vliq-taskbar-launcher .vliq-start-fixed-glyph,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher .vliq-start-fixed-glyph,
+.vliq-native-css:not(.vliq-native-css-dark) #panel.vliq-bottom-taskbar .vliq-taskbar-launcher .vliq-start-fixed-glyph {
+    background-image: url("icons/ubuntu-start-dark.svg") !important;
+}
