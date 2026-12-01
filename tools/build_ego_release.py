@@ -59,6 +59,8 @@ def collect() -> dict[str, bytes]:
         for source in sorted(EXT.glob(kind)):
             add(source)
     add(EXT / "metadata.json")
+    for source in sorted((EXT / "icons").glob("*.svg")):
+        add(source)
 
     # EGO requires the top-level schema XML. Copy the vendored renderer's
     # schema XML ALONGSIDE VLIQ's canonical schema so the GNOME extension
@@ -101,6 +103,8 @@ def verify(payload: dict[str, bytes]) -> dict[str, str]:
         "runtime.css",
         "orbThemeRuntime.js",
         "quickBrightness.js",
+        "displayColor.js",
+        "icons/display-color-symbolic.svg",
         "nativeCssIntegration.js",
         "milkyPaint.js",
         "fullscreenPanelGuard.js",
