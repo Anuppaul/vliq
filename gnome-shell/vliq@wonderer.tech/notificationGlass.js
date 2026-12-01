@@ -1,3 +1,4 @@
+import {GLASS_TEXT_PALETTE} from './glassMaterialSystem.js';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -19,8 +20,8 @@ const SAMPLE_MARGIN_MIN = 48;
 const SAMPLE_MARGIN_MAX = 180;
 const TEXT_LIGHT_CLASS = 'vliq-notification-text-light';
 const TEXT_DARK_CLASS = 'vliq-notification-text-dark';
-const LIGHT_TEXT = '#f7f8fc';
-const DARK_TEXT = '#17191f';
+const LIGHT_TEXT = GLASS_TEXT_PALETTE.light;
+const DARK_TEXT = GLASS_TEXT_PALETTE.dark;
 const TEXT_SWITCH_ADVANTAGE = 1.18;
 const MIN_READABLE_CONTRAST = 4.5;
 
