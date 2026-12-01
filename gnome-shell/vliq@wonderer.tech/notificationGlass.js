@@ -315,13 +315,6 @@ export class NotificationGlassManager {
         effect.setIsDock?.(false);
         liquidBox.add_effect(effect);
 
-        const filterLayer = new St.Widget({
-            name: 'vliq-notification-white-filter',
-            style_class: 'vliq-glass-white-filter',
-            reactive: false,
-        });
-        root.add_child(filterLayer);
-
         try {
             if (
                 bannerRoot?.get_parent?.() ===
@@ -355,7 +348,6 @@ export class NotificationGlassManager {
             root,
             liquidBox,
             sceneManager,
-            filterLayer,
             effect,
             radius,
             originalInlineStyle,
@@ -875,22 +867,7 @@ export class NotificationGlassManager {
 
         // No second body/filter plate. The LiquidEffect owns the complete
         // visible material, rim, refraction and depth.
-        const filterOpacity = Math.max(
-            0,
-            Math.min(
-                0.20,
-                adapter.filterOpacityOverride ??
-                    0.0
-            )
-        );
 
-        material.filterLayer?.set_style?.(
-            'background-color: rgba(255,255,255,' +
-            filterOpacity.toFixed(3) +
-            '); border-radius: ' +
-            Math.round(material.radius) +
-            'px; border: none; box-shadow: none;'
-        );
     }
 
     _refreshMaterialSettings() {
@@ -1090,16 +1067,6 @@ export class NotificationGlassManager {
             material.liquidBox,
             screenW,
             screenH
-        );
-        this._vendor.setPositionIfChanged(
-            material.filterLayer,
-            contentX,
-            contentY
-        );
-        this._vendor.setSizeIfChanged(
-            material.filterLayer,
-            width,
-            height
         );
 
         const sceneManager = this._ensureSceneManager(material);
