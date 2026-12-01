@@ -139,7 +139,6 @@ export class SharedAdaptiveTextManager {
         this._styledActors = new Map();
         this._statusIconRoot = null;
         this._statusClusterRoot = null;
-        this._statusClusterRoot = null;
 
         this._stageId = 0;
         this._lastTickUs = 0;
@@ -437,9 +436,7 @@ export class SharedAdaptiveTextManager {
 
         // Explicit Bottom Taskbar preference wins over adaptive text:
         // ONLY the native Date/Clock uses the fixed two-color palette.
-        const color = actor === this._bottomTaskbarClock()
-            ? (useDarkText ? DARK_TEXT : LIGHT_TEXT)
-            : (useDarkText ? DARK_TEXT : LIGHT_TEXT);
+        const color = useDarkText ? DARK_TEXT : LIGHT_TEXT;
 
         if (state.useDarkText !== useDarkText) {
             try {
