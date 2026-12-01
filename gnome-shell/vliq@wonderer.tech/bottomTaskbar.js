@@ -692,12 +692,12 @@ export class BottomTaskbar {
         const host = this._layout?.uiGroup ?? Main.uiGroup;
         if (host?.has_style_class_name?.('vliq-global-milky') ||
             panel?.has_style_class_name?.('vliq-system-dark-taskbar'))
-            return '#19171D';
+            return '#32343b';
         if (host?.has_style_class_name?.('vliq-native-css'))
             return host.has_style_class_name('vliq-native-css-dark')
-                ? '#F9F6F2' : '#19171D';
+                ? '#F9F6F2' : '#32343b';
         if (panel?.has_style_class_name?.('vliq-status-ink-dark'))
-            return '#19171D';
+            return '#32343b';
         return '#F9F6F2';
     }
 
