@@ -169,6 +169,7 @@ export const LiquidEffect = GObject.registerClass({
         super._init(params);
         this._owner = owner ?? '?';
         this._diagOwnerLabel = '';
+        this._cleanedUp = false;
         this._shadersLoaded = false;
         this._shadersFailed = false;
         this._pipelineFailures = 0;
@@ -248,6 +249,7 @@ export const LiquidEffect = GObject.registerClass({
             `(extensionPath=${this._extensionPath})`);
         try {
             await this._pipelines.load(this._extensionPath);
+            if (this._cleanedUp) return;
             this._shadersLoaded = true;
             const elapsedMs = (GLib.get_monotonic_time() - diagStart) / 1000;
             this._logger?.log(`[Liquid Glass][diag] LiquidEffect: async shader load finished in ${elapsedMs.toFixed(1)}ms, ` +
@@ -261,6 +263,7 @@ export const LiquidEffect = GObject.registerClass({
             actor?.get_parent()?.queue_redraw();
         }
         catch (e) {
+            if (this._cleanedUp) return;
             this._shadersFailed = true;
             this._logger?.error(`[Liquid Glass] Failed to load shaders asynchronously: ${e}`);
         }
@@ -293,6 +296,7 @@ export const LiquidEffect = GObject.registerClass({
      * @param paintContext Current paint context, holding a reference to the on-screen framebuffer
      */
     vfunc_paint_target(_paintNode, paintContext) {
+        if (this._cleanedUp) return;
         this._notePaint();
         // ── Live geometry ───────────────────────────────────────────────────────
         // [FIX] The one place in the frame where an animated actor's position is
@@ -981,6 +985,8 @@ export const LiquidEffect = GObject.registerClass({
     }
     // ─── Public API (compatible with the previous ShaderEffect-based interface) ──
     cleanup() {
+        if (this._cleanedUp) return;
+        this._cleanedUp = true;
         // Drop the manager's closure before anything else: it captures the
         // manager, its actors and its settings, and a paint can still arrive
         // while the rest of this teardown runs.
