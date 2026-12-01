@@ -251,6 +251,9 @@ export class OrbGlassManager {
     }
 
     _clearBatch(batch) {
+        if (batch.cleared === true)
+            return;
+        batch.cleared = true;
         // Empty regions upload all fixed-size uniform arrays; do not repeat
         // that upload on every frame while a batch is already hidden.
         if (batch.liquidBox?.visible) {
@@ -494,6 +497,11 @@ export class OrbGlassManager {
         if (!this._enabled)
             return;
 
+        // A hidden Orb with no visible app regions has no capture work.
+        // Native actors keep their original visibility/input lifecycle.
+        if (this._root?.visible === false && !this._dragActive &&
+            !this._orbFace?.mapped && this._buttons.size === 0)
+            return;
         this._syncRegions();
         this._maybeSampleGlyph();
     }
@@ -822,6 +830,7 @@ export class OrbGlassManager {
                 } catch {}
             }
 
+            batch.cleared = false;
             if (!batch.liquidBox.visible)
                 batch.liquidBox.show?.();
         }
