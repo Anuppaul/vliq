@@ -139,6 +139,7 @@ export class SharedAdaptiveTextManager {
         this._styledActors = new Map();
         this._statusIconRoot = null;
         this._statusClusterRoot = null;
+        this._statusClusterRoot = null;
 
         this._stageId = 0;
         this._lastTickUs = 0;
@@ -497,8 +498,10 @@ export class SharedAdaptiveTextManager {
         const bottom = panel.has_style_class_name?.('vliq-bottom-taskbar');
         // Match the material-specific clock on Bottom, and the fixed black
         // Milky header elsewhere. Otherwise reuse the existing panel sample.
-        if (bottom)
-            useDarkText = Boolean(milky || panel.has_style_class_name?.('vliq-system-dark-taskbar'));
+        if (bottom && (milky || panel.has_style_class_name?.('vliq-system-dark-taskbar')))
+            useDarkText = true;
+        else if (bottom)
+            useDarkText = useDarkText ?? false;
         else if (milky)
             useDarkText = false;
         const cluster = panel?.statusArea?.quickSettings ?? null;
@@ -520,7 +523,17 @@ export class SharedAdaptiveTextManager {
             cluster?.add_style_class_name?.(wanted);
     }
 
+    _clearStatusClusterPolarity() {
+        const cluster = this._statusClusterRoot;
+        this._statusClusterRoot = null;
+        try {
+            cluster?.remove_style_class_name?.('vliq-status-ink-dark');
+            cluster?.remove_style_class_name?.('vliq-status-ink-light');
+        } catch {}
+    }
+
     _clearStatusIconPolarity() {
+        this._clearStatusClusterPolarity();
         const root = this._statusIconRoot;
         this._statusIconRoot = null;
         try {
