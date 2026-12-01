@@ -222,13 +222,10 @@ export class BottomTaskbar {
             this._activityWasVisible = this._activity?.visible !== false;
             this._activity?.show?.();
             try {
-                // Paint the fixed-color SVG directly, bypassing St.Icon's
-                // symbolic texture and theme-specific color overrides.
-                const icon = new St.Widget({
-                    width: APP_ICON_SIZE,
-                    height: APP_ICON_SIZE,
-                    style_class: 'vliq-taskbar-launcher-icon vliq-start-fixed-glyph',
-                    reactive: false,
+                const icon = new St.Icon({
+                    icon_name: 'start-here-symbolic',
+                    icon_size: APP_ICON_SIZE,
+                    style_class: 'vliq-taskbar-launcher-icon',
                 });
                 this._start = new St.Button({
                     style_class: 'vliq-taskbar-launcher',
