@@ -735,7 +735,7 @@ export class ShellCardGlassManager {
     }
 
     _ensureStageSync() {
-        if (!this._enabled || this._stageSyncId)
+        if (!this._enabled || this._appearance?.milky || this._stageSyncId)
             return;
 
         this._stageSyncId = global.stage.connect(
@@ -780,7 +780,7 @@ export class ShellCardGlassManager {
     }
 
     _syncStageLoopState() {
-        if (!this._enabled) {
+        if (!this._enabled || this._appearance?.milky) {
             this._stopStageSync();
             return;
         }
@@ -961,6 +961,7 @@ export class ShellCardGlassManager {
         this._appearance = state;
         for (const surface of this._surfaces.values())
             surface.updateAppearance(state);
+        this._syncStageLoopState();
     }
 
     cleanup() {
