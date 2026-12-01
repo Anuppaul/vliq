@@ -691,6 +691,12 @@ class PopupGlassSurface {
                         return;
                     }
 
+                    if (this._milky) {
+                        this._root?.hide?.();
+                        this._dateInnerRoot?.hide?.();
+                        return;
+                    }
+
                     // On every reopen, use the ACTUAL scene currently
                     // behind GNOME's native popup. This also repairs
                     // older cached vendor managers that have rebuilt their
@@ -3685,7 +3691,7 @@ export class PopupGlassManager {
     }
 
     _ensureStageSync() {
-        if (!this._enabled || this._stageSyncId)
+        if (!this._enabled || this._appearance?.milky || this._stageSyncId)
             return;
 
         this._stageSyncId = global.stage.connect(
@@ -3725,7 +3731,7 @@ export class PopupGlassManager {
     }
 
     _syncStageLoopState() {
-        if (!this._enabled) {
+        if (!this._enabled || this._appearance?.milky) {
             this._stopStageSync();
             return;
         }
@@ -3909,6 +3915,7 @@ export class PopupGlassManager {
         this._appearance = state;
         for (const surface of this._surfaces.values())
             surface.updateAppearance(state);
+        this._syncStageLoopState();
     }
 
     cleanup() {
