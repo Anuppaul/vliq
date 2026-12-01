@@ -41,10 +41,10 @@ const begin=dock.indexOf('    _unloadCardAppearanceStylesheet() {');
 const finish=dock.indexOf('    isBottomTaskbarActive() {',begin);
 assert.ok(begin>=0&&finish>begin);
 const methods=new Function('GLib','Gio','Main',
-    'buildMilkyAppearanceCss','console',
+    'buildMilkyAppearanceCss','console','parseHexRgb',
     'return ({'+dock.slice(begin,finish).replace(
         /}\s*(_applyCardAppearanceStylesheet\()/,'}, $1')+'});')(
-    GLib,Gio,Main,buildMilkyAppearanceCss,{warn(){}}
+    GLib,Gio,Main,buildMilkyAppearanceCss,{warn(){}}, hex => hex.slice(1).match(/../g).map(n => parseInt(n,16))
 );
 const state={milky:true,filterOpacity:.05},
     host={
