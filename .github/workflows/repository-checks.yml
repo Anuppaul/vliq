@@ -29,6 +29,7 @@ jobs:
             while IFS= read -r -d '' file; do
               node --input-type=module --check < "$file"
             done
+          node tools/test_single_glass_paint.mjs
           node tools/test_frame_budget.mjs
           node tools/test_orb_transitions.mjs
           node tools/test_native_dock_autohide.mjs
