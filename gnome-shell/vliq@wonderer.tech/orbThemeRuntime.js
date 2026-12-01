@@ -2662,12 +2662,12 @@ export default class VLIQRuntime extends Extension {
     _nativeDockIndicatorInk() {
         const group = Main.layoutManager?.uiGroup;
         if (group?.has_style_class_name?.('vliq-global-milky'))
-            return '#19171D';
+            return '#32343b';
         if (group?.has_style_class_name?.('vliq-native-css'))
             return group.has_style_class_name('vliq-native-css-dark')
-                ? '#F9F6F2' : '#19171D';
+                ? '#F9F6F2' : '#32343b';
         return Main.panel?.has_style_class_name?.('vliq-status-ink-dark')
-            ? '#19171D' : '#F9F6F2';
+            ? '#32343b' : '#F9F6F2';
     }
 
     _restoreNativeDockIndicator(actor) {
