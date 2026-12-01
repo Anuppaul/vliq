@@ -55,12 +55,12 @@ const hover = declarations(
 assert.notEqual(hover['background-color'], parent['background-color']);
 const splitFocus = declarations(
     '.vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:focus,');
-assert.match(splitFocus['box-shadow'], /inset .* #547cae/);
+assert.match(splitFocus['box-shadow'], /inset .* -st-accent-color/);
 assert.equal(splitFocus['background-color'], undefined,
     'keyboard focus adds an indicator without another split card fill');
 const rowFocus = declarations(
     '.vliq-liquid-quick-menu-root .quick-toggle-menu .popup-menu-item:focus {');
-assert.match(rowFocus['box-shadow'], /inset .* #547cae/);
+assert.match(rowFocus['box-shadow'], /inset .* -st-accent-color/);
 const separators = declarations(
     '.vliq-liquid-quick-menu-root .quick-toggle-menu .popup-separator-menu-item,');
 assert.equal(separators['background-color'], 'transparent !important');
