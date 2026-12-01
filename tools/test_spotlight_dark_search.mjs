@@ -15,10 +15,11 @@ assert.doesNotMatch(
 
 const cssBegin = css.indexOf('/* VLIQ Spotlight — GLOBAL dark rounded-rectangle');
 assert.ok(cssBegin > 0);
-const dark = css.slice(cssBegin);
+const darkEnd = css.indexOf('/* Clock palette is material-based', cssBegin);
+const dark = css.slice(cssBegin, darkEnd > cssBegin ? darkEnd : undefined);
 assert.match(dark, /rgba\(28, 30, 35, 0\.98\) !important/);
 assert.match(dark, /border-radius: 16px !important/);
-assert.match(dark, /color: #f7f8fc !important/);
+assert.match(dark, /color: #F9F6F2 !important/);
 assert.match(dark, /\.vliq-global-milky \.search-entry\.vliq-spotlight-glass-entry/);
 assert.match(dark, /vliq-shared-text-dark/);
 assert.match(dark, /StLabel\.hint-text/);
@@ -74,7 +75,7 @@ runtime._regions = regions.bind(host);
 sync.call(runtime);
 assert.equal(stages, 0, 'result rows must not restart the GPU glass loop');
 assert.equal(runtime._root.visible, false);
-const list = css.slice(css.indexOf('/* VLIQ Spotlight: the RESULTS list'));
+const list = dark.slice(dark.indexOf('/* VLIQ Spotlight: the RESULTS list'));
 assert.ok(list.startsWith('/* VLIQ Spotlight: the RESULTS list'));
 assert.match(list, /rgba\(28, 30, 35, 0\.98\)/);
 assert.match(list, /border-radius: 16px !important/);
