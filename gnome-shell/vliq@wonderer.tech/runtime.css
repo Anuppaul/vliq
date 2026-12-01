@@ -623,7 +623,7 @@
 #panel.vliq-bottom-taskbar #panelRight .clock-display:focus .clock,
 #panel.vliq-bottom-taskbar #panelRight .clock-display:active .clock,
 #panel.vliq-bottom-taskbar #panelRight .clock-display:checked .clock {
-    color: #ffffff !important;
+    color: #F9F6F2 !important;
     background-color: transparent !important;
     background-image: none !important;
     border: 0 !important;
@@ -2636,4 +2636,27 @@
     background-color: -st-accent-color !important;
     color: #ffffff !important;
     border-radius: 999px !important;
+}
+
+/* Clock palette is material-based, never accent- or wallpaper-derived.
+ * Also applies when the native CSS backend owns the taskbar. */
+#panel.vliq-bottom-taskbar #panelRight .clock-display .clock,
+#panel.vliq-bottom-taskbar #panelRight .clock-display:hover .clock,
+#panel.vliq-bottom-taskbar #panelRight .clock-display:focus .clock,
+#panel.vliq-bottom-taskbar #panelRight .clock-display:active .clock,
+#panel.vliq-bottom-taskbar #panelRight .clock-display:checked .clock {
+    color: #F9F6F2 !important;
+}
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .clock-display .clock,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .clock-display:hover .clock,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .clock-display:focus .clock,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .clock-display:active .clock,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .clock-display:checked .clock,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display .clock,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display:hover .clock,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display:focus .clock,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display:active .clock,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display:checked .clock,
+.vliq-native-css:not(.vliq-native-css-dark) #panel.vliq-bottom-taskbar #panelRight .clock-display .clock {
+    color: #19171D !important;
 }
