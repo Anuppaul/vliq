@@ -235,9 +235,8 @@ export class SharedAdaptiveTextManager {
         if (Main.panel)
             found.add(Main.panel);
 
-        // Bottom Taskbar's native clock is user-pinned WHITE, regardless
-        // of backdrop. Give it its own styling owner so the panel's
-        // background-adaptive sampling cannot turn it dark.
+        // Give the native clock a dedicated two-color owner, independent of
+        // background sampling and the desktop accent.
         const dateClock = this._bottomTaskbarClock();
         if (dateClock)
             found.add(dateClock);
@@ -300,11 +299,17 @@ export class SharedAdaptiveTextManager {
                 addedSurface = true;
         }
 
-        // Set white immediately on mode entry; also repair any GNOME
+        // Set the fixed palette immediately on mode entry; also repair any GNOME
         // theme restyle on the next cheap scan. _styleTextActor avoids
         // writing the same style twice.
-        if (dateClock)
-            this._applyRootPolarity(dateClock, false);
+        if (dateClock) {
+            // White Milky / native dark-style override taskbar uses dark ink;
+            // otherwise preserve the panel's existing binary polarity.
+            const panel = Main.panel;
+            const milky = Main.layoutManager?.uiGroup?.has_style_class_name?.('vliq-global-milky');
+            const whiteBar = milky || panel?.has_style_class_name?.('vliq-system-dark-taskbar');
+            this._applyRootPolarity(dateClock, Boolean(whiteBar));
+        }
 
         // A newly discovered surface should not wait for the slower steady
         // state cadence. Force the next tick to sample it immediately.
@@ -427,9 +432,9 @@ export class SharedAdaptiveTextManager {
         }
 
         // Explicit Bottom Taskbar preference wins over adaptive text:
-        // ONLY the native Date/Clock is pure white, even on light glass.
+        // ONLY the native Date/Clock uses the fixed two-color palette.
         const color = actor === this._bottomTaskbarClock()
-            ? '#ffffff'
+            ? (useDarkText ? '#19171D' : '#F9F6F2')
             : (useDarkText ? DARK_TEXT : LIGHT_TEXT);
 
         if (state.useDarkText !== useDarkText) {
@@ -463,7 +468,7 @@ export class SharedAdaptiveTextManager {
                 : '';
 
             const desiredStyle =
-                prefix + 'color: ' + color + ';';
+                prefix + 'color: ' + color + (actor === this._bottomTaskbarClock() ? ' !important;' : ';');
 
             // Sampling unchanged polarity must not trigger another Shell
             // style invalidation. Still correct a later external override.
@@ -742,8 +747,8 @@ export class SharedAdaptiveTextManager {
                 continue;
             }
 
-            // Fixed-clock is deliberately not sampled: white is a user
-            // preference, not a contrast decision. Every other target
+            // Fixed-clock is deliberately not sampled: its palette is
+            // chosen from the taskbar material, not captured pixels. Every other target
             // retains the existing adaptive sampling behavior.
             const rect = this._vendor.getTransformedRect(actor);
 
