@@ -2882,3 +2882,88 @@
 .vliq-native-css .quick-settings .quick-toggle-menu-button:checked {
     background-color: rgba(127,127,127,0.30) !important;
 }
+
+/* Native panel Quick Settings indicators: one ink polarity for the cluster.
+ * Scope to #panel so the Quick Settings popup and application icons remain untouched. */
+.vliq-native-css #panel .panel-button#panelQuickSettings,
+.vliq-native-css #panel .panel-button#panelQuickSettings StIcon,
+.vliq-native-css #panel .panel-button#panelQuickSettings .system-status-icon,
+.vliq-native-css #panel .panel-button#panelQuickSettings StLabel,
+.vliq-native-css #panel .panel-button#panelQuickSettings:hover StIcon,
+.vliq-native-css #panel .panel-button#panelQuickSettings:focus StIcon,
+.vliq-native-css #panel .panel-button#panelQuickSettings:active StIcon,
+.vliq-native-css #panel .panel-button#panelQuickSettings:checked StIcon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings StIcon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings .system-status-icon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings StLabel,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings:hover StIcon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings:focus StIcon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings:active StIcon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings:checked StIcon {
+    color: #19171D !important;
+}
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings StIcon,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings .system-status-icon,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings StLabel,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings:hover StIcon,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings:focus StIcon,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings:active StIcon,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings:checked StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings .system-status-icon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings StLabel,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings:hover StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings:focus StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings:active StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings:checked StIcon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings,
+.vliq-global-milky #panel .panel-button#panelQuickSettings StIcon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings .system-status-icon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings StLabel,
+.vliq-global-milky #panel .panel-button#panelQuickSettings:hover StIcon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings:focus StIcon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings:active StIcon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings:checked StIcon {
+    color: #F9F6F2 !important;
+}
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings .system-status-icon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings StLabel,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings:hover StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings:focus StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings:active StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings:checked StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings .system-status-icon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings StLabel,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings:hover StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings:focus StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings:active StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings:checked StIcon {
+    color: #19171D !important;
+}
+#panel .vliq-status-ink-light,
+#panel .vliq-status-ink-light StIcon,
+#panel .vliq-status-ink-light .system-status-icon,
+#panel .vliq-status-ink-light StLabel,
+#panel .vliq-status-ink-light:hover StIcon,
+#panel .vliq-status-ink-light:focus StIcon,
+#panel .vliq-status-ink-light:active StIcon,
+#panel .vliq-status-ink-light:checked StIcon {
+    color: #F9F6F2 !important;
+}
+#panel .vliq-status-ink-dark,
+#panel .vliq-status-ink-dark StIcon,
+#panel .vliq-status-ink-dark .system-status-icon,
+#panel .vliq-status-ink-dark StLabel,
+#panel .vliq-status-ink-dark:hover StIcon,
+#panel .vliq-status-ink-dark:focus StIcon,
+#panel .vliq-status-ink-dark:active StIcon,
+#panel .vliq-status-ink-dark:checked StIcon {
+    color: #19171D !important;
+}
