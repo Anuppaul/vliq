@@ -49,6 +49,7 @@ RUNTIME_FILES=(
     "spotlightGlass.js"
     "spotlightSearch.js"
     "quickBrightness.js"
+    "displayColor.js"
     "sharedAdaptiveText.js"
     "orbGlass.js"
     "panelGlass.js"
@@ -59,6 +60,7 @@ RUNTIME_FILES=(
 )
 
 RUNTIME_DIRS=(
+    "icons"
     "vendor/liquid-glass"
 )
 
