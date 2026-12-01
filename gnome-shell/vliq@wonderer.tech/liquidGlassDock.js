@@ -2159,7 +2159,20 @@ export class LiquidGlassIntegration {
             ".vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today,\n" +
             ".vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today,\n" +
             ".vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:hover,\n" +
-            ".vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:focus {\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-light .calendar-day.calendar-today,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-dark .calendar-day.calendar-today,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-light .calendar-day.calendar-today:hover,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-dark .calendar-day.calendar-today:hover,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-light .calendar-day.calendar-today:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-dark .calendar-day.calendar-today:focus,\n" +
+            ".vliq-global-milky .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today,\n" +
+            ".vliq-global-milky .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:hover,\n" +
+            ".vliq-global-milky .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:focus {\n" +
+            "    border-radius: 999px !important;\n" +
+            "    background-image: none !important;\n" +
+            "    opacity: 1 !important;\n" +
+            "    font-weight: 700;\n" +
             "    background-color: " + accentColor + " !important;\n" +
             "    color: " + accentForeground + " !important;\n" +
             "}\n" +
