@@ -39,6 +39,14 @@ export class DisplayColorManager {
             }
         });
         menu.addItem(toggle, 1);
+        // Rebuild the effect's cached texture after display topology changes.
+        this._monitorsId = Main.layoutManager.connect('monitors-changed', () => {
+            if (!toggle.checked)
+                return;
+            this._removeEffect();
+            if (!this._enableEffect())
+                toggle.checked = false;
+        });
     }
 
     _enableEffect() {
@@ -57,6 +65,7 @@ export class DisplayColorManager {
             this._host = host;
             this._effect = effect;
             host.add_effect_with_name(EFFECT, effect);
+            host.queue_redraw();
             return true;
         } catch (error) {
             this._removeEffect();
@@ -71,6 +80,7 @@ export class DisplayColorManager {
         try {
             if (host && effect && host.get_effect(EFFECT) === effect)
                 host.remove_effect(effect);
+            host?.queue_redraw?.();
         } catch (error) {
             console.warn('[VLIQ][DisplayColor] effect cleanup: ' + error);
         } finally {
@@ -81,6 +91,10 @@ export class DisplayColorManager {
     }
 
     cleanup() {
+        if (this._monitorsId) {
+            Main.layoutManager.disconnect(this._monitorsId);
+            this._monitorsId = 0;
+        }
         this._removeEffect();
         const toggle = this._toggle;
         this._toggle = null;
