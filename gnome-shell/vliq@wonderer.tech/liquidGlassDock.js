@@ -2131,21 +2131,21 @@ export class LiquidGlassIntegration {
         const systemAccent =
             this._readSystemAccentColor();
         const accentColor = systemAccent.color;
+        const rgb = parseHexRgb(accentColor);
+        const blend = (target, amount) => '#' + rgb.map(value =>
+            Math.round(value * (1 - amount) + target * amount)
+                .toString(16).padStart(2, '0')).join('');
+        const accentDark = blend(0, 0.38);
+        const accentLight = blend(255, 0.42);
+        const linear = rgb.map(value => {
+            const s = value / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+        const accentForeground = luminance > 0.179 ? '#000000' : '#ffffff';
         const css =
             '/* VLIQ semantic accent: use the actual desktop Appearance setting, not a stale Shell/Yaru token. */\n' +
-            '.vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today,\n' +
-            '.vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .calendar-day.calendar-today,\n' +
-            '.vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .calendar-day.calendar-today {\n' +
-            '  color: ' + accentColor + ' !important;\n' +
-            '}\n' +
-            '.vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,\n' +
-            '.vliq-liquid-popup-content.quick-settings .vliq-quick-active .quick-toggle-title,\n' +
-            '.vliq-liquid-popup-content.quick-settings .vliq-quick-active .quick-toggle-subtitle,\n' +
-            '.vliq-liquid-quick-menu-root .vliq-quick-active StLabel,\n' +
-            '.vliq-liquid-quick-menu-root .vliq-quick-active .quick-toggle-title,\n' +
-            '.vliq-liquid-quick-menu-root .vliq-quick-active .quick-toggle-subtitle {\n' +
-            '  color: ' + accentColor + ' !important;\n' +
-            '}\n' +
+            ".vliq-liquid-popup-content.datemenu-popover .datemenu-today-button:focus,\n.vliq-liquid-popup-content.datemenu-popover .events-button:focus,\n.vliq-liquid-popup-content.datemenu-popover .world-clocks-button:focus,\n.vliq-liquid-popup-content.datemenu-popover .weather-button:focus,\n.vliq-liquid-popup-content.datemenu-popover .message:focus,\n.vliq-liquid-popup-content.datemenu-popover .message-list-clear-button:focus,\n.vliq-liquid-popup-content.datemenu-popover .calendar-month-label:focus,\n.vliq-liquid-popup-content.datemenu-popover .calendar-month-header .pager-button:focus {\n    border-color: " + accentColor + " !important;\n}\n\n.vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today,\n.vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today,\n.vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:hover,\n.vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:focus {\n    background-color: " + accentColor + " !important;\n    color: " + accentForeground + " !important;\n}\n\n.vliq-liquid-popup-content.datemenu-popover .calendar-day:focus,\n.vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today:focus,\n.vliq-liquid-popup-content.datemenu-popover .calendar-month-header .pager-button:focus,\n.vliq-liquid-popup-content.datemenu-popover .datemenu-today-button:focus {\n    box-shadow: inset 0 0 0 2px " + accentColor + " !important;\n}\n\n.vliq-liquid-popup-content.quick-settings .quick-slider .slider {\n    -barlevel-active-background-color: " + accentColor + ";\n}\n\n.vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,\n.vliq-liquid-popup-content.quick-settings .vliq-quick-active StIcon,\n.vliq-liquid-popup-content.quick-settings .vliq-quick-active .quick-toggle-title {\n    color: " + accentDark + " !important;\n}\n\n.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StLabel,\n.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StIcon,\n.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active .quick-toggle-title {\n    color: " + accentLight + " !important;\n}\n\n.vliq-liquid-quick-menu-root .vliq-quick-active StLabel,\n.vliq-liquid-quick-menu-root .vliq-quick-active StIcon,\n.vliq-liquid-quick-menu-root .vliq-quick-active .popup-menu-ornament {\n    color: " + accentDark + " !important;\n}\n\n.vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StLabel,\n.vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StIcon,\n.vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active .popup-menu-ornament {\n    color: " + accentLight + " !important;\n}\n\n.vliq-liquid-popup-content.quick-settings .quick-toggle:focus,\n.vliq-liquid-popup-content.quick-settings .quick-slider .slider:focus,\n.vliq-liquid-popup-content.quick-settings .quick-settings-system-item .icon-button:focus,\n.vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle:focus,\n.vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:focus,\n.vliq-liquid-quick-menu-root .quick-toggle-menu .popup-menu-item:focus {\n    box-shadow: inset 0 0 0 2px " + accentColor + " !important;\n}\n\n.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StLabel,\n.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StIcon {\n    color: " + accentDark + " !important;\n}\n\n.vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,\n.vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StIcon {\n    color: " + accentDark + " !important;\n}\n" +
             '#overviewGroup .workspace-thumbnail-indicator {\n' +
             '  border-color: ' + accentColor + ' !important;\n' +
             '}\n' +
