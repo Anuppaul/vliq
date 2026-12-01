@@ -97,6 +97,7 @@ export class NotificationGlassManager {
         this._signals = [];
         this._settingsSignals = [];
         this._materials = new Map();
+        this._pendingAttaches = new Map();
         this._appearance = null;
         this._screenshot = null;
     }
@@ -117,21 +118,14 @@ export class NotificationGlassManager {
         this._signals.push({
             obj: bannerBin,
             id: bannerBin.connect('child-added', (_container, actor) => {
-                GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                    if (
-                        this._enabled &&
-                        actor?.get_parent?.() === this._bannerBin
-                    ) {
-                        this._attach(actor);
-                    }
-                    return GLib.SOURCE_REMOVE;
-                });
+                this._queueAttach(actor);
             }),
         });
 
         this._signals.push({
             obj: bannerBin,
             id: bannerBin.connect('child-removed', (_container, actor) => {
+                this._cancelPendingAttach(actor);
                 this._detach(actor);
             }),
         });
@@ -165,6 +159,36 @@ export class NotificationGlassManager {
         console.log(
             '[VLIQ][NotificationGlass] live refractive material active'
         );
+    }
+
+    _queueAttach(actor) {
+        if (!this._enabled || !actor || this._materials.has(actor) ||
+            this._pendingAttaches.has(actor))
+            return;
+        const id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._pendingAttaches.delete(actor);
+            try {
+                if (this._enabled && actor.get_parent?.() === this._bannerBin)
+                    this._attach(actor);
+            } catch (error) {
+                console.warn('[VLIQ][NotificationGlass] deferred attach: ' + error);
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+        this._pendingAttaches.set(actor, id);
+    }
+
+    _cancelPendingAttach(actor) {
+        const id = this._pendingAttaches.get(actor);
+        if (!id)
+            return;
+        this._pendingAttaches.delete(actor);
+        try { GLib.source_remove(id); } catch {}
+    }
+
+    _cancelAllPendingAttaches() {
+        for (const actor of this._pendingAttaches.keys())
+            this._cancelPendingAttach(actor);
     }
 
     updateAppearance(state = this._readAppearance()) {
@@ -1230,6 +1254,7 @@ export class NotificationGlassManager {
 
     cleanup() {
         this._enabled = false;
+        this._cancelAllPendingAttaches();
 
         for (const signal of this._signals) {
             try {
