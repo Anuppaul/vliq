@@ -95,11 +95,6 @@ export class SpotlightGlassManager {
                 );
         } catch {}
 
-        if (!this._root)
-            this._createLayer();
-        else
-            this._placeBelowHost();
-
         const sync = () =>
             this._syncLoopState();
 
@@ -352,6 +347,10 @@ export class SpotlightGlassManager {
             return;
         }
 
+        // The native-only search never needs a GPU scene. Allocate only
+        // if a future visible optical region actually requires one.
+        if (!this._root)
+            this._createLayer();
         this._placeBelowHost();
         this._syncActors();
         this._syncEffectRegion();
@@ -667,14 +666,11 @@ export class SpotlightGlassManager {
             this._appearance ??
             this._readAppearance?.()
     ) {
-        if (
-            !this._effect ||
-            !state
-        ) {
+        if (!state)
             return;
-        }
-
         this._appearance = state;
+        if (!this._effect)
+            return;
 
         const role =
             VLIQ_GLASS_ROLES
