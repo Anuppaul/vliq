@@ -303,7 +303,23 @@ export class SharedAdaptiveTextManager {
 
         // Keep the native clock and status cluster on one panel polarity.
         // The clock is still excluded from screenshot sampling.
-        this._syncStatusIconPolarity(this._targets.get(Main.panel)?.useDarkText);
+        const fixed = this._fixedPanelPolarity();
+        const panelState = this._targets.get(Main.panel);
+        if (fixed !== null && panelState) {
+            if (panelState.useDarkText !== fixed || panelState.fixed !== true) {
+                panelState.useDarkText = fixed;
+                panelState.fixed = true;
+                this._panelGeneration++;
+                this._panelSamplePending = false;
+            }
+            this._applyRootPolarity(Main.panel, fixed);
+        } else {
+            if (panelState?.fixed) {
+                panelState.fixed = false;
+                this._lastPanelSampleUs = 0;
+            }
+            this._syncStatusIconPolarity(panelState?.useDarkText);
+        }
         if (addedSurface)
             this._lastSurfaceSampleUs = 0;
         if (addedPanel)
@@ -788,7 +804,22 @@ export class SharedAdaptiveTextManager {
         return previous;
     }
 
+    _fixedPanelPolarity() {
+        const panel = Main.panel;
+        if (!panel)
+            return null;
+        const bottom = panel.has_style_class_name?.('vliq-bottom-taskbar');
+        const milky = Main.layoutManager?.uiGroup?.has_style_class_name?.('vliq-global-milky');
+        if (bottom && (milky || panel.has_style_class_name?.('vliq-system-dark-taskbar')))
+            return true;
+        if (milky)
+            return false;
+        return null;
+    }
+
     _visibleEntries(kind) {
+        if (kind === 'panel' && this._fixedPanelPolarity() !== null)
+            return [];
         const entries = [];
 
         for (const [actor, state] of this._targets) {
@@ -854,6 +885,10 @@ export class SharedAdaptiveTextManager {
         }
 
         for (const {actor, rect} of entries) {
+            if (!this._targets.has(actor) || !this._rootVisible(actor))
+                continue;
+            if (kind === 'panel' && this._fixedPanelPolarity() !== null)
+                continue;
             const luminance =
                 this._luminance(frame, rect);
             const useDarkText =
