@@ -82,3 +82,40 @@ assert.ok(syncStart >= 0 && syncEnd > syncStart);
 assert.doesNotMatch(dock.slice(syncStart, syncEnd), /'(?:date-menu-)?glass-filter-opacity'/,
     'retired setting must not schedule a renderer refresh');
 console.log('Retired overlay settings regression PASS');
+
+const notificationSource = await readFile(new URL('notificationGlass.js', root), 'utf8');
+const pendingStart = notificationSource.indexOf('    _queueAttach(actor) {');
+const pendingEnd = notificationSource.indexOf('    updateAppearance(', pendingStart);
+assert.ok(pendingStart >= 0 && pendingEnd > pendingStart, 'notification attach queue must support cancellation');
+const queued = new Map();
+let nextId = 0;
+const glib = {
+    PRIORITY_DEFAULT_IDLE: 0, SOURCE_REMOVE: false,
+    idle_add(_priority, fn) { queued.set(++nextId, fn); return nextId; },
+    source_remove(id) { queued.delete(id); }
+};
+const AttachQueue = new Function('GLib', 'return class {' +
+    notificationSource.slice(pendingStart, pendingEnd) + '}')(glib);
+const bin = {};
+let attached = 0;
+const q = Object.assign(new AttachQueue(), {
+    _enabled: true, _bannerBin: bin, _pendingAttaches: new Map(),
+    _materials: new Map(), _attach() { attached++; }
+});
+const actor = {get_parent: () => bin};
+q._queueAttach(actor);
+q._queueAttach(actor);
+assert.equal(queued.size, 1, 'duplicate child notifications coalesce');
+q._cancelPendingAttach(actor);
+assert.equal(queued.size, 0);
+q._queueAttach(actor);
+let fn = [...queued.values()][0];
+queued.clear();
+fn();
+assert.equal(attached, 1);
+assert.equal(q._pendingAttaches.size, 0);
+q._queueAttach(actor);
+q._cancelAllPendingAttaches();
+assert.equal(queued.size, 0, 'cleanup cancels all pending work');
+assert.equal(q._pendingAttaches.size, 0);
+console.log('Notification attach lifecycle regression PASS');
