@@ -1609,7 +1609,7 @@
 .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:hover,
 .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:focus {
     background-color: -st-accent-color !important;
-    color: -st-accent-fg-color !important;
+    color: #ffffff !important;
     font-weight: 700;
     opacity: 1;
 }
@@ -1863,12 +1863,10 @@
 
 /* Selected labels and icons share a cool accent on light glass. */
 .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,
-.vliq-liquid-popup-content.quick-settings .vliq-quick-active StIcon,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-active .quick-toggle-title {
     color: -st-accent-color !important;
 }
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StLabel,
-.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StIcon,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active .quick-toggle-title {
     color: -st-accent-color !important;
 }
@@ -1952,12 +1950,10 @@
 
 /* Match the expanded list to the Quick Settings tile palette. */
 .vliq-liquid-quick-menu-root .vliq-quick-active StLabel,
-.vliq-liquid-quick-menu-root .vliq-quick-active StIcon,
 .vliq-liquid-quick-menu-root .vliq-quick-active .popup-menu-ornament {
     color: -st-accent-color !important;
 }
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StLabel,
-.vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StIcon,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active .popup-menu-ornament {
     color: -st-accent-color !important;
 }
@@ -2277,7 +2273,7 @@
 }
 /* Preserve GNOME's active/accent identification, list focus and click flow. */
 .vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StIcon {
+.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StLabel {
     color: -st-accent-color !important;
 }
 
@@ -2323,7 +2319,7 @@
 }
 /* The fixed white Milky background always uses the dark selected color. */
 .vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,
-.vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StIcon {
+.vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel {
     color: -st-accent-color !important;
 }
 
@@ -2615,4 +2611,29 @@
 .vliq-global-milky #panel .panel-button StLabel,
 .vliq-global-milky #panel .clock {
     color: #f4f6fa !important;
+}
+
+/* Bottom taskbar alone uses the requested white 60% material. */
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-top-header-ready,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-bottom-taskbar-glass-attached,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar,
+.vliq-native-css.vliq-global-milky #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar.vliq-top-header-ready,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar.vliq-bottom-taskbar-glass-attached,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar {
+    background-color: rgba(245,249,255,0.60) !important;
+    background-image: none !important;
+}
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button StLabel,
+.vliq-global-milky #panel.vliq-bottom-taskbar .clock {
+    color: #20252e !important;
+}
+.vliq-native-css .datemenu-popover .calendar .calendar-day.calendar-today,
+.vliq-native-css.vliq-global-milky .datemenu-popover .calendar .calendar-day.calendar-today {
+    background-color: -st-accent-color !important;
+    color: #ffffff !important;
+    border-radius: 999px !important;
 }
