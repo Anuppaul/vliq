@@ -28,3 +28,22 @@ const widget = {visible: true, mapped: true, connect() { return 1; }, add_style_
 assert.equal(nativeSpotlight.attach(widget, widget, widget), true);
 assert.equal(nativeSpotlight.allocations, 0, 'native-only Spotlight must allocate zero shader scenes');
 console.log('Native Spotlight allocation regression PASS');
+
+const orb = await readFile(new URL('orbGlass.js', root), 'utf8');
+const sampleStart = orb.indexOf('    _maybeSampleGlyph() {');
+const sampleEnd = orb.indexOf('    cleanup() {', sampleStart);
+assert.ok(sampleStart >= 0 && sampleEnd > sampleStart);
+const OrbSample = new Function('VLIQ_GLASS_ADAPTERS', 'GLib', 'finiteRect',
+    'return class {' + orb.slice(sampleStart, sampleEnd) + '}')(
+    {orb: {adaptiveText: true}}, {get_monotonic_time: () => 10000000}, () => false);
+const hiddenOrb = Object.assign(new OrbSample(), {
+    _orbFace: {visible: false, mapped: false}, _orbGlyph: {},
+    _lastSampleUs: 0, reads: 0,
+    _vendor: {getTransformedRect() {hiddenOrb.reads++; return null;}},
+});
+hiddenOrb._maybeSampleGlyph();
+assert.equal(hiddenOrb.reads, 0, 'hidden Orb must not request screenshot geometry');
+hiddenOrb._orbFace = {visible: true, mapped: true, opacity: 255};
+hiddenOrb._maybeSampleGlyph();
+assert.equal(hiddenOrb.reads, 1, 'visible Orb keeps normal adaptive contrast');
+console.log('Orb hidden sampling regression PASS');
