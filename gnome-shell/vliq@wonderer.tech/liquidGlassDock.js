@@ -2132,11 +2132,6 @@ export class LiquidGlassIntegration {
             this._readSystemAccentColor();
         const accentColor = systemAccent.color;
         const rgb = parseHexRgb(accentColor);
-        const blend = (target, amount) => '#' + rgb.map(value =>
-            Math.round(value * (1 - amount) + target * amount)
-                .toString(16).padStart(2, '0')).join('');
-        const accentDark = blend(0, 0.38);
-        const accentLight = blend(255, 0.42);
         const linear = rgb.map(value => {
             const s = value / 255;
             return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
@@ -2184,29 +2179,10 @@ export class LiquidGlassIntegration {
             "    box-shadow: inset 0 0 0 2px " + accentColor + " !important;\n" +
             "}\n" +
             "\n" +
-            ".vliq-liquid-popup-content.quick-settings .quick-slider .slider {\n" +
-            "    -barlevel-active-background-color: " + accentColor + ";\n" +
-            "}\n" +
             "\n" +
-            ".vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,\n" +
-            ".vliq-liquid-popup-content.quick-settings .vliq-quick-active .quick-toggle-title {\n" +
-            "    color: " + accentDark + " !important;\n" +
-            "}\n" +
             "\n" +
-            ".vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StLabel,\n" +
-            ".vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active .quick-toggle-title {\n" +
-            "    color: " + accentLight + " !important;\n" +
-            "}\n" +
             "\n" +
-            ".vliq-liquid-quick-menu-root .vliq-quick-active StLabel,\n" +
-            ".vliq-liquid-quick-menu-root .vliq-quick-active .popup-menu-ornament {\n" +
-            "    color: " + accentDark + " !important;\n" +
-            "}\n" +
             "\n" +
-            ".vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StLabel,\n" +
-            ".vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active .popup-menu-ornament {\n" +
-            "    color: " + accentLight + " !important;\n" +
-            "}\n" +
             "\n" +
             ".vliq-liquid-popup-content.quick-settings .quick-toggle:focus,\n" +
             ".vliq-liquid-popup-content.quick-settings .quick-slider .slider:focus,\n" +
@@ -2217,15 +2193,7 @@ export class LiquidGlassIntegration {
             "    box-shadow: inset 0 0 0 2px " + accentColor + " !important;\n" +
             "}\n" +
             "\n" +
-            ".vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StLabel,\n" +
-            ".vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StLabel {\n" +
-            "    color: " + accentDark + " !important;\n" +
-            "}\n" +
             "\n" +
-            ".vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,\n" +
-            ".vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel {\n" +
-            "    color: " + accentDark + " !important;\n" +
-            "}\n" +
             '#overviewGroup .workspace-thumbnail-indicator {\n' +
             '  border-color: ' + accentColor + ' !important;\n' +
             '}\n' +
@@ -2239,9 +2207,6 @@ export class LiquidGlassIntegration {
             '.vliq-liquid-popup-content.datemenu-popover .calendar-month-label:focus,\n' +
             '.vliq-liquid-popup-content.datemenu-popover .calendar-month-header .pager-button:focus {\n' +
             '  border-color: ' + accentColor + ' !important;\n' +
-            '}\n' +
-            '.vliq-liquid-popup-content.quick-settings .quick-slider .slider {\n' +
-            '  -barlevel-active-background-color: ' + accentColor + ';\n' +
             '}\n' +
             '.modal-dialog.vliq-liquid-shell-card .modal-dialog-button:default {\n' +
             '  background-color: ' + accentColor + ' !important;\n' +
