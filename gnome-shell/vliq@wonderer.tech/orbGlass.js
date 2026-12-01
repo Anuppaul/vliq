@@ -408,6 +408,7 @@ export class OrbGlassManager {
         walk(this._desktopLayer);
 
         if (orbFace !== this._orbFace) {
+            this._glyphSampleGeneration++;
             this._orbFace = orbFace;
             this._lastOrbRectKey = '';
             this._glyphSampleDirty = true;
@@ -416,6 +417,7 @@ export class OrbGlassManager {
         }
 
         if (orbGlyph !== this._orbGlyph) {
+            this._glyphSampleGeneration++;
             if (this._orbGlyph) {
                 try {
                     this._orbGlyph.remove_style_class_name?.(
@@ -840,7 +842,9 @@ export class OrbGlassManager {
         if (
             !adapter.adaptiveText ||
             this._dragActive ||
-            !this._orbFace ||
+            !this._orbFace?.visible ||
+            !this._orbFace?.mapped ||
+            (this._orbFace.get_paint_opacity?.() ?? this._orbFace.opacity ?? 255) <= 0 ||
             !this._orbGlyph ||
             this._samplePending
         ) {
