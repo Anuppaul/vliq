@@ -3066,31 +3066,24 @@
     color: #19171D !important;
 }
 
-/* Start is a theme-provided symbolic icon, not an application texture.
- * Force symbolic rendering even when a theme supplies a colored fallback.
- * Match the existing panel ink without changing any sibling control. */
-#panel.vliq-bottom-taskbar .vliq-taskbar-launcher .vliq-taskbar-launcher-icon {
-    -st-icon-style: symbolic;
-}
-#panel.vliq-bottom-taskbar.vliq-status-ink-light .vliq-taskbar-launcher .vliq-taskbar-launcher-icon {
+/* Preserve the original Ubuntu Show Applications glyph. Only foreground
+ * ink changes; icon source, geometry and native interaction stay intact. */
+#panel.vliq-bottom-taskbar.vliq-status-ink-light .vliq-taskbar-launcher,
+#panel.vliq-bottom-taskbar.vliq-status-ink-light .vliq-taskbar-launcher StIcon {
     color: #F9F6F2 !important;
 }
-#panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-launcher .vliq-taskbar-launcher-icon,
-.vliq-global-milky #panel.vliq-bottom-taskbar .vliq-taskbar-launcher .vliq-taskbar-launcher-icon,
-#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher .vliq-taskbar-launcher-icon {
+#panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-launcher,
+#panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-launcher StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .vliq-taskbar-launcher,
+.vliq-global-milky #panel.vliq-bottom-taskbar .vliq-taskbar-launcher StIcon,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher StIcon {
     color: #19171D !important;
 }
-
-/* Fixed-color Start assets. The panel's existing ink class selects the
- * image; no extra actors, signals, screenshot or shader are required. */
-#panel.vliq-bottom-taskbar .vliq-taskbar-launcher .vliq-start-fixed-glyph {
-    background-image: url("icons/ubuntu-start-light.svg") !important;
-    background-size: contain;
-    background-color: transparent !important;
-}
-#panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-launcher .vliq-start-fixed-glyph,
-.vliq-global-milky #panel.vliq-bottom-taskbar .vliq-taskbar-launcher .vliq-start-fixed-glyph,
-#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher .vliq-start-fixed-glyph,
-.vliq-native-css:not(.vliq-native-css-dark) #panel.vliq-bottom-taskbar .vliq-taskbar-launcher .vliq-start-fixed-glyph {
-    background-image: url("icons/ubuntu-start-dark.svg") !important;
+/* Native Ubuntu Dock Show Applications is separate from the VLIQ Start
+ * button. Match the white Milky dock material without recoloring apps. */
+.vliq-global-milky #dashtodockDashContainer .show-apps,
+.vliq-global-milky #dashtodockDashContainer .show-apps .overview-icon,
+.vliq-global-milky #dashtodockDashContainer .show-apps StIcon {
+    color: #19171D !important;
 }
