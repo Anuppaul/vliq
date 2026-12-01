@@ -485,7 +485,7 @@ export class SharedAdaptiveTextManager {
 
     _syncStatusIconPolarity(useDarkText) {
         const panel = Main.panel;
-        const root = panel?.statusArea?.quickSettings ?? null;
+        const root = panel ?? null;
         if (this._statusIconRoot !== root) {
             this._clearStatusIconPolarity();
             this._statusIconRoot = root;
