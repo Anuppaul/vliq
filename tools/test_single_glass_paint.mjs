@@ -119,3 +119,30 @@ q._cancelAllPendingAttaches();
 assert.equal(queued.size, 0, 'cleanup cancels all pending work');
 assert.equal(q._pendingAttaches.size, 0);
 console.log('Notification attach lifecycle regression PASS');
+
+const healthStart = dock.indexOf('    _watchShaderHealth() {');
+const healthEnd = dock.indexOf('    refreshAdaptiveText()', healthStart);
+assert.ok(healthStart >= 0 && healthEnd > healthStart);
+let checkHealth;
+const healthGlib = {
+    PRIORITY_DEFAULT_IDLE: 0, SOURCE_REMOVE: false, SOURCE_CONTINUE: true,
+    timeout_add(_priority, _ms, fn) {checkHealth = fn; return 1;}
+};
+const Health = new Function('GLib', 'console', 'return class {' +
+    dock.slice(healthStart, healthEnd) + '}')(healthGlib, {warn() {}});
+const healthyEffect = {_shadersLoaded: true, _pipelines: {composite: {}}, _diagCompositedPaintCount: 1};
+const failures = [];
+const health = Object.assign(new Health(), {
+    _enabled: true, _shaderHealthWatchId: 0, _shaderHealthReported: false,
+    _onRendererFailure(error) {failures.push(error);},
+    _vliqSettings: {get_string: () => 'liquid'},
+    _topPanelIslands: {_regions: [
+        {surface: {_effect: healthyEffect, _material: {mapped: true, opacity: 255}}},
+        {surface: {_effect: {_shadersFailed: true}, _material: {mapped: true, opacity: 255}}},
+    ]},
+    _nativeDashEntries: [],
+});
+health._watchShaderHealth();
+assert.equal(checkHealth(), false);
+assert.equal(failures.length, 1, 'a healthy first region must not mask a failed second region');
+console.log('Multi-region shader health regression PASS');
