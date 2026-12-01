@@ -127,6 +127,8 @@ class ShellCardSurface {
             this._opticalMargin - 8
         );
         effect.setIsDock?.(false);
+        // Actor destruction must also release the vendor's strong effect registry.
+        material.connect?.('destroy', () => effect.cleanup?.());
         material.add_effect(effect);
 
         try {
