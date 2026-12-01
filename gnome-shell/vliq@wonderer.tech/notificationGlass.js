@@ -335,6 +335,8 @@ export class NotificationGlassManager {
                 notificationAdapter.shaderPadding ?? 20
             );
             effect.setIsDock?.(false);
+            // Actor destruction must also release the vendor's strong effect registry.
+            liquidBox.connect?.('destroy', () => effect.cleanup?.());
             liquidBox.add_effect(effect);
 
             if (bannerRoot?.get_parent?.() === Main.layoutManager.uiGroup)
