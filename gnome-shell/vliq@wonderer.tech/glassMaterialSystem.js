@@ -9,7 +9,7 @@
 
 export const GLASS_TEXT_PALETTE = Object.freeze({
     light: '#F9F6F2',
-    dark: '#19171D',
+    dark: '#32343b',
 });
 
 export const GLASS_INTERACTION = Object.freeze({
