@@ -985,6 +985,12 @@ export class BottomTaskbar {
             this._dockConcealingActors.has(actor))
             return;
 
+        if (this._dockPaint.has(actor) &&
+            this._dockVisibilityWatchers.has(actor) &&
+            actor.visible === false && actor.opacity === 0 &&
+            actor.reactive === false)
+            return;
+
         this._dockConcealingActors.add(actor);
         try {
             // Capture the original state once, before any VLIQ writes.
@@ -1001,12 +1007,12 @@ export class BottomTaskbar {
             }
             if (!this._dockVisibilityWatchers.has(actor)) {
                 const ids = [];
-                for (const signal of ['notify::visible', 'notify::opacity']) {
+                for (const signal of ['notify::visible', 'notify::opacity', 'notify::reactive']) {
                     try {
                         const id = actor.connect?.(signal, () => {
                             if (this._enabled &&
                                 (actor.visible !== false ||
-                                 actor.opacity !== 0))
+                                 actor.opacity !== 0 || actor.reactive !== false))
                                 this._concealDockActor(actor);
                         });
                         if (id)
