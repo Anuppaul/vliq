@@ -692,6 +692,8 @@ class PopupGlassSurface {
                     }
 
                     if (this._milky) {
+                        if (this._isQuickSettings)
+                            this._applyQuickThemeForegroundPolarity();
                         this._root?.hide?.();
                         this._dateInnerRoot?.hide?.();
                         return;
@@ -798,10 +800,16 @@ class PopupGlassSurface {
 
             // Light theme foreground is dark -> use dark text. Dark theme
             // foreground is light -> use light text.
-            const useDarkText = luma < 0.5;
+            const useDarkText = this._milky || luma < 0.5;
+            this._quickUseDarkText = useDarkText;
+            for (const root of [this._box, this._menu?.actor]) {
+                root?.remove_style_class_name?.('vliq-quick-foreground-light');
+                root?.remove_style_class_name?.('vliq-quick-foreground-dark');
+                root?.add_style_class_name?.(useDarkText ? 'vliq-quick-foreground-dark' : 'vliq-quick-foreground-light');
+            }
 
             for (const actor of this._dateCardActors) {
-                if (actor?.visible && actor?.mapped)
+                if (actor)
                     this._applyDateCardTextPolarity(
                         actor,
                         useDarkText
@@ -1153,6 +1161,7 @@ class PopupGlassSurface {
             this._rebuildQuickSignalEntries();
             this._quickNeedsRescan = false;
             this._syncQuickSelectedClasses();
+            this._applyQuickThemeForegroundPolarity();
         }
 
         const live = new Set(this._dateCardActors);
@@ -1837,6 +1846,10 @@ class PopupGlassSurface {
         }
 
         this._cancelDateTextSample();
+        if (this._isQuickSettings) {
+            this._applyQuickThemeForegroundPolarity();
+            return;
+        }
         const generation = this._dateTextGeneration;
 
         this._dateTextSampleSourceId = GLib.timeout_add(
@@ -1992,6 +2005,8 @@ class PopupGlassSurface {
         // visible would put Liquid Glass underneath the new native card.
         const wasMilky = this._milky === true;
         this._milky = state.milky === true;
+        if (this._isQuickSettings)
+            this._applyQuickThemeForegroundPolarity();
         this._syncQuickFirstPaintFallback?.();
         if (this._milky) {
             this._root?.hide?.();
@@ -2843,6 +2858,10 @@ class PopupGlassSurface {
         this._clearQuickSignalEntries();
         this._cleanupQuickThemeSync();
         this._restoreQuickOverlayMenuCloses();
+        for (const root of [this._box, this._menu?.actor]) {
+            root?.remove_style_class_name?.('vliq-quick-foreground-light');
+            root?.remove_style_class_name?.('vliq-quick-foreground-dark');
+        }
         if (this._isDateMenu)
             this._updateDateNotificationStack(new Set());
 
