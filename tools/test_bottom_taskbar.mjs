@@ -61,6 +61,8 @@ class Actor {
         this.visible = true;
         this.emit('notify::visible');
     }
+    get_style() {return this.style ?? null;}
+    set_style(style) {this.style = style;}
     get_hover() {return this.hover ?? false;}
     set_hover(value) {
         this.hover = value;
