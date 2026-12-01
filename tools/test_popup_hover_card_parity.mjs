@@ -128,8 +128,13 @@ assert.ok(quickCss.includes('.quick-toggle:checked'),
     'checked Quick toggle retains the same neutral tile paint');
 assert.ok(popup.includes('_syncQuickSelectedClasses()'),
     'Quick Settings checked accent is updated separately from old shader');
-assert.ok(css.includes('.vliq-liquid-quick-menu-root .vliq-quick-active StLabel'),
-    'checked state remains communicated by native GNOME accent text');
+for (const [mode, ink] of [['light', '#F9F6F2'], ['dark', '#32343b']]) {
+    const selector = '.vliq-quick-foreground-' + mode + ' .vliq-quick-active StLabel';
+    const start = css.indexOf(selector);
+    assert.ok(start >= 0, 'checked label follows ' + mode + ' foreground');
+    const end = css.indexOf('}', start);
+    assert.match(css.slice(start, end), new RegExp('color: ' + ink + ' !important'));
+}
 
 const fnStart = popup.indexOf('    _dateCardResponse(actor, klass, quickState = null) {');
 const fnEnd = popup.indexOf('\n    _syncDateInnerRegions(', fnStart);
@@ -147,12 +152,12 @@ assert.equal(response.call(ctx, actor, 'quick-toggle',
 assert.equal(ctx._dateCardResponses.get(actor), 0,
 'shader hover response resets to neutral base without changing checked state');
 
-assert.ok(css.includes('.vliq-liquid-quick-menu-root .vliq-quick-active StLabel'),
-    'native Quick Settings ON/checked text accent remains intact');
+assert.match(css, /\.vliq-native-css \.quick-settings \.quick-toggle:checked,[\s\S]*?background-color: rgba\(127,127,127,0\.30\)/,
+    'native checked state retains neutral tile selection');
 assert.ok(css.includes(
     '.vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today'),
     'calendar today accent remains intact');
 assert.ok(css.includes('#panel.vliq-bottom-taskbar .vliq-taskbar-app-button:hover'),
     'the previously accepted taskbar icon paint is still present');
 
-console.log('Popup cards: permanent cool gray-white Calendar/Quick tiles, no hover flash or double rim, native accent retained PASS.');
+console.log('Popup cards: permanent cool gray-white Calendar/Quick tiles, no hover flash or double rim, neutral foreground and Calendar accent retained PASS.');
