@@ -137,6 +137,7 @@ export class SharedAdaptiveTextManager {
 
         this._targets = new Map();
         this._styledActors = new Map();
+        this._statusIconRoot = null;
 
         this._stageId = 0;
         this._lastTickUs = 0;
@@ -313,6 +314,7 @@ export class SharedAdaptiveTextManager {
 
         // A newly discovered surface should not wait for the slower steady
         // state cadence. Force the next tick to sample it immediately.
+        this._syncStatusIconPolarity(this._targets.get(Main.panel)?.useDarkText);
         if (addedSurface)
             this._lastSurfaceSampleUs = 0;
         if (addedPanel)
@@ -481,9 +483,48 @@ export class SharedAdaptiveTextManager {
         } catch {}
     }
 
+    _syncStatusIconPolarity(useDarkText) {
+        const panel = Main.panel;
+        const root = panel?.statusArea?.quickSettings ?? null;
+        if (this._statusIconRoot !== root) {
+            this._clearStatusIconPolarity();
+            this._statusIconRoot = root;
+        }
+        if (!root)
+            return;
+        const milky = Main.layoutManager?.uiGroup?.has_style_class_name?.('vliq-global-milky');
+        const bottom = panel.has_style_class_name?.('vliq-bottom-taskbar');
+        // Match the material-specific clock on Bottom, and the fixed black
+        // Milky header elsewhere. Otherwise reuse the existing panel sample.
+        if (bottom)
+            useDarkText = Boolean(milky || panel.has_style_class_name?.('vliq-system-dark-taskbar'));
+        else if (milky)
+            useDarkText = false;
+        if (useDarkText === null || useDarkText === undefined)
+            return;
+        const wanted = useDarkText ? 'vliq-status-ink-dark' : 'vliq-status-ink-light';
+        const other = useDarkText ? 'vliq-status-ink-light' : 'vliq-status-ink-dark';
+        if (root.has_style_class_name?.(other))
+            root.remove_style_class_name(other);
+        if (!root.has_style_class_name?.(wanted))
+            root.add_style_class_name(wanted);
+    }
+
+    _clearStatusIconPolarity() {
+        const root = this._statusIconRoot;
+        this._statusIconRoot = null;
+        try {
+            root?.remove_style_class_name?.('vliq-status-ink-dark');
+            root?.remove_style_class_name?.('vliq-status-ink-light');
+        } catch {}
+    }
+
     _applyRootPolarity(root, useDarkText) {
         if (!root || useDarkText === null)
             return;
+
+        if (root === Main.panel)
+            this._syncStatusIconPolarity(useDarkText);
 
         for (const actor of this._textActors(root))
             this._styleTextActor(
@@ -932,6 +973,7 @@ export class SharedAdaptiveTextManager {
             return;
 
         this._enabled = false;
+        this._clearStatusIconPolarity();
 
         if (this._stageId) {
             try {
