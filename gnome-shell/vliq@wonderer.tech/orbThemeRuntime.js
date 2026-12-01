@@ -15,6 +15,7 @@ import {NativeCssIntegration} from './nativeCssIntegration.js';
 import {SearchSurfaceManager} from './searchSurface.js';
 import {SpotlightSearchController} from './spotlightSearch.js';
 import {QuickBrightnessManager} from './quickBrightness.js';
+import {DisplayColorManager} from './displayColor.js';
 import {
     allocateAcrossRings,
     arcForPosition,
@@ -273,6 +274,7 @@ export default class VLIQRuntime extends Extension {
         this._searchSurfaceManager = null;
         this._spotlightSearch = null;
         this._quickBrightnessManager = null;
+        this._displayColorManager = null;
         this._orbPageIndex = 0;
         this._orbPageCount = 1;
         this._orbPageIndicator = null;
@@ -334,6 +336,15 @@ export default class VLIQRuntime extends Extension {
             try { this._quickBrightnessManager?.cleanup(); } catch {}
             this._quickBrightnessManager = null;
             console.warn('[VLIQ][Brightness] setup skipped: ' + error);
+        }
+
+        try {
+            this._displayColorManager = new DisplayColorManager();
+            this._displayColorManager.setup();
+        } catch (error) {
+            try { this._displayColorManager?.cleanup(); } catch {}
+            this._displayColorManager = null;
+            console.warn('[VLIQ][DisplayColor] setup skipped: ' + error);
         }
 
         this._setOrbEnabled(
@@ -460,6 +471,8 @@ export default class VLIQRuntime extends Extension {
         this._globalWindowPreview?.destroy?.();
         this._globalWindowPreview = null;
         this._globalPreviewAnchor = null;
+        this._displayColorManager?.cleanup();
+        this._displayColorManager = null;
         this._quickBrightnessManager?.cleanup();
         this._quickBrightnessManager = null;
         this._spotlightSearch?.destroy?.();
