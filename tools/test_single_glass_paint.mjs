@@ -239,3 +239,20 @@ panelActor.classes.clear();
 assert.equal(adaptiveManager._visibleEntries('panel').length, 1);
 assert.equal(reads, 2, 'fixed panels do not read screenshot geometry');
 console.log('Fixed panel sampling isolation PASS');
+
+const orbRuntime = await readFile(new URL('orbThemeRuntime.js', root), 'utf8');
+const scanStart = orbRuntime.indexOf('    _collectDockPreviewContainers() {');
+const scanEnd = orbRuntime.indexOf('    _dockPreviewSide(', scanStart);
+let captureReads = 0;
+const node = (name, children = []) => ({get_name: () => name, get_children: () => children});
+const nativeDock = node('dashtodockDashContainer');
+const captureRoot = {get_name: () => 'vliq-popup-glass-root',
+    get_children() {captureReads++; return [node('dashtodockDashContainer')];}};
+const vendorRoot = {get_name: () => 'lg-dock-background',
+    get_children() {captureReads++; return [node('dashtodockDashContainer')];}};
+const uiRoot = node('uiGroup', [captureRoot, vendorRoot, node('native-wrapper', [nativeDock])]);
+const Scanner = new Function('Main','global','return class {' +
+    orbRuntime.slice(scanStart, scanEnd) + '}')({layoutManager:{uiGroup:uiRoot}}, {window_group:{}});
+assert.deepEqual(new Scanner()._collectDockPreviewContainers(), [nativeDock]);
+assert.equal(captureReads, 0, 'native Dock scan never walks managed capture trees');
+console.log('Dock discovery capture-tree pruning PASS');
