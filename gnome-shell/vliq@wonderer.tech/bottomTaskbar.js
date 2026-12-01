@@ -56,6 +56,7 @@ export class BottomTaskbar {
         this._menuSides = new Map();
         this._lastMenuReconcileUs = 0;
         this._appKey = '';
+        this._runningDotInk = null;
         // Preserve native St.Button actors across app-state updates. Rebuilding
         // every icon on click resets hover/focus and flashes the full row.
         this._appItems = new Map();
@@ -302,6 +303,8 @@ export class BottomTaskbar {
             }
 
             for (const [actor, signal, callback] of [
+                [panel, 'style-changed', () => this._syncRunningDotInk()],
+                [this._layout?.uiGroup, 'style-changed', () => this._syncRunningDotInk()],
                 [this._layout, 'monitors-changed', () => {
                     this._previewManager?.close();
                     // GNOME may rebuild Dock chrome under a different root.
@@ -684,6 +687,34 @@ export class BottomTaskbar {
         this._notificationTray = null;
     }
 
+    _readRunningDotInk() {
+        const panel = this._panel;
+        const host = this._layout?.uiGroup ?? Main.uiGroup;
+        if (panel?.has_style_class_name?.('vliq-status-ink-dark'))
+            return '#19171D';
+        if (panel?.has_style_class_name?.('vliq-status-ink-light'))
+            return '#F9F6F2';
+        // Native CSS backend has no adaptive-text manager.
+        if (host?.has_style_class_name?.('vliq-global-milky') ||
+            panel?.has_style_class_name?.('vliq-system-dark-taskbar') ||
+            (host?.has_style_class_name?.('vliq-native-css') &&
+             !host.has_style_class_name('vliq-native-css-dark')))
+            return '#19171D';
+        return '#F9F6F2';
+    }
+
+    _syncRunningDotInk() {
+        if (!this._enabled)
+            return;
+        const ink = this._readRunningDotInk();
+        if (this._runningDotInk === ink)
+            return;
+        this._runningDotInk = ink;
+        const style = 'background-color: ' + ink + ' !important;';
+        for (const item of this._appItems.values())
+            item.dot.set_style?.(style);
+    }
+
     _refreshApps() {
         if (!this._enabled || !this._appStrip)
             return;
@@ -804,6 +835,7 @@ export class BottomTaskbar {
                     height: 5,
                     x_align: Clutter.ActorAlign.CENTER,
                 });
+                dot.set_style?.('background-color: ' + this._readRunningDotInk() + ' !important;');
                 content.add_child(dot);
                 const button = new St.Button({
                     style_class: 'vliq-taskbar-app-button',
@@ -843,6 +875,7 @@ export class BottomTaskbar {
                 item.dot.opacity = opacity;
         }
         this._appKey = nextKey;
+        this._syncRunningDotInk();
         // Notification changes never rebuild any icon or touch running dots.
         this._refreshNotificationBadges();
     }
@@ -1061,6 +1094,7 @@ export class BottomTaskbar {
         try { this._start?.destroy?.(); } catch {}
         try { this._appStrip?.destroy?.(); } catch {}
         this._appItems.clear();
+        this._runningDotInk = null;
         try { this._centerGroup?.destroy?.(); } catch {}
         this._start = null;
         this._appStrip = null;
