@@ -545,7 +545,7 @@
 #panel.vliq-bottom-taskbar .vliq-taskbar-running-dot {
     min-width: 5px;
     min-height: 5px;
-    background-color: rgba(235, 244, 255, 0.94);
+    background-color: #F9F6F2;
     border-radius: 999px;
     border: 0;
     box-shadow: none;
@@ -2353,7 +2353,7 @@
 #panel.vliq-bottom-taskbar .vliq-taskbar-running-dot {
     min-width: 5px;
     min-height: 5px;
-    background-color: rgba(235, 244, 255, 0.94) !important;
+    background-color: #F9F6F2 !important;
     border: 0 !important;
     border-radius: 999px !important;
     box-shadow: none !important;
@@ -3086,4 +3086,20 @@
 .vliq-global-milky #dashtodockDashContainer .show-apps .overview-icon,
 .vliq-global-milky #dashtodockDashContainer .show-apps StIcon {
     color: #19171D !important;
+}
+
+/* Running dots share panel ink; Milky dock/Orb surfaces use dark ink. */
+#panel.vliq-bottom-taskbar.vliq-status-ink-light .vliq-taskbar-running-dot {
+    background-color: #F9F6F2 !important;
+}
+#panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-running-dot,
+.vliq-global-milky #panel.vliq-bottom-taskbar .vliq-taskbar-running-dot,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-running-dot,
+.vliq-native-css:not(.vliq-native-css-dark) #panel.vliq-bottom-taskbar .vliq-taskbar-running-dot,
+.vliq-global-milky #dashtodockDashContainer .app-well-app-running-dot,
+.vliq-global-milky #dashtodockDashContainer .app-grid-running-dot,
+.vliq-global-milky #overviewGroup #dash .app-well-app-running-dot,
+.vliq-global-milky #overviewGroup #dash .app-grid-running-dot,
+.vliq-global-milky .vliq-running-dot {
+    background-color: #19171D !important;
 }
