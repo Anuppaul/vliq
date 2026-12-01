@@ -75,7 +75,6 @@ for (const selector of [
     '#overviewGroup #dash .app-well-app-running-dot',
     '#overviewGroup #dash .app-grid-running-dot',
     '.vliq-running-dot',
-    '#panel.vliq-bottom-taskbar .vliq-taskbar-running-dot',
 ]) assert.ok(shared.includes(selector),
     'global native dot missing: ' + selector);
 const dot = rule('#dashtodockDashContainer .app-well-app-running-dot');
@@ -107,10 +106,12 @@ const dynamic = integration.slice(
     integration.indexOf('    isBottomTaskbarActive()', integration.indexOf(
         '    _applyCardAppearanceStylesheet(')));
 assert.doesNotMatch(dynamic, /\.vliq-running-dot \{/, 'generated CSS must not override the dot palette');
-for (const selector of ['#panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-running-dot', '.vliq-global-milky .vliq-running-dot']) {
+assert.match(bottom, /_paintRunningDot\(dot, ink = this\._readRunningDotInk\(\)\)/);
+assert.match(bottom, /vliq-status-ink-dark'\)\)\s*return '#32343b'/);
+for (const selector of ['.vliq-global-milky .vliq-running-dot']) {
     const start = css.indexOf(selector);
     assert.ok(start >= 0);
-    assert.match(css.slice(start, css.indexOf('}', start)), /background-color: #19171D !important/);
+    assert.match(css.slice(start, css.indexOf('}', start)), /background-color: #32343b !important/);
 }
 assert.doesNotMatch(dynamic,
     /\.vliq-running-dot \{\\n' \+\s*'  background-color: ' \+ accentColor/,
