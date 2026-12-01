@@ -146,3 +146,27 @@ health._watchShaderHealth();
 assert.equal(checkHealth(), false);
 assert.equal(failures.length, 1, 'a healthy first region must not mask a failed second region');
 console.log('Multi-region shader health regression PASS');
+
+const allocationStart = notificationSource.indexOf('    _attach(actor) {');
+const allocationEnd = notificationSource.indexOf('    _resolveBannerRoot(actor) {', allocationStart);
+assert.ok(allocationStart >= 0 && allocationEnd > allocationStart);
+const NotificationAttach = new Function('Main', 'VLIQ_GLASS_ADAPTERS', 'console',
+    'return class {' + notificationSource.slice(allocationStart, allocationEnd) + '}')(
+    {layoutManager: {uiGroup: {}}}, {notificationBanner: {}}, {error() {}});
+const original = 'color: red;';
+const banner = {
+    style: original, classes: new Set(),
+    get_style() {return this.style;}, set_style(style) {this.style = style;},
+    add_style_class_name(name) {this.classes.add(name);},
+    remove_style_class_name(name) {this.classes.delete(name);},
+};
+const notificationManager = Object.assign(new NotificationAttach(), {
+    _enabled: true, _materials: new Map(),
+    _readCornerRadius: () => 10, _resolveBannerRoot: () => null,
+    _vendor: {UnpickableActor: class {constructor() {throw Error('allocation failed');}}},
+});
+assert.doesNotThrow(() => notificationManager._attach(banner));
+assert.equal(banner.style, original, 'GPU allocation failure preserves native banner paint');
+assert.equal(banner.classes.size, 0);
+assert.equal(notificationManager._materials.size, 0);
+console.log('Notification allocation rollback regression PASS');
