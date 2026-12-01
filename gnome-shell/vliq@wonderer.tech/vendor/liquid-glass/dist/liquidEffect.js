@@ -306,8 +306,8 @@ export const LiquidEffect = GObject.registerClass({
         // corrects the uniforms for this very paint.
         this._runLiveGeometryHook();
         if (!this._preparePaint()) {
-            // Fall back to OffscreenEffect's default drawing.
-            super.vfunc_paint_target(_paintNode, paintContext);
+            // Use the owner-specific fallback policy.
+            this._paintRawFallback(_paintNode, paintContext);
             return;
         }
         // ── [PERF] Is this a repeat paint of the same frame? ───────────────────
@@ -341,7 +341,7 @@ export const LiquidEffect = GObject.registerClass({
         // Grab the FBO texture OffscreenEffect captured from the actor.
         const srcTex = this.get_texture();
         if (!srcTex) {
-            super.vfunc_paint_target(_paintNode, paintContext);
+            this._paintRawFallback(_paintNode, paintContext);
             return;
         }
         // [PERF B2] Keep "which glass owns this capture" current, so a glass
@@ -364,7 +364,7 @@ export const LiquidEffect = GObject.registerClass({
         // would cause rounding error from bit-shifting (w >> 1) an odd value to
         // accumulate across passes, misaligning the sharp and blurred layers.
         if (!this._resizeBlur(blurW, blurH, reuseBlur)) {
-            super.vfunc_paint_target(_paintNode, paintContext);
+            this._paintRawFallback(_paintNode, paintContext);
             return;
         }
         // ─────────────────────────────────────────────────────────────────────
@@ -391,6 +391,13 @@ export const LiquidEffect = GObject.registerClass({
         if (paintOpacity === null)
             return;
         this._snapshotPaint(srcTex, effectiveTex, capture, paintOpacity);
+    }
+    _paintRawFallback(paintNode, paintContext) {
+        // Capture-only effects must not paint the unmasked desktop on warmup.
+        // Native CSS/ready handoffs own fallback; preserve application effects.
+        if (this._owner === 'dock' || this._owner?.startsWith('vliq-'))
+            return;
+        super.vfunc_paint_target(paintNode, paintContext);
     }
     _notePaint() {
         // ── [DIAG] Black-background investigation ──────────────────────────────
