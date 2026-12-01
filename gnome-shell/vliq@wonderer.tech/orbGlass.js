@@ -212,6 +212,8 @@ export class OrbGlassManager {
         effect.setIsDock?.(false);
         effect.setMultiRegionMode?.(true);
         effect.setShadowMaxRadius?.(0);
+        // Actor destruction must also release the vendor's strong effect registry.
+        liquidBox.connect?.('destroy', () => effect.cleanup?.());
         liquidBox.add_effect(effect);
 
         this._root.add_child(liquidBox);
