@@ -135,7 +135,9 @@ class NativeSettings {
         this.events = new Map();
         this.calls = [];
         this.batching = false;
-        this.pending = new Set();
+        this.pending = new Map();
+        this.backend = this;
+        this.locked = new Set();
     }
     connect(event, fn) {
         const listeners = this.events.get(event) ?? [];
@@ -149,27 +151,32 @@ class NativeSettings {
     }
     read(key) {
         assert.ok(this.state.has(key), 'unsupported native key read: ' + key);
-        return this.state.get(key);
+        return this.pending.has(key) ? this.pending.get(key) : this.state.get(key);
     }
+    is_writable(key) {return !this.locked.has(key);}
     write(key, value) {
         assert.ok(this.state.has(key), 'unsupported native key write: ' + key);
-        if (this.state.get(key) === value)
-            return;
-        this.state.set(key, value);
-        this.calls.push([key, value]);
-        if (this.batching)
-            this.pending.add(key);
-        else
+        if (!this.is_writable(key))
+            return false;
+        if (this.read(key) === value)
+            return true;
+        if (this.batching) {
+            this.pending.set(key, value);
+        } else {
+            this.state.set(key, value);
+            this.calls.push([key, value]);
             this.emitChange(key);
+        }
+        return true;
     }
     get_boolean(k) {return this.read(k);}
     get_double(k) {return this.read(k);}
     get_int(k) {return this.read(k);}
     get_enum(k) {return this.read(k);}
-    set_boolean(k, v) {this.write(k, v);}
-    set_double(k, v) {this.write(k, v);}
-    set_int(k, v) {this.write(k, v);}
-    set_enum(k, v) {this.write(k, v);}
+    set_boolean(k, v) {return this.write(k, v);}
+    set_double(k, v) {return this.write(k, v);}
+    set_int(k, v) {return this.write(k, v);}
+    set_enum(k, v) {return this.write(k, v);}
     bind(key, row, prop) {
         assert.equal(prop, 'active');
         row.active = this.read(key);
@@ -184,12 +191,24 @@ class NativeSettings {
     }
     apply() {
         assert.equal(this.batching, true);
-        this.batching = false;
-        for (const key of this.pending)
-            this.emitChange(key);
+        const pending = [...this.pending];
         this.pending.clear();
+        const backend = this.backend;
+        // apply does NOT leave delay-apply mode.
+        for (const [key, value] of pending) {
+            if (backend !== this)
+                backend.write(key, value);
+            else {
+                this.state.set(key, value);
+                this.calls.push([key, value]);
+                this.emitChange(key);
+            }
+        }
     }
+    revert() {this.pending.clear();}
 }
+let failTransactionKey = null;
+let lastTransaction = null;
 const Gio = {
     SettingsBindFlags: {DEFAULT: 0},
     SettingsSchemaSource: {get_default() {
@@ -200,9 +219,19 @@ const Gio = {
         }};
     }},
     Settings: class extends NativeSettings {
-        constructor({settings_schema}) {
-            super(nativeState);
+        constructor({settings_schema, backend}) {
+            super(backend?.state ?? nativeState);
             this.settings_schema = settings_schema;
+            if (backend) {
+                this.backend = backend;
+                this.state = backend.state;
+                lastTransaction = this;
+            }
+        }
+        set_boolean(key, value) {
+            if (key === failTransactionKey)
+                return false;
+            return super.set_boolean(key, value);
         }
     },
 };
@@ -272,6 +301,9 @@ const restore = row('Restore Intelligent Auto-hide');
 const before = native.calls.length;
 restore.suffix.click();
 assert.equal(native.batching, false);
+assert.ok(lastTransaction && lastTransaction !== native);
+assert.equal(lastTransaction.batching, true,
+    'GSettings remains in delay mode even after apply');
 assert.deepEqual(
     native.calls.slice(before),
     [
@@ -284,6 +316,39 @@ assert.equal(row('Always visible').active, false);
 assert.equal(row('Auto-hide at screen edge').active, true);
 assert.equal(row('Intelligent hide').active, true);
 assert.equal(row('Require edge pressure').active, false);
+
+// The ordinary controls still write immediately after Restore.
+row('Show Trash').active = false;
+assert.equal(native.state.get('show-trash'), false);
+assert.equal(native.pending.size, 0);
+row('Maximum icon size').value = 60;
+assert.equal(native.state.get('dash-max-icon-size'), 60);
+// A rejected write must revert ALL the staged keys, not partially apply.
+native.set_boolean('dock-fixed', true);
+native.set_boolean('manualhide', true);
+native.set_boolean('autohide', false);
+failTransactionKey = 'intellihide';
+native.set_boolean('intellihide', false);
+const beforeRejected = [...native.state];
+restore.suffix.click();
+assert.deepEqual([...native.state], beforeRejected);
+assert.equal(lastTransaction.pending.size, 0);
+assert.match(restore.subtitle, /Restore failed/);
+failTransactionKey = null;
+restore.suffix.click();
+assert.equal(native.state.get('dock-fixed'), false);
+assert.doesNotMatch(restore.subtitle, /Restore failed/);
+// A locked key rejects the entire profile before staging any writes.
+native.set_boolean('dock-fixed', true);
+native.locked.add('autohide');
+const lockedState = [...native.state];
+restore.suffix.click();
+assert.deepEqual([...native.state], lockedState);
+native.locked.clear();
+// An external native value beyond the UI's preferred range stays visible.
+native.set_int('dash-max-icon-size', 96);
+assert.equal(row('Maximum icon size').adjustment.upper, 96);
+assert.equal(row('Maximum icon size').value, 96);
 
 // Unsupported distro keys must be omitted, not crash, and a missing
 // Ubuntu Dock schema must display an actionable info card.

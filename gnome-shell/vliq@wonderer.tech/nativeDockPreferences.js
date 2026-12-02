@@ -86,8 +86,21 @@ export function addUbuntuDockPreferences(
             if (Math.abs(row.value - value) < 0.00001)
                 return;
             syncing = true;
-            row.value = value;
-            syncing = false;
+            try {
+                // External native settings can exceed our preferred range.
+                // Expand the adjustment before assigning or GTK will clamp
+                // the display and leave it inconsistent with GSettings.
+                const adjustment = row.adjustment;
+                if (adjustment) {
+                    if (value < adjustment.lower)
+                        adjustment.lower = value;
+                    if (value > adjustment.upper)
+                        adjustment.upper = value;
+                }
+                row.value = value;
+            } finally {
+                syncing = false;
+            }
         };
         row.connect('notify::value', () => {
             if (syncing)
@@ -96,10 +109,11 @@ export function addUbuntuDockPreferences(
                 ? Math.round(row.value)
                 : row.value;
             if (Math.abs(read() - next) >= 0.00001) {
-                if (isInt)
-                    native.set_int(key, next);
-                else
-                    native.set_double(key, next);
+                const written = isInt
+                    ? native.set_int(key, next)
+                    : native.set_double(key, next);
+                if (written === false)
+                    sync();
             }
         });
         native.connect('changed::' + key, sync);
@@ -120,16 +134,20 @@ export function addUbuntuDockPreferences(
             if (index < 0)
                 return;
             syncing = true;
-            row.selected = index;
-            syncing = false;
+            try {
+                row.selected = index;
+            } finally {
+                syncing = false;
+            }
         };
         sync();
         row.connect('notify::selected', () => {
             if (syncing || row.selected >= options.length)
                 return;
             const value = options[row.selected][0];
-            if (native.get_enum(key) !== value)
-                native.set_enum(key, value);
+            if (native.get_enum(key) !== value &&
+                native.set_enum(key, value) === false)
+                sync();
         });
         native.connect('changed::' + key, sync);
         g.add(row);
@@ -210,19 +228,40 @@ export function addUbuntuDockPreferences(
             valign: Gtk.Align.CENTER,
             css_classes: ['flat'],
         });
+        const restoreDescription = restore.subtitle;
         button.connect('clicked', () => {
             // This is an explicit user action, never a silent migration.
             // Batch native GSettings changes to avoid intermediate
             // fixed/manual-hidden states while toggling related controls.
-            native.delay();
+            // delay() is irreversible on a GSettings instance. Never
+            // put the live, row-bound instance into delay-apply mode.
+            const changes = [
+                ['manualhide', false], ['dock-fixed', false],
+                ['intellihide', true], ['autohide', true],
+                ['require-pressure-to-show', false],
+            ];
+            let transaction = null;
             try {
-                native.set_boolean('manualhide', false);
-                native.set_boolean('dock-fixed', false);
-                native.set_boolean('intellihide', true);
-                native.set_boolean('autohide', true);
-                native.set_boolean('require-pressure-to-show', false);
-            } finally {
-                native.apply();
+                if (changes.some(([key]) => native.is_writable?.(key) === false))
+                    throw new Error('One or more native Dock settings are locked');
+                const params = {settings_schema: schema};
+                if (native.backend)
+                    params.backend = native.backend;
+                if (native.path)
+                    params.path = native.path;
+                transaction = new Gio.Settings(params);
+                transaction.delay();
+                for (const [key, value] of changes) {
+                    if (transaction.set_boolean(key, value) === false)
+                        throw new Error('Native Dock setting rejected: ' + key);
+                }
+                transaction.apply();
+                restore.subtitle = restoreDescription;
+            } catch (error) {
+                // Discard staged changes; never apply a half-written profile.
+                try { transaction?.revert(); } catch {}
+                restore.subtitle = 'Restore failed: ' + (error?.message ?? error);
+                console.warn('[VLIQ][DockPreferences] ' + error);
             }
         });
         restore.add_suffix(button);
