@@ -1,0 +1,203 @@
+"""Select the self-contained GNOME Store profile at build time.
+
+The development checkout retains its local hot-reload workflow. All changes
+below are readable source in the actual ZIP, not runtime patching or eval.
+Exact anchors fail closed if the shared runtime changes incompatibly.
+"""
+from pathlib import Path, PurePosixPath
+import re
+
+OLD_SCHEMA = "org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com"
+STORE_SCHEMA = "org.gnome.shell.extensions.vliq.renderer"
+VENDOR = "vendor/liquid-glass/dist/"
+
+
+def replace_once(source, old, new):
+    if source.count(old) != 1:
+        raise ValueError("Store profile anchor changed: " + old[:100])
+    return source.replace(old, new, 1)
+
+
+def section(source, start, end, replacement):
+    a = source.index(start)
+    b = source.index(end, a + len(start))
+    return source[:a] + replacement + source[b:]
+
+
+def apply(payload, root):
+    def read(name):
+        return payload[name].decode("utf-8")
+
+    def write(name, source):
+        payload[name] = source.encode("utf-8")
+
+    # GNOME owns stylesheet loading and the submitted entry point. No
+    # revision markers, GSettings-driven imports, or runtime update loader.
+    payload["extension.js"] = (root / "tools/ego/extension.js").read_bytes()
+    payload["stylesheet.css"] = payload.pop("runtime.css")
+
+    # Package-relative paths also work for distro/system installations.
+    name = "orbThemeRuntime.js"
+    s = read(name)
+    s = section(s, "function createCanonicalVLIQSettings(uuid) {",
+                "export default class VLIQRuntime", "")
+    s = section(s, "        // Runtime revisions are hot-swapped",
+                "        this._shellSettings =", "        this._settings = this.getSettings();\n\n")
+    s = replace_once(s, "const VLIQ_SCHEMA_ID = 'org.gnome.shell.extensions.vliq';\n", "")
+    write(name, s)
+
+    name = "liquidGlassDock.js"
+    s = read(name)
+    s = section(s, "function canonicalExtensionRoot() {",
+                "export function canonicalVendorRoot()", """function canonicalExtensionRoot() {
+    return Gio.File.new_for_uri(import.meta.url).get_parent().get_path();
+}
+
+""")
+    s = section(s, "function activeUpstreamExtensionRoot() {",
+                "export function createLiquidGlassSettings()", "")
+    s = section(s, "export function createLiquidGlassSettings() {",
+                "async function importVendorModules(root)", """export function createLiquidGlassSettings() {
+    const source = Gio.SettingsSchemaSource.new_from_directory(
+        GLib.build_filenamev([canonicalExtensionRoot(), 'schemas']),
+        null, false);
+    const schema = source.lookup(GLASS_SCHEMA, false);
+    if (!schema)
+        throw new Error('VLIQ bundled renderer schema is missing');
+    return new Gio.Settings({settings_schema: schema});
+}
+
+""")
+    # Literal package-local imports: preserve optional GPU initialization and
+    # native CSS fallback, but never discover/import another extension's code.
+    s, count = re.subn(r"import\(moduleUri\(root, '([^']+)'\)\)",
+                      r"import('./vendor/liquid-glass/\1')", s)
+    if count != 11:
+        raise ValueError("Unexpected bundled renderer import list")
+    s = section(s, "export async function loadLiquidGlassVendorModules(",
+                "export class LiquidGlassIntegration", """let bundledVendorPromise = null;
+
+export function loadLiquidGlassVendorModules() {
+    if (!bundledVendorPromise) {
+        bundledVendorPromise = importVendorModules(canonicalVendorRoot())
+            .catch(error => {
+                bundledVendorPromise = null;
+                throw error;
+            });
+    }
+    return bundledVendorPromise;
+}
+
+""")
+    s = section(s, "const UPSTREAM_EXTENSION_UUID =", "const GLASS_SCHEMA =", "")
+    s = section(s, "const VENDOR_CACHE_KEY =", "const DEBUG_STATE_KEY =", "")
+    s = replace_once(s, """        const externalRoot = activeUpstreamExtensionRoot();
+        this._externalGlobalStack = Boolean(
+            externalRoot &&
+            externalRoot === this._vendor.root
+        );""", "        this._externalGlobalStack = false;")
+    s = replace_once(s, "import GObject from 'gi://GObject';\n", "")
+    # Ubuntu Dock compatibility uses the active manager, not an external
+    # dynamic module import. Actor discovery remains available as fallback.
+    s = section(s, "    async _setupUbuntuDockBridge() {",
+                "    _nativeDockForContainer(container)", """    async _setupUbuntuDockBridge() {
+        this._refreshUbuntuDockManager();
+    }
+
+    _refreshUbuntuDockManager() {
+        this._ubuntuDockManager = null;
+        try {
+            const extension = Main.extensionManager.lookup(UBUNTU_DOCK_UUID);
+            if (extension?.state === ExtensionState.ACTIVE)
+                this._ubuntuDockManager = extension.stateObj?.dockManager ?? null;
+        } catch {}
+    }
+
+""")
+    # No development diagnostic shortcuts, dump loop or global debug API
+    # installed by the Store runtime. Keep internal effect bookkeeping.
+    s = re.sub(r"^\s*this\._installDebugState\(\);\n", "\n", s, flags=re.M)
+    s = replace_once(s, "        this._setupDiagnostics();\n", "")
+    s = section(s, "    _installDebugState() {", "    disable() {", "")
+    s = replace_once(s, "        if (globalThis[DEBUG_STATE_KEY])\n            delete globalThis[DEBUG_STATE_KEY];\n", "")
+    s = replace_once(s, "const DEBUG_STATE_KEY = '__vliqLiquidGlassDebugV2';\n", "")
+    write(name, s)
+
+    name = "prefs.js"
+    s = section(read(name), "function createLiquidGlassSettings(extensionDir) {",
+                "function addPage(", """function createLiquidGlassSettings(extensionDir) {
+    const source = Gio.SettingsSchemaSource.new_from_directory(
+        extensionDir.get_child('schemas').get_path(), null, false);
+    const schema = source.lookup(LIQUID_GLASS_SCHEMA, false);
+    if (!schema)
+        throw new Error('VLIQ bundled renderer schema is missing');
+    return new Gio.Settings({settings_schema: schema});
+}
+
+""")
+    write(name, s)
+
+    # Independent GSettings storage, not just a different schema filename.
+    old = "schemas/" + OLD_SCHEMA + ".gschema.xml"
+    new = "schemas/" + STORE_SCHEMA + ".gschema.xml"
+    xml = payload.pop(old).decode("utf-8")
+    xml = replace_once(xml, OLD_SCHEMA, STORE_SCHEMA)
+    xml = replace_once(xml, "/org/gnome/shell/extensions/liquid-glass/",
+                       "/org/gnome/shell/extensions/vliq/renderer/")
+    write(new, xml)
+    for name in ("liquidGlassDock.js", "prefs.js"):
+        write(name, replace_once(read(name), OLD_SCHEMA, STORE_SCHEMA))
+
+    # All explicitly registered renderer types must be unique to VLIQ,
+    # including implicitly named GJS actor subclasses.
+    for name in list(payload):
+        if not name.startswith(VENDOR) or not name.endswith(".js"):
+            continue
+        s = read(name)
+        s = re.sub(r"GTypeName:\s*'([^']+)'",
+                   lambda m: "GTypeName: 'VLIQ" + m[1] + "'", s)
+        s = re.sub(r"GObject\.registerClass\((\s*(?://[^\n]*\n\s*)*)class\s+(\w+)\s+extends",
+                   lambda m: "GObject.registerClass({GTypeName: 'VLIQ" + m[2] + "'}," +
+                   m[1] + "class " + m[2] + " extends", s)
+        if "GObject.registerClass" in s and (
+                s.count("GObject.registerClass") != s.count("GTypeName: 'VLIQ")):
+            raise ValueError("Unisolated GObject registration: " + name)
+        if name.endswith("/capture/uiLayerSampler.js"):
+            s = replace_once(s, "gtypeName.startsWith('LiquidGlass')",
+                             "gtypeName.startsWith('VLIQLiquidGlass') || gtypeName.startsWith('LiquidGlass')")
+        if name.endswith("/capture/windowCulling.js"):
+            s = replace_once(s, "'lg-cull-opt-out'", "'vliq-lg-cull-opt-out'")
+        if name.endswith("/diagnostics/glass.js"):
+            s = section(s, "function _registerGlassDebugHooks() {",
+                        "export function isLiveGlassEffect", "")
+            s = replace_once(s, "    _registerGlassDebugHooks();\n", "")
+        write(name, s)
+
+    # Drop unreachable JS only after following actual package-local import
+    # and re-export edges. Any computed dynamic import fails the build.
+    # This makes the shipping tree smaller without hiding reviewable code.
+    edges = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"](\.\.?/[^'"]+)['"]""")
+    computed = re.compile(r"\bimport\s*\(\s*(?!['\"])", re.M)
+    seen = set()
+    pending = ["extension.js", "prefs.js"]
+    import posixpath
+    while pending:
+        name = pending.pop()
+        if name in seen:
+            continue
+        seen.add(name)
+        s = read(name)
+        # Dynamic imports with a literal on a later line are also valid.
+        for match in re.finditer(r"\bimport\s*\(", s):
+            if not s[match.end():].lstrip().startswith(("'", '"')):
+                raise ValueError("Computed import in Store runtime: " + name)
+        for rel in edges.findall(s):
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(name), rel))
+            if target.startswith("../") or target not in payload:
+                raise ValueError("Store import escapes/missing: " + name + " -> " + rel)
+            pending.append(target)
+    for name in list(payload):
+        if name.endswith(".js") and name not in seen:
+            del payload[name]
+
+    return payload
