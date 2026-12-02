@@ -51,6 +51,18 @@ jobs:
           print('Store ZIP unpack/structure PASS')
           PY
 
+      - name: Syntax check every shipped JavaScript module
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            node --input-type=module --check < "$file"
+            count=$((count + 1))
+          done < <(find dist/ego/inspect -name '*.js' -type f -print0)
+          test "$count" -gt 0
+          echo "Store JavaScript syntax PASS: $count modules."
+
       - name: Validate both packaged schemas together
         run: |
           glib-compile-schemas --strict --dry-run dist/ego/inspect/schemas
