@@ -32,6 +32,7 @@ jobs:
           failed=0
           for test in \
             tools/test_single_glass_paint.mjs \
+            tools/test_wallpaper_retired.mjs \
             tools/test_frame_budget.mjs \
             tools/test_orb_transitions.mjs \
             tools/test_native_dock_autohide.mjs \
@@ -53,9 +54,6 @@ jobs:
             tools/test_milky_fixed_roles.mjs \
             tools/test_milky_liquid_surface_parity.mjs \
             tools/test_fullscreen_panel_guard.mjs \
-            tools/test_wallpaper_atmosphere.mjs \
-            tools/test_wallpaper_atmosphere_ui.mjs \
-            tools/test_wallpaper_atmosphere_visual_strength.mjs \
             tools/test_store_bootstrap_async.mjs \
             tools/test_preview_glass.mjs \
             tools/test_top_bar_islands.mjs \
