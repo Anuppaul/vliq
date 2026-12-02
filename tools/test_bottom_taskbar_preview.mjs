@@ -14,7 +14,9 @@ let nextId = 0;
 const timers = new Map();
 const glib = {
     PRIORITY_DEFAULT: 0,
+    PRIORITY_DEFAULT_IDLE: 200,
     SOURCE_REMOVE: 0,
+    idle_add(priority, callback) {return this.timeout_add(priority, 0, callback);},
     timeout_add(_priority, ms, callback) {
         const id = ++nextId;
         timers.set(id, {ms, callback});
@@ -36,8 +38,8 @@ class Actor {
         Object.assign(this, properties);
         this.children = [];
         this.parent = null;
-        this.visible = true;
-        this.mapped = true;
+        this.visible = properties.visible ?? true;
+        this.mapped = this.visible;
         this.hover = false;
         this.opacity = 255;
         this.width = properties.width ?? 36;
@@ -47,6 +49,8 @@ class Actor {
         this.handlers = new Map();
     }
     add_child(actor) {
+        if (this.style_class === 'vliq-taskbar-window-previews')
+            assert.ok(this.get_stage(), 'populate popup only on stage');
         actor.parent?.remove_child(actor);
         this.children.push(actor);
         actor.parent = this;
@@ -58,6 +62,10 @@ class Actor {
     }
     get_children() {return this.children;}
     get_parent() {return this.parent;}
+    get_stage() {return this.parent?.get_stage() ?? (this === uiGroup ? this : null);}
+    disconnect(id) {this.handlers.delete(id);}
+    hide() {this.visible = false; this.mapped = false; this.emit('notify::mapped');}
+    show() {this.visible = true; this.mapped = true; this.emit('notify::mapped');}
     connect(signal, cb) {
         const id = ++nextId;
         this.handlers.set(id, {signal, cb});
@@ -73,9 +81,13 @@ class Actor {
     set_hover(hover) {this.hover = hover;this.emit('notify::hover');}
     get_transformed_position() {return [this.x, this.y];}
     get_preferred_width() {
+        assert.ok(this.get_stage(), 'never measure detached preview');
         return [0, this.children.length * 224 + 20];
     }
-    get_preferred_height() {return [0, 178];}
+    get_preferred_height() {
+        assert.ok(this.get_stage(), 'never measure detached preview');
+        return [0, 178];
+    }
     set_position(x, y) {this.x = x; this.y = y;}
     destroy() {
         this.parent?.remove_child(this);
@@ -119,6 +131,8 @@ const layout = {
         chromeAdds++;
     },
     removeChrome(actor) {
+        assert.equal(actor.visible, false, 'hide before detaching chrome');
+        assert.equal(actor.handlers.size, 0, 'disconnect before detaching chrome');
         uiGroup.remove_child(actor);
         chromeRemoves++;
     },
@@ -176,6 +190,7 @@ const popup = preview._popup;
 preview.onButtonHover(item, true);
 assert.equal(preview._popup, popup);
 assert.equal(chromeAdds, 1);
+tick(0);
 
 // Pointer moves from icon to preview: grace period must avoid a blink.
 preview.onButtonHover(item, false);
@@ -317,6 +332,29 @@ otherDisplay.destroy();
 uiGroup.remove_child(secondMonitor);
 assert.equal(chromeAdds, chromeRemoves,
     'all global hover previews release Chrome after mode changes');
+
+// No measurement inside allocation notification; coalesce and cancel
+// deferred placement when the popup is closed or replaced.
+const lifecycle = new BottomTaskbarPreview({layout});
+lifecycle.onButtonHover(item, true);
+tick(260);
+tick(0);
+const oldPopup = lifecycle._popup;
+let reads = 0;
+const readWidth = oldPopup.get_preferred_width.bind(oldPopup);
+oldPopup.get_preferred_width = () => {reads++;return readWidth();};
+for (let i = 0; i < 30; i++)
+    oldPopup.emit('notify::allocation');
+assert.equal(reads, 0);
+assert.equal(timers.size, 1);
+const stale = [...timers.values()][0].callback;
+lifecycle.close();
+assert.equal(timers.size, 0);
+assert.equal(oldPopup.handlers.size, 0);
+stale();
+assert.equal(reads, 0);
+assert.equal(lifecycle._popup, null);
+lifecycle.destroy();
 
 const css = await readFile(new URL(
     '../gnome-shell/vliq@wonderer.tech/runtime.css', import.meta.url
