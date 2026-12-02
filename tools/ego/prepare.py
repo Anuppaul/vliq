@@ -4,7 +4,7 @@ The development checkout retains its local hot-reload workflow. All changes
 below are readable source in the actual ZIP, not runtime patching or eval.
 Exact anchors fail closed if the shared runtime changes incompatibly.
 """
-from pathlib import Path, PurePosixPath
+import posixpath
 import re
 
 OLD_SCHEMA = "org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com"
@@ -118,6 +118,7 @@ export function loadLiquidGlassVendorModules() {
     # installed by the Store runtime. Keep internal effect bookkeeping.
     s = re.sub(r"^\s*this\._installDebugState\(\);\n", "\n", s, flags=re.M)
     s = replace_once(s, "        this._setupDiagnostics();\n", "")
+    s = section(s, "    _setupDiagnostics() {", "    _stopDumpLoop() {", "")
     s = section(s, "    _installDebugState() {", "    disable() {", "")
     s = replace_once(s, "        if (globalThis[DEBUG_STATE_KEY])\n            delete globalThis[DEBUG_STATE_KEY];\n", "")
     s = replace_once(s, "const DEBUG_STATE_KEY = '__vliqLiquidGlassDebugV2';\n", "")
@@ -177,10 +178,9 @@ export function loadLiquidGlassVendorModules() {
     # and re-export edges. Any computed dynamic import fails the build.
     # This makes the shipping tree smaller without hiding reviewable code.
     edges = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"](\.\.?/[^'"]+)['"]""")
-    computed = re.compile(r"\bimport\s*\(\s*(?!['\"])", re.M)
+
     seen = set()
     pending = ["extension.js", "prefs.js"]
-    import posixpath
     while pending:
         name = pending.pop()
         if name in seen:
