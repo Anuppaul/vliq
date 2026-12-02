@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -104,6 +105,47 @@ class EGOReleaseArchiveTests(unittest.TestCase):
                                  self.package["extension.js"])
             self.assertEqual(self.checksums["extension.js"],
                              hashlib.sha256(self.package["extension.js"]).hexdigest())
+
+    def test_store_profile_never_loads_development_or_external_code(self):
+        entry = self.package["extension.js"].decode()
+        self.assertIn("import VLIQRuntime from './runtime.js';", entry)
+        self.assertNotIn("runtime.css", self.package)
+        self.assertGreater(len(self.package["stylesheet.css"]), 1000)
+        js = {name: data.decode() for name, data in self.package.items()
+              if name.endswith(".js")}
+        for name, source in js.items():
+            for match in re.finditer(r"\bimport\s*\(", source):
+                self.assertIn(source[match.end():].lstrip()[0], "'\"", name)
+        runtime = js["liquidGlassDock.js"]
+        for forbidden in ("activeUpstreamExtensionRoot", "previousRevisionVendorRoot",
+                          "moduleUri(", "runtime-revisions", "VENDOR_CACHE_KEY",
+                          "_registerGlassDebugHooks", "_installDebugState",
+                          "_setupDiagnostics", "_toggleDumpLoop"):
+            self.assertNotIn(forbidden, runtime)
+        self.assertIn("stateObj?.dockManager", runtime)
+        self.assertNotIn("globalThis.global?._lgGlass", runtime)
+        self.assertNotIn("_registerGlassDebugHooks",
+                         js["vendor/liquid-glass/dist/diagnostics/glass.js"])
+        self.assertIn("import.meta.url", runtime)
+        for name, source in js.items():
+            if name.startswith("vendor/liquid-glass/dist/"):
+                self.assertEqual(source.count("GObject.registerClass"),
+                                 source.count("GTypeName: 'VLIQ"), name)
+
+    def test_store_schema_and_logging_are_isolated(self):
+        canonical = self.package["schemas/" + module.CANONICAL_SCHEMA].decode()
+        renderer = self.package["schemas/" + module.VENDOR_SCHEMA].decode()
+        self.assertIn('name="store-debug-logging"', canonical)
+        self.assertIn('id="org.gnome.shell.extensions.vliq.renderer"', renderer)
+        self.assertIn('path="/org/gnome/shell/extensions/vliq/renderer/"', renderer)
+        self.assertNotIn('/org/gnome/shell/extensions/liquid-glass/', renderer)
+        for name in ("prefs.js", "liquidGlassDock.js"):
+            self.assertIn("org.gnome.shell.extensions.vliq.renderer",
+                          self.package[name].decode())
+            self.assertNotIn("thinkingcoding1231.gmail.com",
+                             self.package[name].decode())
+        self.assertIn(b"let verbose = false;", self.package["storeLogging.js"])
+        self.assertIn(b"MAX_REPORTS = 128", self.package["storeLogging.js"])
 
     def test_missing_runtime_import_is_rejected(self):
         invalid = dict(self.package)
