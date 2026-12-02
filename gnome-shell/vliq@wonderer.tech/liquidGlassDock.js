@@ -24,9 +24,6 @@ import {
     AppGridBackdropManager,
 } from './appGridBackdrop.js';
 import {
-    WallpaperAtmosphereManager,
-} from './wallpaperAtmosphere.js';
-import {
     OverviewCloseGlassManager,
 } from './overviewCloseGlass.js';
 import {
@@ -496,7 +493,6 @@ export class LiquidGlassIntegration {
         this._shellCardGlassManager = null;
         this._previewGlassManager = null;
         this._appGridBackdropManager = null;
-        this._wallpaperAtmosphereManager = null;
         this._overviewCloseGlassManager = null;
         this._sharedAdaptiveTextManager = null;
         this._orbGlassManager = null;
@@ -721,26 +717,6 @@ export class LiquidGlassIntegration {
         if (this._enabled)
             return;
 
-        // Prepare the wallpaper tint before async vendor module loading.
-        // The old ordering could reveal un-tinted GNOME wallpaper while
-        // Liquid Glass modules were still loading on login/hot-swap.
-        try {
-            this._wallpaperAtmosphereManager =
-                new WallpaperAtmosphereManager(this._vliqSettings);
-            this._wallpaperAtmosphereManager.setup();
-            this._managerHealth.wallpaperAtmosphereManager = true;
-        } catch (error) {
-            try {
-                this._wallpaperAtmosphereManager?.cleanup?.();
-            } catch {}
-            this._wallpaperAtmosphereManager = null;
-            this._managerHealth.wallpaperAtmosphereManager = false;
-            console.warn(
-                '[VLIQ][Wallpaper] early native tint setup unavailable: ' +
-                error
-            );
-        }
-
         try {
             const vendorModules = await loadLiquidGlassVendorModules(
                 this._vliqSettings
@@ -760,11 +736,6 @@ export class LiquidGlassIntegration {
                 ' shaderRoot=' + this._vendor.shaderRoot
             );
         } catch (error) {
-            // Backend fallback must not leave a tint overlay orphaned.
-            try {
-                this._wallpaperAtmosphereManager?.cleanup?.();
-            } catch {}
-            this._wallpaperAtmosphereManager = null;
             throw error;
         }
         this._settings = createLiquidGlassSettings();
@@ -954,9 +925,7 @@ export class LiquidGlassIntegration {
 
         start('appGridBackdropManager', () => {
             this._appGridBackdropManager =
-                new AppGridBackdropManager({
-                    atmosphereManager: this._wallpaperAtmosphereManager,
-                });
+                new AppGridBackdropManager();
             this._appGridBackdropManager.setup();
         });
 
@@ -6096,11 +6065,6 @@ export class LiquidGlassIntegration {
         );
         this._appGridBackdropManager = null;
 
-        cleanup(
-            'wallpaperAtmosphereManager',
-            this._wallpaperAtmosphereManager
-        );
-        this._wallpaperAtmosphereManager = null;
 
         cleanup(
             'overviewCloseGlassManager',
