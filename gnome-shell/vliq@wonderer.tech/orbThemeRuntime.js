@@ -269,6 +269,7 @@ export default class VLIQRuntime extends Extension {
         this._dragPointerOrigin = null;
         this._dragGrab = null;
         this._liquidGlassIntegration = null;
+        this._startingBackend = null;
         this._taskbarOrbAnchor = null;
         this._rendererGeneration = (this._rendererGeneration ?? 0) + 1;
         this._rendererSwitchPromise = Promise.resolve();
@@ -414,6 +415,7 @@ export default class VLIQRuntime extends Extension {
                         this._rendererFailureReason + ')')
                 : 'Auto: Liquid/Frosted GPU renderer';
 
+            this._startingBackend = backend;
             try {
                 await backend.enable();
             } catch (error) {
@@ -428,6 +430,7 @@ export default class VLIQRuntime extends Extension {
                     backend = new NativeCssIntegration({
                         vliqSettings: this._settings,
                     });
+                    this._startingBackend = backend;
                     try {
                         backend.enable();
                         status = 'Native CSS (GPU renderer startup failed)';
@@ -440,6 +443,8 @@ export default class VLIQRuntime extends Extension {
                 }
             }
 
+            if (this._startingBackend === backend || generation === this._rendererGeneration)
+                this._startingBackend = null;
             if (this._disabled || generation !== this._rendererGeneration) {
                 try { backend?.disable(); } catch {}
                 return;
@@ -489,6 +494,13 @@ export default class VLIQRuntime extends Extension {
         this._cleanupDockHoverPreviews();
         this._closeMenu(true);
         this._destroyClosingActors();
+        const starting = this._startingBackend;
+        this._startingBackend = null;
+        if (starting && starting !== this._liquidGlassIntegration) {
+            try { starting.disable(); } catch (error) {
+                logError(error, 'VLIQ: pending renderer cleanup failed');
+            }
+        }
         this._liquidGlassIntegration?.disable();
 
         if (this._settings && this._settingsChangedId)
