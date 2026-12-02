@@ -43,15 +43,19 @@ export class BottomTaskbarPreview {
 
     _clearTimer(name) {
         const id = this[name];
+        this[name] = 0;
         if (id) {
             try { GLib.source_remove(id); } catch {}
-            this[name] = 0;
         }
     }
 
     _schedule(callback, delayMs, name) {
         this._clearTimer(name);
-        this[name] = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs, () => {
+        if (!this._enabled)
+            return;
+        const id = this[name] = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs, () => {
+            if (!this._enabled || this[name] !== id)
+                return GLib.SOURCE_REMOVE;
             this[name] = 0;
             callback();
             return GLib.SOURCE_REMOVE;
@@ -62,8 +66,12 @@ export class BottomTaskbarPreview {
         if (!this._enabled || !item)
             return;
         if (!hovering) {
-            if (this._hoverItem === item)
-                this._hoverItem = null;
+            // Ignore delayed leave events from a different icon.
+            if (this._hoverItem && this._hoverItem !== item)
+                return;
+            if (!this._hoverItem && this._previewItem !== item)
+                return;
+            this._hoverItem = null;
             this._clearTimer('_showTimer');
             this._scheduleHide();
             return;
@@ -262,6 +270,8 @@ export class BottomTaskbarPreview {
         this._popup = popup;
         this._previewItem = item;
         popup.connect('notify::hover', () => {
+            if (!this._enabled || this._popup !== popup)
+                return;
             if (popup.hover) {
                 this._clearTimer('_hideTimer');
             } else if (!this._hoverItem) {
@@ -369,14 +379,15 @@ export class BottomTaskbarPreview {
         const popup = this._popup;
         if (!popup)
             return;
+        const wasChrome = this._popupAddedAsChrome;
         this._popup = null;
         this._previewItem = null;
-        try {
-            if (this._popupAddedAsChrome)
-                this._layout?.removeChrome?.(popup);
-            popup.destroy();
-        } catch {}
         this._popupAddedAsChrome = false;
+        try {
+            if (wasChrome)
+                this._layout?.removeChrome?.(popup);
+        } catch {}
+        try { popup.destroy(); } catch {}
     }
 
     destroy() {
