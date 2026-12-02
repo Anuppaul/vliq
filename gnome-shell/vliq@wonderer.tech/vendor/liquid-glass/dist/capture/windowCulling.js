@@ -83,7 +83,7 @@ function _reconcileCullOptOut() {
             utilsLog(`[cull-opt-out] could not attach: ${e}`);
         }
     }
-    for (const [actor, effect] of [..._cullOptOutEffects.entries()]) {
+    for (const [actor, effect] of _cullOptOutEffects) {
         if (wanted.has(actor))
             continue;
         _cullOptOutEffects.delete(actor);
@@ -110,17 +110,8 @@ function _wantedCullOptOutActors() {
     return wanted;
 }
 function _reportCullOptOut() {
-    // Only ever logged when the set really moved, i.e. a window started or
-    // stopped being cloned into some glass.
-    utilsLog(`[cull-opt-out] holding ${_cullOptOutEffects.size} window actor(s)` +
-        ` [${[..._cullOptOutEffects.keys()].map(a => {
-            try {
-                return a.get_meta_window()?.get_title() ?? '?';
-            }
-            catch {
-                return '?';
-            }
-        }).join(', ')}]`);
+    // Do not collect private window titles or invoke Meta for a count.
+    utilsLog(`[cull-opt-out] holding ${_cullOptOutEffects.size} window actor(s)`);
 }
 function _sameSet(a, b) {
     if (!a)
@@ -138,9 +129,17 @@ function _sameSet(a, b) {
  * frame: it returns immediately unless the set actually changed.
  */
 export function reportClonedWindowActors(owner, actors) {
-    if (_sameSet(_cullOptOutOwners.get(owner), actors))
+    // Iterators (including Map.keys()) are single-use. Comparing one and
+    // then constructing a Set from it silently lost the consumed prefix.
+    const next = actors instanceof Set ? actors : new Set(actors);
+    if (_sameSet(_cullOptOutOwners.get(owner), next))
         return;
-    _cullOptOutOwners.set(owner, new Set(actors));
+    if (next.size === 0) {
+        releaseClonedWindowActors(owner);
+        return;
+    }
+    // Snapshot mutable caller-owned Sets only when membership changes.
+    _cullOptOutOwners.set(owner, actors instanceof Set ? new Set(next) : next);
     _reconcileCullOptOut();
 }
 /** Drops `owner`'s claim; call when a manager or a window's glass goes away. */

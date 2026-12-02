@@ -9,6 +9,7 @@ import { reportClonedWindowActors, releaseClonedWindowActors } from './windowCul
 import { getWindowActors } from '../actors/windows.js';
 import { getAllocatedSize, rectsIntersect } from '../actors/geometry.js';
 import { setActorVisible } from '../actors/allocation.js';
+import { reportFrameLoopError } from '../diagnostics/logging.js';
 export class WindowCloneManager {
     // [PERF ①b] See setCullRect(). Null until a manager hands one over, so a
     // caller that never calls setCullRect() keeps the old behaviour exactly.
@@ -21,6 +22,7 @@ export class WindowCloneManager {
     _windowCaptureEnabled = true;
     windowClonesContainer = null;
     _windowClones;
+    _nextCloneId = 0;
     // [nested-glass] MetaWindowActor::damaged handlers on the cloned windows
     // that own a glass. See NestedGlassFix and _syncDamageHooks().
     _damageHooks = new Map();
@@ -44,10 +46,21 @@ export class WindowCloneManager {
         // BackgroundMirror for why cloning it made the wallpaper paint only
         // inside the current frame's damage region.
         this.bgClone = createBackgroundMirror(`${this.label}-bgclone`);
-        this.bgClone.connect('destroy', () => { this.bgClone = null; });
+        const bg = this.bgClone;
+        bg.connect('destroy', () => {
+            if (this.bgClone === bg)
+                this.bgClone = null;
+        });
         this.windowClonesContainer = new UnpickableActor();
         this.windowClonesContainer.set_name(`${this.label}-window-clones`);
-        this.windowClonesContainer.connect('destroy', () => { this.windowClonesContainer = null; });
+        const windows = this.windowClonesContainer;
+        windows.connect('destroy', () => {
+            if (this.windowClonesContainer !== windows)
+                return;
+            this.windowClonesContainer = null;
+            this._windowClones.clear();
+            this._releaseCaptureClaims();
+        });
         this.cloneContainer = cloneContainer;
         // windowClonesContainer can only have one parent, so it's added either
         // to cloneContainer or to container directly — never both. As long as
@@ -63,8 +76,11 @@ export class WindowCloneManager {
         this.container.insert_child_at_index(this.bgClone, 0);
     }
     rebuildClones() {
-        if (!isActorValid(this.container))
+        if (!isActorValid(this.container)) {
+            this._releaseCaptureClaims();
             return;
+        }
+        this._releaseCaptureClaims();
         if (isActorValid(this.bgClone)) {
             this.bgClone.destroy();
         }
@@ -80,10 +96,21 @@ export class WindowCloneManager {
         // BackgroundMirror for why cloning it made the wallpaper paint only
         // inside the current frame's damage region.
         this.bgClone = createBackgroundMirror(`${this.label}-bgclone`);
-        this.bgClone.connect('destroy', () => { this.bgClone = null; });
+        const bg = this.bgClone;
+        bg.connect('destroy', () => {
+            if (this.bgClone === bg)
+                this.bgClone = null;
+        });
         this.windowClonesContainer = new UnpickableActor();
         this.windowClonesContainer.set_name(`${this.label}-window-clones`);
-        this.windowClonesContainer.connect('destroy', () => { this.windowClonesContainer = null; });
+        const windows = this.windowClonesContainer;
+        windows.connect('destroy', () => {
+            if (this.windowClonesContainer !== windows)
+                return;
+            this.windowClonesContainer = null;
+            this._windowClones.clear();
+            this._releaseCaptureClaims();
+        });
         if (isActorValid(this.cloneContainer)) {
             this.cloneContainer.add_child(this.windowClonesContainer);
         }
@@ -145,11 +172,14 @@ export class WindowCloneManager {
         if (this._windowCaptureEnabled === next)
             return false;
         this._windowCaptureEnabled = next;
-        if (this.windowClonesContainer) {
-            if (next)
-                this.windowClonesContainer.show?.();
-            else
-                this.windowClonesContainer.hide?.();
+        if (next) {
+            // Restore current source claims before exposing the capture.
+            this.sync();
+            this.windowClonesContainer?.show?.();
+        } else {
+            this.windowClonesContainer?.hide?.();
+            // Hidden clones must not disable Mutter occlusion culling.
+            this._releaseCaptureClaims();
         }
         // Important: repaint the scene source, not merely the composite
         // shader. Otherwise its existing offscreen FBO keeps showing the
@@ -217,75 +247,69 @@ export class WindowCloneManager {
     _releaseDamageHooks() {
         releaseDamageHooks(this._damageHooks);
     }
+    _releaseCaptureClaims() {
+        this._releaseDamageHooks();
+        releaseClonedWindowActors(this);
+    }
     sync() {
         if (!this._windowCaptureEnabled) {
-            // With the subtree hidden, do not re-enable child clones via
-            // setActorVisible() or poll every Meta.WindowActor while Overview
-            // is active. On restoration the normal sync repairs additions,
-            // removals, transforms and z-order in one frame.
-            this._releaseDamageHooks();
+            this._releaseCaptureClaims();
             return;
         }
-        this._syncDamageHooks();
-        // [window-clone-clip] Keep the cull opt-out in step with what we clone.
-        // reportClonedWindowActors() diffs first, so this is a set comparison over
-        // a handful of actors on a normal frame.
-        reportClonedWindowActors(this, this._windowClones.keys());
-        let windows = getWindowActors();
-        let activeWindows = new Set();
+        if (!isActorValid(this.container) || !isActorValid(this.windowClonesContainer)) {
+            this._releaseCaptureClaims();
+            return;
+        }
+        let windows;
+        try {
+            windows = getWindowActors();
+        } catch (error) {
+            // Do not discard a valid scene on a failed compositor snapshot.
+            reportFrameLoopError('WindowCloneManager.snapshot', error);
+            return;
+        }
+        const activeWindows = new Set();
         let zIndex = 0;
-        // Nothing below may throw out of here. sync() is the tail of every
-        // manager's per-frame BEFORE_REDRAW tick, and a single disposed actor
-        // used to take the whole tick — and with it that glass instance's
-        // reschedule — down with it (see reportFrameLoopError).
-        if (!isActorValid(this.windowClonesContainer))
-            return;
-        for (let w of windows) {
-            if (!isActorValid(w))
-                continue;
-            let metaWindow = w.get_meta_window();
-            if (!metaWindow || metaWindow.minimized || !w.visible)
-                continue;
-            // Read position/size directly rather than via the more expensive
-            // get_transformed_position(). Size comes from the allocation, not
-            // w.width/w.height: those fall back to the preferred size while a
-            // relayout is pending, and a bogus 0 here would `continue` past the
-            // window and destroy its clone for a frame (see getAllocatedSize).
-            let [width, height] = getAllocatedSize(w);
-            if (width <= 0 || height <= 0)
-                continue;
-            // The clone is placed at the window's own screen position (see the
-            // long note further down), so the source rect below is already in the
-            // same space as _cullRect.
-            const wX = w.x + w.translation_x;
-            const wY = w.y + w.translation_y;
-            // [PERF ①b] A window that does not overlap the rect this glass can
-            // show contributes nothing to the capture — the clip (and, for
-            // applicationManager, clipBox's clip_to_allocation) would throw away
-            // every one of its pixels anyway. Hiding the clone instead of merely
-            // scissoring it is what makes the difference: clutter_actor_paint()
-            // returns immediately for an invisible actor, so the source is never
-            // painted through this clone, and if that source is a window with its
-            // own glass, ITS capture/blur/composite does not run either.
-            //
-            // Still counted as active: the clone stays alive and correctly placed,
-            // it is only culled, so nothing has to be rebuilt when the window comes
-            // back into range.
-            activeWindows.add(w);
-            this._syncWindowClone(w, metaWindow, width, height, wX, wY, zIndex);
-            zIndex++;
-        }
-        // Remove clones for windows that closed, or all of them when the
-        // Overview starts.
-        for (let [w, clone] of this._windowClones.entries()) {
-            if (!activeWindows.has(w)) {
-                if (isActorValid(clone))
-                    clone.destroy();
-                this._windowClones.delete(w);
+        for (const w of windows) {
+            try {
+                if (!isActorValid(w))
+                    continue;
+                const metaWindow = w.get_meta_window();
+                if (!metaWindow || metaWindow.minimized || !w.visible)
+                    continue;
+                const [width, height] = getAllocatedSize(w);
+                if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
+                    continue;
+                const wX = w.x + w.translation_x;
+                const wY = w.y + w.translation_y;
+                if (!Number.isFinite(wX) || !Number.isFinite(wY))
+                    continue;
+                this._syncWindowClone(w, width, height, wX, wY, zIndex);
+                activeWindows.add(w);
+                zIndex++;
+            } catch (error) {
+                // One closing/disposed window must not stop the other clones.
+                reportFrameLoopError('WindowCloneManager.window', error);
             }
         }
+        for (const [w, clone] of this._windowClones) {
+            if (activeWindows.has(w))
+                continue;
+            this._windowClones.delete(w);
+            try {
+                if (isActorValid(clone))
+                    clone.destroy();
+            } catch (error) {
+                reportFrameLoopError('WindowCloneManager.cleanup', error);
+            }
+        }
+        // Reconcile against the CURRENT frame, not the previous clone map.
+        // The set is already available from removal detection: no additional
+        // iterator materialization when membership is unchanged.
+        reportClonedWindowActors(this, activeWindows);
+        this._syncDamageHooks();
     }
-    _ensureWindowClone(w, metaWindow) {
+    _ensureWindowClone(w) {
         let clone = this._windowClones.get(w);
         // A clone can be destroyed out from under this map — its container is
         // torn down and rebuilt by rebuildClones(), and Clutter destroys
@@ -297,22 +321,24 @@ export class WindowCloneManager {
         }
         if (!clone) {
             clone = new UnpickableClone({ source: w });
-            const wTitle = (() => {
-                try {
-                    return metaWindow.get_title() || '(untitled)';
-                }
-                catch {
-                    return '(?)';
-                }
-            })();
-            clone.set_name(`${this.label}-winclone:${wTitle}`);
-            clone.connect('destroy', () => { this._windowClones.delete(w); });
-            this.windowClonesContainer?.add_child(clone);
-            this._windowClones.set(w, clone);
+            try {
+                // Stable diagnostic labels without private window titles.
+                clone.set_name(`${this.label}-winclone:${++this._nextCloneId}`);
+                const owned = clone;
+                owned.connect('destroy', () => {
+                    if (this._windowClones.get(w) === owned)
+                        this._windowClones.delete(w);
+                });
+                this.windowClonesContainer.add_child(owned);
+                this._windowClones.set(w, owned);
+            } catch (error) {
+                try { if (isActorValid(clone)) clone.destroy(); } catch {}
+                throw error;
+            }
         }
         return clone;
     }
-    _syncWindowClone(w, metaWindow, width, height, wX, wY, zIndex) {
+    _syncWindowClone(w, width, height, wX, wY, zIndex) {
         const sxSafe = Number.isFinite(w.scale_x) && w.scale_x > 0 ? w.scale_x : 1;
         const sySafe = Number.isFinite(w.scale_y) && w.scale_y > 0 ? w.scale_y : 1;
         // [FIX ①b] The cull decision is taken here but ACTED ON below, after
@@ -342,7 +368,7 @@ export class WindowCloneManager {
         // so the nested glass inside that source never runs.
         const culled = !!this._cullRect && isCullSiteEnabled('windows') &&
             !rectsIntersect(wX, wY, width * sxSafe, height * sySafe, this._cullRect);
-        const clone = this._ensureWindowClone(w, metaWindow);
+        const clone = this._ensureWindowClone(w);
         // [PERF ①b] Map the clone first — an unmapped actor cannot even report
         // damage — then apply this frame's cull decision. setCloneCulled() is
         // a no-op when the state has not changed.
@@ -416,12 +442,8 @@ export class WindowCloneManager {
         }
     }
     destroy() {
-        // First: these live on Mutter's own window actors, which outlive this
-        // manager. A missed disconnect keeps the closure, and the container with
-        // it, alive against a destroyed glass.
-        this._releaseDamageHooks();
-        // Same reasoning: the opt-out effects sit on Mutter's window actors.
-        releaseClonedWindowActors(this);
+        // External window actors outlive this glass.
+        this._releaseCaptureClaims();
         if (isActorValid(this.windowClonesContainer)) {
             try {
                 this.windowClonesContainer.destroy();
@@ -435,6 +457,9 @@ export class WindowCloneManager {
             }
             catch { }
         }
+        this.windowClonesContainer = null;
+        this.bgClone = null;
+        this.cloneContainer = null;
         this.container = null;
     }
 }
