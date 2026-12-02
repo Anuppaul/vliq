@@ -28,37 +28,42 @@
 export let frameSerial = 0;
 let _frameSerialStage = null;
 let _frameSerialHandler = 0;
+let _hookEpoch = 0;
 export function ensureFrameSerialHook() {
-    if (_frameSerialHandler)
+    const stage = globalThis.global?.stage;
+    if (_frameSerialHandler && _frameSerialStage === stage)
         return true;
+    releaseFrameSerialHook();
+    if (!stage)
+        return false;
+    const epoch = ++_hookEpoch;
     try {
-        const stage = globalThis.global?.stage;
-        if (!stage)
-            return false;
         _frameSerialStage = stage;
-        _frameSerialHandler = stage.connect('after-paint', () => { frameSerial++; });
-    }
-    catch {
-        _frameSerialStage = null;
-        _frameSerialHandler = 0;
-    }
-    return _frameSerialHandler !== 0;
-}
-// Whether the counter is actually advancing. Load-bearing: without the hook
-// frameSerial is frozen at 0, every paint after the first would look like a
-// repeat, and the blur would be computed once and then reused forever — the
-// glass would freeze on whatever the first frame contained. The reuse is
-// therefore gated on this rather than assuming the connect() worked.
-export function frameSerialIsLive() {
-    return _frameSerialHandler !== 0;
-}
-export function releaseFrameSerialHook() {
-    if (!_frameSerialHandler)
-        return;
-    try {
-        _frameSerialStage?.disconnect(_frameSerialHandler);
-    }
-    catch { }
+        _frameSerialHandler = stage.connect('after-paint', () => {
+            if (epoch === _hookEpoch && _frameSerialHandler)
+                frameSerial++;
+        });
+        if (_frameSerialHandler) {
+            // The first paint after reattachment must not reuse the last
+            // frame's blur cache just because its serial happens to match.
+            frameSerial++;
+            return true;
+        }
+    } catch {}
     _frameSerialStage = null;
     _frameSerialHandler = 0;
+    return false;
+}
+export function frameSerialIsLive() {
+    return _frameSerialHandler !== 0 && _frameSerialStage === globalThis.global?.stage;
+}
+export function releaseFrameSerialHook() {
+    const stage = _frameSerialStage;
+    const id = _frameSerialHandler;
+    ++_hookEpoch;
+    _frameSerialStage = null;
+    _frameSerialHandler = 0;
+    if (id) {
+        try { stage?.disconnect(id); } catch {}
+    }
 }
