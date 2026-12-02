@@ -217,6 +217,7 @@ export default class VLIQRuntime extends Extension {
         }
 
         this._disabled = false;
+        const lifecycle = this._lifecycleGeneration = (this._lifecycleGeneration ?? 0) + 1;
 
         // Runtime revisions are hot-swapped without reloading the stable
         // bootstrap extension. Extension.getSettings() can therefore retain
@@ -269,7 +270,7 @@ export default class VLIQRuntime extends Extension {
         this._dragGrab = null;
         this._liquidGlassIntegration = null;
         this._taskbarOrbAnchor = null;
-        this._rendererGeneration = 0;
+        this._rendererGeneration = (this._rendererGeneration ?? 0) + 1;
         this._rendererSwitchPromise = Promise.resolve();
         this._rendererFailureReason = '';
         this._searchSurfaceManager = null;
@@ -296,6 +297,8 @@ export default class VLIQRuntime extends Extension {
         // broken-theme state. Auto chooses optics when initialization works,
         // but leaves ALL GNOME layouts usable when vendor startup fails.
         await this._switchRendererBackend();
+        if (this._disabled || lifecycle !== this._lifecycleGeneration)
+            return;
 
         this._spotlightSearch =
             new SpotlightSearchController({
@@ -415,6 +418,8 @@ export default class VLIQRuntime extends Extension {
                 await backend.enable();
             } catch (error) {
                 try { backend.disable(); } catch {}
+                if (this._disabled || generation !== this._rendererGeneration)
+                    return;
                 console.warn('[VLIQ][Renderer] startup: ' + error);
                 if (cssOnly) {
                     backend = null;
@@ -458,6 +463,7 @@ export default class VLIQRuntime extends Extension {
             return;
 
         this._disabled = true;
+        this._lifecycleGeneration = (this._lifecycleGeneration ?? 0) + 1;
         this._rendererGeneration++;
 
         if (globalThis[RUNTIME_SINGLETON_KEY] === this)
