@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import re
+import runpy
 import sys
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -31,9 +32,10 @@ VENDOR = EXT / "vendor" / "liquid-glass"
 ARCHIVE_NAME = "vliq@wonderer.tech.shell-extension.zip"
 
 CANONICAL_SCHEMA = "org.gnome.shell.extensions.vliq.gschema.xml"
-VENDOR_SCHEMA = (
+VENDOR_SCHEMA_SOURCE = (
     "org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com.gschema.xml"
 )
+VENDOR_SCHEMA = "org.gnome.shell.extensions.vliq.renderer.gschema.xml"
 
 # Filename extensions allowed by EGO's source-only review.
 EXTENSIONS = {".js", ".json", ".xml", ".css", ".frag", ".svg", ".md", ".txt"}
@@ -68,7 +70,7 @@ def collect() -> dict[str, bytes]:
     # vendor/..../schemas/gschemas.compiled; the user should not need to run
     # install.sh, build binaries or precompile the vendor schema after install.
     add(EXT / "schemas" / CANONICAL_SCHEMA)
-    add(VENDOR / "schemas" / VENDOR_SCHEMA, "schemas/" + VENDOR_SCHEMA)
+    add(VENDOR / "schemas" / VENDOR_SCHEMA_SOURCE, "schemas/" + VENDOR_SCHEMA_SOURCE)
 
     # The production renderer uses its well-formatted dist/ JavaScript,
     # shader files, icons and CSS. Exclude development TypeScript, duplicate
@@ -89,6 +91,8 @@ def collect() -> dict[str, bytes]:
     add(VENDOR / "LICENSE")
     add(VENDOR / "UPSTREAM.md")
 
+    profile = runpy.run_path(str(ROOT / "tools/ego/prepare.py"))
+    payload = profile["apply"](payload, ROOT)
     return dict(sorted(payload.items()))
 
 
@@ -100,7 +104,6 @@ def verify(payload: dict[str, bytes]) -> dict[str, str]:
         "prefs.js",
         "stylesheet.css",
         "runtime.js",
-        "runtime.css",
         "orbThemeRuntime.js",
         "quickBrightness.js",
         "displayColor.js",
@@ -153,7 +156,7 @@ def verify(payload: dict[str, bytes]) -> dict[str, str]:
         for s in ElementTree.fromstring(payload[name]).findall("schema")
     }
     if meta["settings-schema"] not in schema_ids or not any(
-        s.startswith("org.gnome.shell.extensions.liquid-glass@")
+        s == "org.gnome.shell.extensions.vliq.renderer"
         for s in schema_ids
     ):
         raise ValueError("Both canonical and vendor GSettings schema IDs required")
