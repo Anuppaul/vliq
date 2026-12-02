@@ -69,7 +69,7 @@ class EGOReleaseArchiveTests(unittest.TestCase):
         }
         self.assertEqual(schemas, {
             "schemas/org.gnome.shell.extensions.vliq.gschema.xml",
-            "schemas/org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com.gschema.xml",
+            "schemas/org.gnome.shell.extensions.vliq.renderer.gschema.xml",
         })
         self.assertFalse(any(p.endswith("gschemas.compiled") for p in self.package))
 
