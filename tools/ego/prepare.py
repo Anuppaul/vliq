@@ -171,7 +171,17 @@ export function loadLiquidGlassVendorModules() {
     # installed by the Store runtime. Keep internal effect bookkeeping.
     s = re.sub(r"^\s*this\._installDebugState\(\);\n", "\n", s, flags=re.M)
     s = replace_once(s, "        this._setupDiagnostics();\n", "")
-    s = section(s, "    _setupDiagnostics() {", "    _stopDumpLoop() {", "")
+    s = section(s, "    _setupDiagnostics() {", "    _installDebugState() {", "")
+    s = replace_once(s, "        startGlassRingSampler: liquidEffect.startGlassRingSampler,\n        stopGlassRingSampler: liquidEffect.stopGlassRingSampler,\n        flushGlassRing: liquidEffect.flushGlassRing,\n",
+                "")
+    s = replace_once(s, "        this._dumpLoopId = 0;\n        this._dumpSettingsId = 0;\n        this._dumpKeybindingInstalled = false;\n        this._glassRingSamplerActive = false;\n",
+                "")
+    s = section(s, "        this._stopDumpLoop();\n\n        if (this._dumpSettingsId",
+                "        if (!this._externalGlobalStack) {",
+                "")
+    s = section(s, "            try {\n                this._vendor?.stopGlassRingSampler();",
+                "            // Match upstream teardown ordering",
+                "")
     s = section(s, "    _installDebugState() {", "    disable() {", "")
     s = replace_once(s, "        if (globalThis[DEBUG_STATE_KEY])\n            delete globalThis[DEBUG_STATE_KEY];\n", "")
     s = replace_once(s, "const DEBUG_STATE_KEY = '__vliqLiquidGlassDebugV2';\n", "")
@@ -203,6 +213,12 @@ export function loadLiquidGlassVendorModules() {
     xml = replace_once(xml, OLD_SCHEMA, STORE_SCHEMA)
     xml = replace_once(xml, "/org/gnome/shell/extensions/liquid-glass/",
                        "/org/gnome/shell/extensions/vliq/renderer/")
+    # The Store has its own bounded logging option, not a dump recorder.
+    for key in ("enable-dump-shortcut", "dump-loop-keybinding", "glass-debug-diagnostics"):
+        xml, count = re.subn(r'    <key name="' + key + r'"[^>]*>.*?</key>\n',
+                             "", xml, flags=re.S)
+        if count != 1:
+            raise ValueError("Expected exactly one retired debug key: " + key)
     write(new, xml)
     for name in ("liquidGlassDock.js", "prefs.js"):
         write(name, replace_once(read(name), OLD_SCHEMA, STORE_SCHEMA))
@@ -225,14 +241,42 @@ export function loadLiquidGlassVendorModules() {
             s = replace_once(s, "gtypeName.startsWith('LiquidGlass')",
                              "gtypeName.startsWith('VLIQLiquidGlass') || gtypeName.startsWith('LiquidGlass')")
         if name.endswith("/liquidEffect.js"):
-            s = replace_once(s, "return a?.get_meta_window?.()?.get_title?.() ?? a?.get_name?.() ?? '?';",
-                             "return a?.constructor?.name ?? '?';")
+            # Preserve paint counts used by readiness/fallback; discard
+            # snapshots consumed exclusively by the development dump.
+            s = replace_once(s, "export { noteStrandEntry, setGlassRingArmed, isGlassRingArmed, startGlassRingSampler, stopGlassRingSampler, flushGlassRing } from './diagnostics/glass.js';\n",
+                        "")
+            s = replace_once(s, "        this._diagLast = null;\n",
+                        "")
+            s = replace_once(s, "        this._diagLastPaintLogAt = 0;\n        this._diagEnabled = false;\n        this._diagLastSnapshotAt = 0;\n",
+                        "")
+            s = replace_once(s, "        this._diagFirstPaintLogged = false;\n",
+                        "")
+            s = replace_once(s, "            enabled => { this._diagEnabled = enabled; },\n",
+                        "")
+            s = replace_once(s, "        this._notePaint();",
+                        "        this._diagPaintCount++;")
+            s = replace_once(s, "        this._snapshotPaint(srcTex, effectiveTex, capture, paintOpacity);",
+                        "        this._diagCompositedPaintCount++;")
+            s = section(s, "    _notePaint() {",
+                        "    _runLiveGeometryHook() {",
+                        "")
+            s = section(s, "    _snapshotPaint(srcTex, effectiveTex, capture, paintOpacity) {",
+                        "    getCaptureClipRect() {",
+                        "")
+        if name.endswith("/rendering/material.js"):
+            s = replace_once(s, "    _setDiagnostics;\n",
+                        "")
+            s = replace_once(s, "constructor(_settings, _uniforms, _blur, _setDiagnostics,\n                _onFrostChanged = null)",
+                        "constructor(_settings, _uniforms, _blur, _onFrostChanged = null)")
+            s = replace_once(s, "        this._setDiagnostics = _setDiagnostics;\n",
+                        "")
+            s = section(s, "        // ── glass-debug-diagnostics (bool)",
+                        "    }\n    setAnimationScale(scale) {",
+                        "")
         if name.endswith("/capture/windowCulling.js"):
             s = replace_once(s, "'lg-cull-opt-out'", "'vliq-lg-cull-opt-out'")
         if name.endswith("/diagnostics/glass.js"):
-            s = section(s, "function _registerGlassDebugHooks() {",
-                        "export function isLiveGlassEffect", "")
-            s = replace_once(s, "    _registerGlassDebugHooks();\n", "")
+            s = "// Store renderer ownership registry. Readiness counters live on LiquidEffect.\n// The development ring recorder and Looking Glass dump do not ship.\nimport { releaseFrameSerialHook } from '../rendering/frameClock.js';\n\nconst liveEffects = new Set();\nexport const blurCacheDefault = true;\nexport const nestedRoiDefault = true;\n\nexport function isLiveGlassEffect(effect) {\n    return liveEffects.has(effect);\n}\n\nexport function registerGlassEffect(effect) {\n    liveEffects.add(effect);\n}\n\nexport function unregisterGlassEffect(effect) {\n    if (liveEffects.delete(effect) && liveEffects.size === 0)\n        releaseFrameSerialHook();\n}\n"
         write(name, s)
 
     # Suppress routine success logs by default; deduplicate warnings/errors.

@@ -156,6 +156,12 @@ computed dynamic module imports, unexpected static imports and non-VLIQ
 GSettings namespaces. These checks are defense-in-depth, not a security
 sandbox or a substitute for reviewer inspection.
 
+The Store profile also omits the unreachable renderer diagnostic ring,
+periodic dump shortcut, and per-paint debug snapshots. It retains effect
+ownership and the paint/composite counters required for renderer readiness.
+The three recorder-specific keys are omitted only from the separate Store
+renderer schema; development diagnostics and existing dev settings remain.
+
 The older computed-import build reported EGO-P-007. The isolated build at
 commit `317b86a` reported **0 findings, 0 errors and 0 warnings** in Shexli.
 Always inspect the latest report for the actual ZIP under review; this result

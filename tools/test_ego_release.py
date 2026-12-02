@@ -165,6 +165,28 @@ class EGOReleaseArchiveTests(unittest.TestCase):
         self.assertIn(b"let verbose = false;", self.package["storeLogging.js"])
         self.assertIn(b"MAX_REPORTS = 128", self.package["storeLogging.js"])
 
+    def test_store_retired_recorder_is_absent(self):
+        dock = self.package["liquidGlassDock.js"].decode()
+        effect = self.package["vendor/liquid-glass/dist/liquidEffect.js"].decode()
+        registry = self.package["vendor/liquid-glass/dist/diagnostics/glass.js"].decode()
+        material = self.package["vendor/liquid-glass/dist/rendering/material.js"].decode()
+        for marker in ("startGlassRingSampler", "stopGlassRingSampler", "flushGlassRing",
+                       "_stopDumpLoop", "_dumpSettingsId", "_glassRingSamplerActive"):
+            self.assertNotIn(marker, dock)
+        for marker in ("_snapshotPaint(", "_notePaint(", "_diagEnabled",
+                       "_diagLastSnapshotAt", "noteStrandEntry", "startGlassRingSampler"):
+            self.assertNotIn(marker, effect)
+        self.assertIn("this._diagPaintCount++;", effect)
+        self.assertIn("this._diagCompositedPaintCount++;", effect)
+        self.assertIn("releaseFrameSerialHook()", registry)
+        self.assertIn("liveEffects.delete(effect)", registry)
+        self.assertNotIn("GLib.timeout_add", registry)
+        self.assertNotIn("_setDiagnostics", material)
+        self.assertNotIn("vendor/liquid-glass/dist/applicationManager.js", self.package)
+        renderer = self.package["schemas/" + module.VENDOR_SCHEMA].decode()
+        for key in ("enable-dump-shortcut", "dump-loop-keybinding", "glass-debug-diagnostics"):
+            self.assertNotIn('name="' + key + '"', renderer)
+
     def test_missing_runtime_import_is_rejected(self):
         invalid = dict(self.package)
         invalid.pop("runtime.js")
