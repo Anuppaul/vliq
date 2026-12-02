@@ -33,7 +33,7 @@ const Runtime=new Function('GLib','Main','RUNTIME_SINGLETON_KEY','logError',
 const rt=new Runtime();
 const settings={get_boolean:key=>key==='auto-hide-orb',get_int:()=>100,disconnect:id=>disconnected.push(id)};
 Object.assign(rt,{_settings:settings,_shellSettings:settings,_appSystem:settings,_settingsChangedId:10,
-    _favoritesChangedId:11,_installedChangedId:12,_appStateChangedId:13,_monitorsChangedId:14,
+    _rendererSettingsChangedId:15,_favoritesChangedId:11,_installedChangedId:12,_appStateChangedId:13,_monitorsChangedId:14,
     _orb:{get_hover:()=>false},_disabled:false});
 rt._hideOrbToEdge=()=>{throw Error('obsolete timer fired');};
 rt._scheduleOrbAutoHide();
@@ -61,7 +61,7 @@ const hook={hoverId:1,destroyId:2,labelVisibleId:3,labelIdleId:GLib.timeout_add(
 rt._dockPreviewHooks=new Map([[actor,hook]]);
 rt.disable();
 assert.equal(timers.size,0);
-assert.deepEqual(disconnected,[10,11,12,13,14]);
+assert.deepEqual(disconnected,[10,15,11,12,13,14]);
 for(const name of ['color','brightness','search','grab','renderer','starting','closing','indicator','geometry','layer','detached','labelSignal'])
     assert.equal(released[name],1,name);
 assert.equal(released.actorSignal,2);

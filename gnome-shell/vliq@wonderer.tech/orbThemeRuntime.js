@@ -272,7 +272,10 @@ export default class VLIQRuntime extends Extension {
         this._startingBackend = null;
         this._taskbarOrbAnchor = null;
         this._rendererGeneration = (this._rendererGeneration ?? 0) + 1;
-        this._rendererSwitchPromise = Promise.resolve();
+        // Preserve the queue across disable/re-enable of the Store instance.
+        // Old asynchronous initialization must settle before a new backend
+        // acquires shared renderer resources.
+        this._rendererSwitchPromise ??= Promise.resolve();
         this._rendererFailureReason = '';
         this._searchSurfaceManager = null;
         this._spotlightSearch = null;
@@ -297,9 +300,26 @@ export default class VLIQRuntime extends Extension {
         // A CSS-only backend is a first-class option, not a last-resort
         // broken-theme state. Auto chooses optics when initialization works,
         // but leaves ALL GNOME layouts usable when vendor startup fails.
-        await this._switchRendererBackend();
-        if (this._disabled || lifecycle !== this._lifecycleGeneration)
-            return;
+        // Register only the renderer preference before awaiting the backend.
+        // Other runtime callbacks still require the completed Orb setup.
+        this._rendererSettingsChangedId = this._settings.connect(
+            'changed::renderer-backend', () => {
+                if (this._disabled || lifecycle !== this._lifecycleGeneration)
+                    return;
+                this._rendererFailureReason = '';
+                void this._switchRendererBackend();
+            });
+        let pending = this._switchRendererBackend();
+        while (true) {
+            await pending;
+            if (this._disabled || lifecycle !== this._lifecycleGeneration)
+                return;
+            // A preference change may have superseded the initial request.
+            // Do not create controls against an unpublished backend.
+            if (pending === this._rendererSwitchPromise)
+                break;
+            pending = this._rendererSwitchPromise;
+        }
 
         this._spotlightSearch =
             new SpotlightSearchController({
@@ -379,87 +399,151 @@ export default class VLIQRuntime extends Extension {
     }
 
     _switchRendererBackend(reason = '') {
+        if (this._disabled || !this._settings)
+            return Promise.resolve();
         if (reason)
             this._rendererFailureReason = reason;
         const generation = ++this._rendererGeneration;
+        const current = () => !this._disabled &&
+            generation === this._rendererGeneration;
+        const retire = backend => {
+            try { backend?.disable(); } catch (error) {
+                console.warn('[VLIQ][Renderer] backend cleanup: ' + error);
+            }
+        };
+
+        // Cancel pending work immediately, but keep the serialized queue.
+        // Cancellation invalidates the backend's own generation; a late
+        // promise may still resolve, but cannot publish a replacement.
+        const previousPending = this._startingBackend;
+        this._startingBackend = null;
+        retire(previousPending);
+
         const switchBackend = async () => {
-            if (this._disabled || generation !== this._rendererGeneration)
+            if (!current())
+                return;
+            const old = this._liquidGlassIntegration;
+            // A backend may own a native taskbar anchor that is about to die.
+            // Close any open radial page/preview before destroying the anchor.
+            if (old) {
+                try { this._closeMenu?.(true); } catch {}
+                try { this._hideAppPreview?.(true); } catch {}
+                this._taskbarOrbAnchor = null;
+            }
+            this._liquidGlassIntegration = null;
+            retire(old);
+            if (!current())
                 return;
 
-            const old = this._liquidGlassIntegration;
-            this._liquidGlassIntegration = null;
-            try { old?.disable(); } catch (error) {
-                console.warn('[VLIQ][Renderer] old backend cleanup: ' + error);
-            }
-
-            const requested = this._settings?.get_string?.(
-                'renderer-backend') ?? 'auto';
+            const requested = this._settings?.get_string?.('renderer-backend') ?? 'auto';
             const cssOnly = requested === 'native-css' ||
                 Boolean(this._rendererFailureReason);
-            let backend = cssOnly
-                ? new NativeCssIntegration({vliqSettings: this._settings})
-                : new LiquidGlassIntegration({
-                    vliqSettings: this._settings,
-                    onRendererFailure: error => {
-                        // Defer replacement: never destroy a paint actor
-                        // synchronously from its compositor callback.
-                        if (!this._disabled &&
-                            this._liquidGlassIntegration === backend)
-                            void this._switchRendererBackend(String(error));
-                    },
-                });
+            let candidate = null;
+            let gpu = null;
+            let startupFailure = '';
             let status = cssOnly
                 ? (requested === 'native-css'
                     ? 'Native CSS (selected; no VLIQ shaders)'
                     : 'Native CSS (shader unavailable: ' +
                         this._rendererFailureReason + ')')
                 : 'Auto: Liquid/Frosted GPU renderer';
-
-            this._startingBackend = backend;
-            try {
+            const start = async backend => {
+                candidate = backend;
+                this._startingBackend = backend;
                 await backend.enable();
+                return current() && this._startingBackend === backend;
+            };
+            const releaseCandidate = () => {
+                const owned = candidate;
+                candidate = null;
+                if (this._startingBackend === owned) {
+                    this._startingBackend = null;
+                    retire(owned);
+                }
+                // Otherwise the superseding request or disable() already
+                // retired it. Never clean another generation's resources.
+            };
+            try {
+                if (cssOnly) {
+                    if (!await start(new NativeCssIntegration({vliqSettings: this._settings}))) {
+                        releaseCandidate();
+                        return;
+                    }
+                } else {
+                    gpu = new LiquidGlassIntegration({
+                        vliqSettings: this._settings,
+                        onRendererFailure: error => {
+                            if (!current() || !gpu)
+                                return;
+                            if (this._startingBackend === gpu)
+                                startupFailure = String(error);
+                            else if (this._liquidGlassIntegration === gpu)
+                                void this._switchRendererBackend(String(error));
+                        },
+                    });
+                    if (!await start(gpu)) {
+                        releaseCandidate();
+                        return;
+                    }
+                    if (startupFailure)
+                        throw new Error(startupFailure);
+                }
             } catch (error) {
-                try { backend.disable(); } catch {}
-                if (this._disabled || generation !== this._rendererGeneration)
+                releaseCandidate();
+                if (!current())
                     return;
                 console.warn('[VLIQ][Renderer] startup: ' + error);
                 if (cssOnly) {
-                    backend = null;
                     status = 'Native CSS unavailable: ' + String(error);
                 } else {
-                    backend = new NativeCssIntegration({
-                        vliqSettings: this._settings,
-                    });
-                    this._startingBackend = backend;
                     try {
-                        backend.enable();
-                        status = 'Native CSS (GPU renderer startup failed)';
+                        if (!await start(new NativeCssIntegration({vliqSettings: this._settings}))) {
+                            releaseCandidate();
+                            return;
+                        }
+                        status = startupFailure
+                            ? 'Native CSS (shader unavailable: ' + startupFailure + ')'
+                            : 'Native CSS (GPU renderer startup failed)';
                     } catch (fallbackError) {
-                        try { backend.disable(); } catch {}
-                        backend = null;
-                        status = 'Renderer unavailable: ' +
-                            String(fallbackError);
+                        releaseCandidate();
+                        status = 'Renderer unavailable: ' + String(fallbackError);
                     }
                 }
             }
-
-            if (this._startingBackend === backend || generation === this._rendererGeneration)
-                this._startingBackend = null;
-            if (this._disabled || generation !== this._rendererGeneration) {
-                try { backend?.disable(); } catch {}
+            if (!current()) {
+                releaseCandidate();
                 return;
             }
-            this._liquidGlassIntegration = backend;
-            backend?.setBottomTaskbarLauncher?.(
-                () => this._showAllApps(),
-                (actor, hovered) => this._onTaskbarLauncherHover(actor, hovered)
-            );
+            if (this._startingBackend === candidate)
+                this._startingBackend = null;
+            this._liquidGlassIntegration = candidate;
+            try {
+                candidate?.setBottomTaskbarLauncher?.(
+                    () => this._showAllApps(),
+                    (actor, hovered) => {
+                        if (this._liquidGlassIntegration === candidate && !this._disabled)
+                            this._onTaskbarLauncherHover(actor, hovered);
+                    });
+            } catch (error) {
+                console.warn('[VLIQ][Renderer] launcher attachment: ' + error);
+            }
+            if (!current())
+                return;
             this._publishRendererStatus(status);
-            this._syncOrbTaskbarMode();
+            try { this._syncOrbTaskbarMode(); } catch (error) {
+                console.warn('[VLIQ][Renderer] Orb layout sync: ' + error);
+            }
         };
 
-        this._rendererSwitchPromise =
-            this._rendererSwitchPromise.then(switchBackend, switchBackend);
+        const pending = this._rendererSwitchPromise ?? Promise.resolve();
+        this._rendererSwitchPromise = pending.then(switchBackend, switchBackend)
+            .catch(error => {
+                // A foreign Shell getter must not poison all later requests.
+                if (current()) {
+                    console.warn('[VLIQ][Renderer] transition: ' + error);
+                    this._publishRendererStatus('Renderer unavailable: ' + String(error));
+                }
+            });
         return this._rendererSwitchPromise;
     }
 
@@ -480,6 +564,7 @@ export default class VLIQRuntime extends Extension {
         };
         for (const [owner, key] of [
             [this._settings, '_settingsChangedId'],
+            [this._settings, '_rendererSettingsChangedId'],
             [this._shellSettings, '_favoritesChangedId'],
             [this._appSystem, '_installedChangedId'],
             [this._appSystem, '_appStateChangedId'],
@@ -950,11 +1035,8 @@ export default class VLIQRuntime extends Extension {
         this._settingsChangedId = this._settings.connect('changed', (_settings, key) => {
             if (this._disabled || !this._settings)
                 return;
-            if (key === 'renderer-backend') {
-                this._rendererFailureReason = '';
-                void this._switchRendererBackend();
-                return;
-            }
+            if (key === 'renderer-backend')
+                return; // Dedicated early listener owns backend requests.
             if (key === 'top-header-layout' ||
                 key === 'top-header-runtime-status') {
                 // The active native layout may change one second after a
