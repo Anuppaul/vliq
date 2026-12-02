@@ -38,7 +38,6 @@ RUNTIME_FILES=(
     "popupGlass.js"
     "shellCards.js"
     "appGridBackdrop.js"
-    "wallpaperAtmosphere.js"
     "overviewSearchGlass.js"
     "overviewCloseGlass.js"
     "searchSurface.js"
