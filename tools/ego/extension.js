@@ -4,37 +4,62 @@ import VLIQRuntime from './runtime.js';
 import {resetStoreLogging, setStoreLogging} from './storeLogging.js';
 
 export default class VLIQStoreExtension extends VLIQRuntime {
-    async enable() {
+    enable() {
+        if (this._storeEnabled)
+            return;
+        this._storeEnabled = true;
         const epoch = this._storeEpoch = (this._storeEpoch ?? 0) + 1;
         resetStoreLogging();
         try {
-            this._storeLogSettings = this.getSettings();
-            const syncLogging = () =>
-                setStoreLogging(this._storeLogSettings.get_boolean('store-debug-logging'));
+            const settings = this._storeLogSettings = this.getSettings();
+            const syncLogging = () => {
+                if (epoch === this._storeEpoch && this._storeEnabled)
+                    setStoreLogging(settings.get_boolean('store-debug-logging'));
+            };
             syncLogging();
-            this._storeLogId = this._storeLogSettings.connect(
+            this._storeLogId = settings.connect(
                 'changed::store-debug-logging', syncLogging);
-            await super.enable();
+            this._storeRuntimeStarted = true;
+            // Shell does not await enable(). Handle async rejection here.
+            Promise.resolve(super.enable()).catch(error => {
+                if (epoch !== this._storeEpoch)
+                    return;
+                this._cleanupFailedStartup();
+                logError(error, 'VLIQ Store runtime startup failed');
+            });
         } catch (error) {
-            if (epoch !== this._storeEpoch)
-                return;
-            // A failed startup must not leave actors, timers or input hooks.
-            try { this.disable(); } catch (cleanupError) {
-                logError(cleanupError, 'VLIQ Store startup cleanup failed');
-            }
+            this._cleanupFailedStartup();
             throw error;
         }
     }
 
+    _cleanupFailedStartup() {
+        try { this.disable(); } catch (error) {
+            logError(error, 'VLIQ Store startup cleanup failed');
+        }
+    }
+
     disable() {
+        if (!this._storeEnabled)
+            return;
+        this._storeEnabled = false;
         this._storeEpoch = (this._storeEpoch ?? 0) + 1;
+        const settings = this._storeLogSettings;
+        const signal = this._storeLogId;
+        const started = this._storeRuntimeStarted;
+        this._storeLogId = 0;
+        this._storeLogSettings = null;
+        this._storeRuntimeStarted = false;
         try {
-            if (this._storeLogId && this._storeLogSettings)
-                this._storeLogSettings.disconnect(this._storeLogId);
+            if (signal && settings)
+                settings.disconnect(signal);
         } finally {
-            this._storeLogId = 0;
-            this._storeLogSettings = null;
-            try { super.disable(); } finally { resetStoreLogging(); }
+            try {
+                if (started)
+                    super.disable();
+            } finally {
+                resetStoreLogging();
+            }
         }
     }
 }

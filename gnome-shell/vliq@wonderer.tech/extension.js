@@ -5,176 +5,164 @@ import St from 'gi://St';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 export const VLIQ_BOOTSTRAP_API = 1;
-export const VLIQ_BOOTSTRAP_GENERATION = '2026-09-28-b';
+export const VLIQ_BOOTSTRAP_GENERATION = '2026-12-02-a';
 
 const BASE_REVISION = 'base';
 const BOOTSTRAP_REVISION_FILE = '.vliq-bootstrap-revision';
 
 export default class VLIQBootstrap extends Extension {
     async enable() {
+        if (this._enabled)
+            return;
         this._enabled = true;
+        const generation = this._reloadGeneration = (this._reloadGeneration ?? 0) + 1;
         this._settings = this.getSettings();
-        this._runtime = null;
-        this._runtimeStyle = null;
-        this._runtimeRevision = null;
-        this._reloadGeneration = 1;
-        this._reloadPromise = Promise.resolve();
-        this._revisionChangedId = 0;
+        // Serialize all reloads, including across disable/re-enable.
+        this._reloadPromise ??= Promise.resolve();
 
-        // A Store installation may not have the development revision
-        // marker. The optional file read must NOT block Shell startup:
-        // synchronous Gio.File.load_contents() triggers EGO-X-004.
         const bootstrapRevision = await this._readBootstrapRevision();
-        // GNOME may disable the extension while the asynchronous GIO
-        // request is outstanding. Never touch settings after disable().
-        if (!this._enabled || !this._settings)
+        if (!this._isCurrent(generation))
             return;
 
-        this._settings.set_string(
-            'bootstrap-loaded-generation',
-            VLIQ_BOOTSTRAP_GENERATION
-        );
-        this._settings.set_string(
-            'bootstrap-loaded-revision',
-            bootstrapRevision
-        );
-
+        this._settings.set_string('bootstrap-loaded-generation', VLIQ_BOOTSTRAP_GENERATION);
+        this._settings.set_string('bootstrap-loaded-revision', bootstrapRevision);
         this._revisionChangedId = this._settings.connect(
-            'changed::runtime-revision',
-            () => this._queueReload()
+            'changed::runtime-revision', () => this._queueReload()
         );
+        await this._enqueueReload(generation);
+    }
 
-        await this._reloadRuntime(this._reloadGeneration);
+    _isCurrent(generation) {
+        return this._enabled && Boolean(this._settings) &&
+            generation === this._reloadGeneration;
     }
 
     disable() {
         this._enabled = false;
-        this._reloadGeneration++;
-
-        if (this._settings && this._revisionChangedId) {
-            this._settings.disconnect(this._revisionChangedId);
-            this._revisionChangedId = 0;
-        }
-
-        this._disableRuntime();
+        this._reloadGeneration = (this._reloadGeneration ?? 0) + 1;
+        const settings = this._settings;
+        const signal = this._revisionChangedId;
         this._settings = null;
-        this._reloadPromise = null;
+        this._revisionChangedId = 0;
+        try {
+            if (settings && signal)
+                settings.disconnect(signal);
+        } catch (error) {
+            logError(error, 'VLIQ: bootstrap settings disconnect failed');
+        } finally {
+            this._disablePendingRuntime();
+            this._disableRuntime();
+        }
     }
 
     _queueReload() {
-        if (!this._enabled)
-            return;
+        if (this._enabled)
+            this._enqueueReload(++this._reloadGeneration);
+    }
 
-        const generation = ++this._reloadGeneration;
+    _enqueueReload(generation) {
         this._reloadPromise = this._reloadPromise
             .then(() => this._reloadRuntime(generation))
             .catch(error => {
-                this._recordError(error);
+                if (this._isCurrent(generation))
+                    this._recordError(error);
             });
+        return this._reloadPromise;
+    }
+
+    _importRuntime(moduleFile) {
+        return import(moduleFile.get_uri());
     }
 
     async _reloadRuntime(generation) {
-        if (!this._enabled || generation !== this._reloadGeneration)
+        if (!this._isCurrent(generation))
             return;
-
-        const requestedRevision =
-            this._settings.get_string('runtime-revision') || BASE_REVISION;
+        const requestedRevision = this._settings.get_string('runtime-revision') || BASE_REVISION;
         const target = this._resolveRuntime(requestedRevision);
-
-        if (
-            this._runtime &&
-            this._runtimeRevision === target.revision
-        ) {
+        if (this._runtime && this._runtimeRevision === target.revision) {
             this._setRuntimeStatus(target.revision, target.warning);
             return;
         }
-
-        let runtimeModule;
-        try {
-            runtimeModule = await import(target.moduleFile.get_uri());
-        } catch (error) {
-            this._recordError(
-                new Error(
-                    `Unable to import VLIQ runtime ${target.revision}: ${error.message}`
-                )
-            );
-            return;
-        }
-
-        if (!this._enabled || generation !== this._reloadGeneration)
-            return;
-
         let nextRuntime;
         try {
+            const runtimeModule = await this._importRuntime(target.moduleFile);
+            if (!this._isCurrent(generation))
+                return;
             nextRuntime = new runtimeModule.default(this.metadata);
         } catch (error) {
-            this._recordError(
-                new Error(
-                    `Unable to create VLIQ runtime ${target.revision}: ${error.message}`
-                )
-            );
+            if (this._isCurrent(generation))
+                this._recordError(new Error(
+                    `Unable to load VLIQ runtime ${target.revision}: ${error.message}`
+                ));
             return;
         }
-
         const previousRuntime = this._runtime;
         const previousStyle = this._runtimeStyle;
         const previousRevision = this._runtimeRevision;
-        let nextStyle = null;
-
+        this._disableRuntime();
         try {
-            if (previousRuntime)
-                previousRuntime.disable();
-            this._unloadStyle(previousStyle);
-
-            nextStyle = this._loadStyle(target.styleFile);
-            await nextRuntime.enable();
-
-            if (!this._enabled || generation !== this._reloadGeneration) {
-                nextRuntime.disable();
-                this._unloadStyle(nextStyle);
-                return;
-            }
-
-            this._runtime = nextRuntime;
-            this._runtimeStyle = nextStyle;
-            this._runtimeRevision = target.revision;
-            this._setRuntimeStatus(target.revision, target.warning);
+            if (await this._activateRuntime(nextRuntime, target.styleFile, target.revision, generation) &&
+                this._isCurrent(generation))
+                this._setRuntimeStatus(target.revision, target.warning);
         } catch (error) {
-            try {
-                nextRuntime.disable();
-            } catch {
-                // Best-effort cleanup of a partially enabled runtime.
-            }
-            this._unloadStyle(nextStyle);
-
-            this._runtime = null;
-            this._runtimeStyle = null;
-            this._runtimeRevision = null;
-
-            if (previousRuntime && this._enabled) {
+            if (!this._isCurrent(generation))
+                return;
+            if (previousRuntime) {
                 try {
-                    const restoredStyle = this._loadStyle(previousStyle);
-                    await previousRuntime.enable();
-
-                    this._runtime = previousRuntime;
-                    this._runtimeStyle = restoredStyle;
-                    this._runtimeRevision = previousRevision;
+                    if (!await this._activateRuntime(
+                        previousRuntime, previousStyle, previousRevision, generation
+                    ))
+                        return;
                 } catch (rollbackError) {
-                    this._recordError(
-                        new Error(
+                    if (this._isCurrent(generation))
+                        this._recordError(new Error(
                             `Runtime ${target.revision} failed: ${error.message}; ` +
                             `rollback also failed: ${rollbackError.message}`
-                        )
-                    );
+                        ));
                     return;
                 }
             }
-
-            this._recordError(
-                new Error(
+            if (this._isCurrent(generation))
+                this._recordError(new Error(
                     `Runtime ${target.revision} failed: ${error.message}`
-                )
-            );
+                ));
+        }
+    }
+
+    async _activateRuntime(runtime, styleFile, revision, generation) {
+        if (!this._isCurrent(generation))
+            return false;
+        this._pendingRuntime = runtime;
+        try {
+            this._pendingStyle = this._loadStyle(styleFile);
+            await runtime.enable();
+            if (!this._isCurrent(generation)) {
+                this._disablePendingRuntime();
+                return false;
+            }
+            this._runtime = runtime;
+            this._runtimeStyle = this._pendingStyle;
+            this._runtimeRevision = revision;
+            this._pendingRuntime = null;
+            this._pendingStyle = null;
+            return true;
+        } catch (error) {
+            this._disablePendingRuntime();
+            throw error;
+        }
+    }
+
+    _disablePendingRuntime() {
+        const runtime = this._pendingRuntime;
+        const style = this._pendingStyle;
+        this._pendingRuntime = null;
+        this._pendingStyle = null;
+        try {
+            runtime?.disable();
+        } catch (error) {
+            logError(error, 'VLIQ: pending runtime disable failed');
+        } finally {
+            this._unloadStyle(style);
         }
     }
 

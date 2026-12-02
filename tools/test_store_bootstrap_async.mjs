@@ -13,14 +13,14 @@ assert.doesNotMatch(code, /\.load_contents\s*\(\s*null\s*\)/,
     'the GNOME Shell bootstrap must never synchronously read the marker');
 assert.match(code, /load_contents_async\(/);
 assert.match(code, /load_contents_finish\(result\)/);
-assert.match(code, /if \(!this\._enabled \|\| !this\._settings\)\s*return;/,
+assert.match(code, /if \(!this\._isCurrent\(generation\)\s*\)\s*return;/,
     'async enable() must not write to Settings after disable');
 
 const start = code.indexOf('    async _readBootstrapRevision() {');
 const end = code.indexOf('\n    _canonicalExtensionDir() {', start);
 assert.ok(start >= 0 && end > start);
 const methodCode = code.slice(start, end);
-const fallback = '2026-09-28-b';
+const fallback = code.match(/VLIQ_BOOTSTRAP_GENERATION = '([^']+)'/)[1];
 const loadRevision = new Function(
     'BOOTSTRAP_REVISION_FILE', 'VLIQ_BOOTSTRAP_GENERATION',
     'return ({' + methodCode + '})._readBootstrapRevision;',

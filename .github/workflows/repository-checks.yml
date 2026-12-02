@@ -55,6 +55,7 @@ jobs:
             tools/test_milky_liquid_surface_parity.mjs \
             tools/test_fullscreen_panel_guard.mjs \
             tools/test_store_bootstrap_async.mjs \
+            tools/test_bootstrap_lifecycle.mjs \
             tools/test_preview_glass.mjs \
             tools/test_top_bar_islands.mjs \
             tools/test_bottom_taskbar.mjs \

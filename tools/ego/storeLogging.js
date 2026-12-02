@@ -3,6 +3,7 @@
 let verbose = false;
 const reported = new Set();
 const MAX_REPORTS = 128;
+const MAX_KEY_LENGTH = 512;
 
 export function resetStoreLogging() {
     verbose = false;
@@ -19,9 +20,20 @@ export function storeLog(...args) {
 }
 
 function report(level, args) {
-    const key = level + ':' + args.map(String).join(' ');
     if (!verbose) {
-        if (reported.has(key) || reported.size >= MAX_REPORTS)
+        if (reported.size >= MAX_REPORTS)
+            return;
+        // Bound retained diagnostic data and tolerate a broken toString().
+        let key = level + ':';
+        for (const arg of args) {
+            if (key.length >= MAX_KEY_LENGTH)
+                break;
+            let value;
+            try { value = String(arg); } catch { value = '<unprintable>'; }
+            key = (key + value.slice(0, MAX_KEY_LENGTH - key.length) + ' ')
+                .slice(0, MAX_KEY_LENGTH);
+        }
+        if (reported.has(key))
             return;
         reported.add(key);
     }
