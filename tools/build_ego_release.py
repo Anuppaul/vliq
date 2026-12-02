@@ -109,8 +109,6 @@ def verify(payload: dict[str, bytes]) -> dict[str, str]:
         "milkyPaint.js",
         "fullscreenPanelGuard.js",
         "wallpaperAtmosphere.js",
-        "wallpaperAtmosphereEffect.js",
-        "wallpaperAtmospherePreferences.js",
         "schemas/" + CANONICAL_SCHEMA,
         "schemas/" + VENDOR_SCHEMA,
         "vendor/liquid-glass/dist/liquidEffect.js",
