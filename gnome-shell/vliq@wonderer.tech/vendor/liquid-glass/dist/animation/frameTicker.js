@@ -5,72 +5,84 @@ import { SAME_FRAME_WINDOW_US } from './frameSync.js';
 const MAX_INTERVAL_MS = 50;
 let _nextId = 0;
 const _tickers = new Map();
-// ─── Frame-clock animation driver ───────────────────────────────────────────
-//
-// [PERF C1] The menu / quick-settings open-close springs used to be stepped by
-// GLib.timeout_add(animation-interval-ms). That timer is not tied to the frame
-// clock at all: at the default 16ms it beats against the 16.67ms frame (a
-// double step every ~25 frames, a skipped one as often — see the same finding
-// for the text-colour tween, memo.md 追記12 C), and at the 1ms a user can dial
-// in it ran _syncGeometry() a thousand times a second — sixteen full geometry
-// syncs per frame, fifteen of which no frame ever showed (and 0ms was a busy
-// loop). Smoothness is decided by how finely the PHYSICS is stepped, not by
-// how often the actors are written: see Spring.update(), which sub-steps.
-//
-// addFrameTicker() calls `cb` at most once per frame, from a BEFORE_REDRAW
-// later (which also keeps the frame clock running while the animation lives),
-// optionally no more often than `minIntervalMs`. `cb` returns true to keep
-// going. The returned id stays valid across the internal reschedules.
+let _scheduled = null;
+let _dispatching = false;
+
+// One Mutter BEFORE_REDRAW callback for all live animations. Every ticker
+// keeps its own cadence and remains individually cancellable.
+function schedule() {
+    if (_scheduled || _dispatching || _tickers.size === 0)
+        return true;
+    let pending = null;
+    try {
+        const laters = global.compositor?.get_laters?.();
+        if (!laters)
+            throw new Error('Compositor frame scheduler unavailable');
+        pending = { laters, id: 0 };
+        _scheduled = pending;
+        pending.id = laters.add(Meta.LaterType.BEFORE_REDRAW, () => dispatch(pending));
+        if (!pending.id)
+            throw new Error('Unable to schedule animation frame');
+        return true;
+    } catch (error) {
+        if (_scheduled === pending)
+            _scheduled = null;
+        // No live callback owns these closures after a scheduling failure.
+        _tickers.clear();
+        reportFrameLoopError('frameTicker.schedule', error);
+        return false;
+    }
+}
+function dispatch(pending) {
+    // A queued callback may have survived cancellation or a Shell restart.
+    if (_scheduled !== pending)
+        return GLib.SOURCE_REMOVE;
+    _scheduled = null;
+    _dispatching = true;
+    try {
+        const now = GLib.get_monotonic_time();
+        // Map iteration is insertion ordered. Do not step tickers created
+        // from another animation callback until the next compositor frame.
+        const cutoff = _nextId;
+        for (const [id, ticker] of _tickers) {
+            if (id > cutoff)
+                break;
+            if (ticker.last !== null && now >= ticker.last &&
+                now - ticker.last < ticker.intervalUs)
+                continue;
+            ticker.last = now;
+            try {
+                if (!ticker.cb())
+                    _tickers.delete(id);
+            } catch (error) {
+                _tickers.delete(id);
+                reportFrameLoopError('frameTicker', error);
+            }
+        }
+    } finally {
+        _dispatching = false;
+        schedule();
+    }
+    return GLib.SOURCE_REMOVE;
+}
 export function addFrameTicker(cb, minIntervalMs = 0) {
     const id = ++_nextId;
-    const ticker = { laterId: 0, cb, minUs: Math.max(0, minIntervalMs || 0) * 1000, last: 0 };
-    _tickers.set(id, ticker);
-    const schedule = () => {
-        ticker.laterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
-            ticker.laterId = 0;
-            if (_tickers.get(id) !== ticker)
-                return GLib.SOURCE_REMOVE;
-            let keep = true;
-            const now = GLib.get_monotonic_time();
-            // At most once per frame even when several stage views update in the
-            // same one (SAME_FRAME_WINDOW_US), and a little slack so a 16ms minimum
-            // does not drop a frame whose interval happened to measure 15.9ms.
-            const due = ticker.last === 0 ||
-                now - ticker.last >= Math.max(SAME_FRAME_WINDOW_US, ticker.minUs - SAME_FRAME_WINDOW_US);
-            if (due) {
-                ticker.last = now;
-                try {
-                    keep = !!ticker.cb();
-                }
-                catch (e) {
-                    keep = false;
-                    reportFrameLoopError('frameTicker', e);
-                }
-            }
-            if (_tickers.get(id) !== ticker)
-                return GLib.SOURCE_REMOVE;
-            if (keep)
-                schedule();
-            else
-                _tickers.delete(id);
-            return GLib.SOURCE_REMOVE;
-        });
-    };
-    schedule();
-    return id;
+    const minUs = Number.isFinite(minIntervalMs) ? Math.max(0, minIntervalMs) * 1000 : 0;
+    _tickers.set(id, {
+        cb,
+        intervalUs: Math.max(SAME_FRAME_WINDOW_US, minUs - SAME_FRAME_WINDOW_US),
+        last: null,
+    });
+    return schedule() ? id : 0;
 }
 export function removeFrameTicker(id) {
-    const ticker = _tickers.get(id);
-    if (!ticker)
+    if (!_tickers.delete(id) || _tickers.size !== 0)
         return;
-    _tickers.delete(id);
-    if (!ticker.laterId)
-        return;
-    try {
-        global.compositor.get_laters().remove(ticker.laterId);
+    const pending = _scheduled;
+    _scheduled = null;
+    if (pending?.id) {
+        try { pending.laters.remove(pending.id); } catch {}
     }
-    catch { }
-    ticker.laterId = 0;
 }
 /**
  * [PERF C1] The animation-interval-ms settings, reduced to what can actually

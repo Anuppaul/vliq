@@ -51,8 +51,18 @@ syncClass.call(classHost, true);
 assert.ok(classes.has('vliq-global-milky'));
 syncClass.call(classHost, false);
 assert.ok(!classes.has('vliq-global-milky'));
-assert.match(dock, /_cleanupSharedCardAppearanceSync\(\)\s*\{[\s\S]{0,190}this\._milkyActorPainter\?\.clear\(\);\s*this\._syncMilkyAppearanceClass\(false\)/,
-    'Milky inline styles must be restored before releasing the global material class');
+const cleanupStart = dock.indexOf('    _cleanupSharedCardAppearanceSync() {');
+const cleanupEnd = dock.indexOf('\n    }', cleanupStart) + 6;
+assert.ok(cleanupStart >= 0 && cleanupEnd > cleanupStart);
+const cleanupAppearance = new Function('return class {' +
+    dock.slice(cleanupStart, cleanupEnd) + '}')().prototype._cleanupSharedCardAppearanceSync;
+const cleanupOrder = [];
+cleanupAppearance.call({
+    _milkyActorPainter: {clear() {cleanupOrder.push('inline'); throw Error('disposed');}},
+    _syncMilkyAppearanceClass() {cleanupOrder.push('class');},
+    _unloadCardAppearanceStylesheet() {cleanupOrder.push('stylesheet');},
+});
+assert.deepEqual(cleanupOrder, ['inline', 'class', 'stylesheet']);
 
 // Header panels must hide their shader actor and restore the actual
 // pre-Milky paint opacity (not 255) when switching back.
@@ -109,15 +119,8 @@ const syncOrb = method(orb, '_syncRegions() {',
 syncOrb.call({_appearance: {milky: true},
     _root: {hide() {hidden++;}}});
 assert.equal(hidden, 6);
-const syncSpotlight = method(spotlight, '_syncLoopState() {',
-    '_syncActors() {', '_syncLoopState');
-let stopped = 0;
-syncSpotlight.call({_isActive: () => true,
-    _appearance: {milky: true},
-    _root: {hide() {hidden++;}},
-    _stopStageLoop() {stopped++;}});
-assert.equal(hidden, 7);
-assert.equal(stopped, 1);
+assert.doesNotMatch(spotlight, /LiquidEffect|WindowCloneManager|before-update|_syncLoopState\(/,
+    'native-only Spotlight remains CSS-owned for all material modes');
 
 // All Liquid Glass surfaces now have Milky counterparts; GNOME headers
 // still stay black at 60%.

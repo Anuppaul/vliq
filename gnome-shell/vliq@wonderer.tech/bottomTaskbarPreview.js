@@ -37,21 +37,27 @@ export class BottomTaskbarPreview {
         this._hideTimer = 0;
         this._popup = null;
         this._popupAddedAsChrome = false;
+        this._popupSignals = [];
+        this._positionTimer = 0;
         this._previewItem = null;
         this._hoverItem = null;
     }
 
     _clearTimer(name) {
         const id = this[name];
+        this[name] = 0;
         if (id) {
             try { GLib.source_remove(id); } catch {}
-            this[name] = 0;
         }
     }
 
     _schedule(callback, delayMs, name) {
         this._clearTimer(name);
-        this[name] = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs, () => {
+        if (!this._enabled)
+            return;
+        const id = this[name] = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs, () => {
+            if (!this._enabled || this[name] !== id)
+                return GLib.SOURCE_REMOVE;
             this[name] = 0;
             callback();
             return GLib.SOURCE_REMOVE;
@@ -62,8 +68,12 @@ export class BottomTaskbarPreview {
         if (!this._enabled || !item)
             return;
         if (!hovering) {
-            if (this._hoverItem === item)
-                this._hoverItem = null;
+            // Ignore delayed leave events from a different icon.
+            if (this._hoverItem && this._hoverItem !== item)
+                return;
+            if (!this._hoverItem && this._previewItem !== item)
+                return;
+            this._hoverItem = null;
             this._clearTimer('_showTimer');
             this._scheduleHide();
             return;
@@ -218,61 +228,102 @@ export class BottomTaskbarPreview {
             reactive: true,
             track_hover: true,
             x_expand: false,
+            visible: false,
         });
 
-        let displayed = 0;
-        for (const window of shown) {
-            try {
-                popup.add_child(this._tile(window, item));
-                displayed++;
-            } catch {
-                // Native window can be destroyed between get_windows()
-                // and cloning. Skip that one thumbnail, not the popup.
-            }
-        }
-        if (displayed === 0) {
-            popup.add_child(new St.Label({
-                style_class: 'vliq-taskbar-preview-empty',
-                text: item.app?.get_name?.() ?? 'Application',
-            }));
-        }
-
-        if (windows.length > shown.length) {
-            popup.add_child(new St.Label({
-                text: '+' + (windows.length - shown.length),
-                style_class: 'vliq-taskbar-preview-extra',
-            }));
-        }
-
+        // Own and parent the empty hidden widget BEFORE constructing its
+        // content. St can resolve the theme while children are inserted.
+        // Never build the styled root as a detached, visible actor.
+        this._popup = popup;
+        this._previewItem = item;
+        this._popupSignals = [];
         try {
             if (typeof this._layout?.addTopChrome === 'function') {
+                this._popupAddedAsChrome = true;
                 this._layout.addTopChrome(popup, {
                     affectsStruts: false, trackFullscreen: false,
                 });
-                this._popupAddedAsChrome = true;
             } else {
-                this._layout?.uiGroup?.add_child?.(popup);
                 this._popupAddedAsChrome = false;
+                this._layout?.uiGroup?.add_child?.(popup);
             }
+            if (!this._popupOnStage(popup))
+                throw Error('preview chrome is not attached to the stage');
+
+            let displayed = 0;
+            for (const window of shown) {
+                try {
+                    popup.add_child(this._tile(window, item));
+                    displayed++;
+                } catch {
+                    // A window can disappear during thumbnail creation.
+                }
+            }
+            if (displayed === 0) {
+                popup.add_child(new St.Label({
+                    style_class: 'vliq-taskbar-preview-empty',
+                    text: item.app?.get_name?.() ?? 'Application',
+                }));
+            }
+            if (windows.length > shown.length) {
+                popup.add_child(new St.Label({
+                    text: '+' + (windows.length - shown.length),
+                    style_class: 'vliq-taskbar-preview-extra',
+                }));
+            }
+
+            const connect = (signal, callback) => {
+                const id = popup.connect(signal, callback);
+                this._popupSignals.push(id);
+            };
+            connect('notify::hover', () => {
+                if (!this._enabled || this._popup !== popup)
+                    return;
+                if (popup.hover)
+                    this._clearTimer('_hideTimer');
+                else if (!this._hoverItem)
+                    this._scheduleHide();
+            });
+            connect('notify::mapped', () => {
+                if (this._popup === popup && popup.mapped)
+                    this._queuePosition(popup, item);
+            });
+            // Reposition OUTSIDE the native allocation emission, which
+            // must not recursively measure or queue another allocation.
+            connect('notify::allocation', () => {
+                this._queuePosition(popup, item);
+            });
+            this._placePopup(popup, item);
+            popup.show?.();
         } catch (error) {
-            popup.destroy();
+            this._hidePopup();
             console.warn('[VLIQ][TaskbarPreview] attach failed: ' + error);
-            return;
         }
-        this._popup = popup;
-        this._previewItem = item;
-        popup.connect('notify::hover', () => {
-            if (popup.hover) {
-                this._clearTimer('_hideTimer');
-            } else if (!this._hoverItem) {
-                this._scheduleHide();
-            }
-        });
-        popup.connect('notify::allocation', () => {
-            if (this._popup === popup)
-                this._placePopup(popup, item);
-        });
-        this._placePopup(popup, item);
+    }
+
+    _popupOnStage(popup) {
+        try {
+            return this._popup === popup && Boolean(popup.get_parent?.()) &&
+                (typeof popup.get_stage !== 'function' ||
+                    popup.get_stage() === this._stage);
+        } catch {
+            return false;
+        }
+    }
+
+    _queuePosition(popup, item) {
+        if (!this._enabled || !this._popupOnStage(popup) ||
+            this._positionTimer)
+            return;
+        const id = this._positionTimer = GLib.idle_add(
+            GLib.PRIORITY_DEFAULT_IDLE, () => {
+                if (this._positionTimer !== id)
+                    return GLib.SOURCE_REMOVE;
+                this._positionTimer = 0;
+                if (this._enabled && this._popupOnStage(popup))
+                    this._placePopup(popup, item);
+                return GLib.SOURCE_REMOVE;
+            });
     }
 
     _monitorForItem(item) {
@@ -287,6 +338,10 @@ export class BottomTaskbarPreview {
     }
 
     _placePopup(popup, item) {
+        // St preferred-size queries require a widget attached to a stage.
+        // Allocation signals can also arrive during removal of old chrome.
+        if (!this._popupOnStage(popup))
+            return;
         const monitor = this._monitorForItem(item);
         const panelBox = this._layout?.panelBox;
         const host = this._layout?.uiGroup;
@@ -369,14 +424,25 @@ export class BottomTaskbarPreview {
         const popup = this._popup;
         if (!popup)
             return;
+        const wasChrome = this._popupAddedAsChrome;
+        const signals = this._popupSignals ?? [];
         this._popup = null;
+        this._popupSignals = [];
+        this._clearTimer('_positionTimer');
         this._previewItem = null;
-        try {
-            if (this._popupAddedAsChrome)
-                this._layout?.removeChrome?.(popup);
-            popup.destroy();
-        } catch {}
         this._popupAddedAsChrome = false;
+        // Quiesce hover/allocation callbacks and native transitions while
+        // still parented. Do not detach a visible actor awaiting allocation.
+        for (const id of signals) {
+            try { popup.disconnect(id); } catch {}
+        }
+        try { popup.remove_all_transitions?.(); } catch {}
+        try { popup.hide?.(); } catch {}
+        try {
+            if (wasChrome)
+                this._layout?.removeChrome?.(popup);
+        } catch {}
+        try { popup.destroy(); } catch {}
     }
 
     destroy() {

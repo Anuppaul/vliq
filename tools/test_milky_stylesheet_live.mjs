@@ -31,9 +31,9 @@ const theme={
     unload_stylesheet(file){events.push('unload:'+file.path);},
 };
 const apply=new Function('GLib','Gio','Main','buildMilkyAppearanceCss',
-    'console','return ({'+dock.slice(start,end)+
+    'console','parseHexRgb','return ({'+dock.slice(start,end)+
     '})._applyCardAppearanceStylesheet;')(
-    GLib,Gio,Main,build,{warn(){}}
+    GLib,Gio,Main,build,{warn(){}},hex=>hex.slice(1).match(/../g).map(v=>parseInt(v,16))
 );
 let accent='#4285f4';
 const host={

@@ -40,7 +40,7 @@
     min-height: 0;
     padding: 0;
     margin: 0;
-    color: #f7f8fc;
+    color: #F9F6F2;
     background-color: transparent;
     icon-shadow: none;
 }
@@ -56,7 +56,7 @@
     padding: 0;
     margin: 0;
     border-radius: 999px;
-    color: #f7f8fc;
+    color: #F9F6F2;
     background-color: transparent !important;
     background-image: none !important;
     border: 0 !important;
@@ -185,7 +185,7 @@
 .vliq-orb-page-indicator {
     padding: 4px 8px;
     border-radius: 999px;
-    color: rgba(247, 248, 252, 0.92);
+    color: #F9F6F2;
     background-color: rgba(255, 255, 255, 0.085);
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow: none;
@@ -196,7 +196,7 @@
 .vliq-tooltip {
     padding: 6px 10px;
     border-radius: 999px;
-    color: #ffffff;
+    color: #F9F6F2;
     background-color: rgba(20, 22, 28, 0.92);
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow: 0 5px 18px 0 rgba(0, 0, 0, 0.30);
@@ -208,11 +208,11 @@
 /* Applied directly to ordinary StLabel/StEntry actors by SharedAdaptiveText.
  * Semantic selected/default/error/accent text is deliberately excluded. */
 .vliq-shared-text-light {
-    color: #f7f8fc !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-shared-text-dark {
-    color: #17191f !important;
+    color: #32343b !important;
 }
 
 /* PopupGlassManager keeps the original GNOME menu.box as the content layer.
@@ -545,7 +545,7 @@
 #panel.vliq-bottom-taskbar .vliq-taskbar-running-dot {
     min-width: 5px;
     min-height: 5px;
-    background-color: rgba(235, 244, 255, 0.94);
+    background-color: #F9F6F2;
     border-radius: 999px;
     border: 0;
     box-shadow: none;
@@ -593,13 +593,13 @@
 .vliq-taskbar-preview-title,
 .vliq-taskbar-preview-empty,
 .vliq-taskbar-preview-extra {
-    color: #ffffff;
+    color: #F9F6F2;
     font-size: 11px;
 }
 .vliq-taskbar-preview-close {
     padding: 2px;
     border-radius: 6px;
-    color: #ffffff;
+    color: #F9F6F2;
     background-color: transparent;
     border: 0;
     box-shadow: none;
@@ -610,7 +610,7 @@
 }
 
 #panel.vliq-bottom-taskbar .vliq-taskbar-launcher-icon {
-    color: #ffffff;
+    color: #F9F6F2;
 }
 
 /* Keep ONLY the native GNOME Date/Clock white in Bottom Taskbar.
@@ -623,7 +623,7 @@
 #panel.vliq-bottom-taskbar #panelRight .clock-display:focus .clock,
 #panel.vliq-bottom-taskbar #panelRight .clock-display:active .clock,
 #panel.vliq-bottom-taskbar #panelRight .clock-display:checked .clock {
-    color: #ffffff !important;
+    color: #F9F6F2 !important;
     background-color: transparent !important;
     background-image: none !important;
     border: 0 !important;
@@ -797,23 +797,23 @@
 .vliq-native-notification-glass.vliq-notification-text-light,
 .vliq-native-notification-glass.vliq-notification-text-light StLabel,
 .vliq-native-notification-glass.vliq-notification-text-light StIcon {
-    color: rgba(248, 249, 253, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-native-notification-glass.vliq-notification-text-dark,
 .vliq-native-notification-glass.vliq-notification-text-dark StLabel,
 .vliq-native-notification-glass.vliq-notification-text-dark StIcon {
-    color: rgba(23, 25, 31, 0.95) !important;
+    color: #32343b !important;
 }
 
 .vliq-native-notification-glass.vliq-notification-text-light .message-header,
 .vliq-native-notification-glass.vliq-notification-text-light .event-time {
-    color: rgba(248, 249, 253, 0.66) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-native-notification-glass.vliq-notification-text-dark .message-header,
 .vliq-native-notification-glass.vliq-notification-text-dark .event-time {
-    color: rgba(23, 25, 31, 0.64) !important;
+    color: #32343b !important;
 }
 
 /* Keep controls native, but don't let their theme card/shadow compete with
@@ -839,15 +839,6 @@
     box-shadow: none;
 }
 
-/* Neutral optical veil. The per-surface runtime supplies opacity/radius
- * inline; this class only guarantees that no theme image/shadow competes with
- * the refractive material underneath. */
-.vliq-glass-white-filter {
-    background-image: none;
-    box-shadow: none;
-    transition: none;
-    transition-duration: 0ms;
-}
 
 
 /* Generic panel / context popups ----------------------------------------- */
@@ -1282,7 +1273,7 @@
     background-image: none !important;
     border-color: transparent !important;
     box-shadow: none !important;
-    color: rgba(248, 249, 253, 0.98) !important;
+    color: #F9F6F2 !important;
 }
 
 #overviewGroup .window-close.vliq-window-close-shared-glass StIcon {
@@ -1328,7 +1319,7 @@
     border: 1px solid rgba(255, 255, 255, 0.20) !important;
     border-radius: 14px !important;
     box-shadow: none !important;
-    color: #f7f8fc !important;
+    color: #F9F6F2 !important;
     font-weight: 500;
     padding: 7px 13px;
 }
@@ -1341,11 +1332,11 @@
 }
 
 #overviewGroup .window-caption.vliq-window-caption-text-dark {
-    color: #17191f !important;
+    color: #32343b !important;
 }
 
 #overviewGroup .window-caption.vliq-window-caption-text-light {
-    color: #f7f8fc !important;
+    color: #F9F6F2 !important;
 }
 
 /* Workspace switcher strip ---------------------------------------------- */
@@ -1461,7 +1452,7 @@
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light StLabel,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light StIcon,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .message-media-control {
-    color: rgba(248, 249, 253, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .day-label,
@@ -1469,14 +1460,14 @@
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .event-placeholder,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .world-clocks-timezone,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .message-header {
-    color: rgba(248, 249, 253, 0.66) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark StLabel,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark StIcon,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .message-media-control {
-    color: rgba(23, 25, 31, 0.95) !important;
+    color: #32343b !important;
 }
 
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .day-label,
@@ -1484,7 +1475,7 @@
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .event-placeholder,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .world-clocks-timezone,
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .message-header {
-    color: rgba(23, 25, 31, 0.64) !important;
+    color: #32343b !important;
 }
 
 /* Month navigation is a control layer inside the nested calendar card. */
@@ -1519,11 +1510,11 @@
 }
 
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .calendar-day {
-    color: rgba(248, 249, 253, 0.91) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .calendar-day {
-    color: rgba(23, 25, 31, 0.90) !important;
+    color: #32343b !important;
 }
 
 .vliq-liquid-popup-content.datemenu-popover .calendar-day:hover,
@@ -1599,7 +1590,7 @@
 .vliq-liquid-popup-content.datemenu-popover .message-list-clear-button:focus,
 .vliq-liquid-popup-content.datemenu-popover .calendar-month-label:focus,
 .vliq-liquid-popup-content.datemenu-popover .calendar-month-header .pager-button:focus {
-    border-color: #547cae !important;
+    border-color: -st-accent-color !important;
     box-shadow: none !important;
 }
 
@@ -1608,7 +1599,7 @@
 .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today,
 .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:hover,
 .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:focus {
-    background-color: #315a86 !important;
+    background-color: -st-accent-color !important;
     color: #ffffff !important;
     font-weight: 700;
     opacity: 1;
@@ -1700,7 +1691,7 @@
 .vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today:focus,
 .vliq-liquid-popup-content.datemenu-popover .calendar-month-header .pager-button:focus,
 .vliq-liquid-popup-content.datemenu-popover .datemenu-today-button:focus {
-    box-shadow: inset 0 0 0 2px #547cae !important;
+    box-shadow: inset 0 0 0 2px -st-accent-color !important;
 }
 
 /* Quick Settings --------------------------------------------------------- */
@@ -1776,25 +1767,25 @@
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light StLabel,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light StIcon {
-    color: rgba(248, 249, 253, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light .quick-toggle-subtitle,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light .device-subtitle,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light .subtitle {
-    color: rgba(248, 249, 253, 0.68) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark StLabel,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark StIcon {
-    color: rgba(23, 25, 31, 0.95) !important;
+    color: #32343b !important;
 }
 
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark .quick-toggle-subtitle,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark .device-subtitle,
 .vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark .subtitle {
-    color: rgba(23, 25, 31, 0.66) !important;
+    color: #32343b !important;
 }
 
 /* Interaction sheen changes polarity with the material below it instead of
@@ -1836,7 +1827,7 @@
 /* Slider track is a control painted on top of the glass pod. */
 .vliq-liquid-popup-content.quick-settings .quick-slider .slider {
     -barlevel-background-color: rgba(255, 255, 255, 0.18);
-    -barlevel-active-background-color: #547cae;
+    -barlevel-active-background-color: #32343b;
 }
 
 /* Expanded Wi-Fi/Bluetooth/device menu is itself a nested-glass region now. */
@@ -1859,18 +1850,6 @@
 
 .vliq-liquid-popup-content.quick-settings .quick-toggle-separator {
     background-color: rgba(255, 255, 255, 0.16);
-}
-
-/* Selected labels and icons share a cool accent on light glass. */
-.vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,
-.vliq-liquid-popup-content.quick-settings .vliq-quick-active StIcon,
-.vliq-liquid-popup-content.quick-settings .vliq-quick-active .quick-toggle-title {
-    color: #234f7d !important;
-}
-.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StLabel,
-.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active StIcon,
-.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light.vliq-quick-active .quick-toggle-title {
-    color: #bbd8ff !important;
 }
 
 /* Quick Settings expanded overlay ---------------------------------------- */
@@ -1923,12 +1902,12 @@
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .device-subtitle,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .popup-menu-icon,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .popup-menu-ornament {
-    color: rgba(248, 249, 253, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .header .subtitle,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-light .device-subtitle {
-    color: rgba(248, 249, 253, 0.68) !important;
+    color: #F9F6F2 !important;
 }
 
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark,
@@ -1942,24 +1921,12 @@
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark .device-subtitle,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark .popup-menu-icon,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark .popup-menu-ornament {
-    color: rgba(23, 25, 31, 0.95) !important;
+    color: #32343b !important;
 }
 
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark .header .subtitle,
 .vliq-liquid-quick-menu-root .vliq-quick-card-text-dark .device-subtitle {
-    color: rgba(23, 25, 31, 0.66) !important;
-}
-
-/* Match the expanded list to the Quick Settings tile palette. */
-.vliq-liquid-quick-menu-root .vliq-quick-active StLabel,
-.vliq-liquid-quick-menu-root .vliq-quick-active StIcon,
-.vliq-liquid-quick-menu-root .vliq-quick-active .popup-menu-ornament {
-    color: #234f7d !important;
-}
-.vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StLabel,
-.vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active StIcon,
-.vliq-liquid-quick-menu-root .vliq-quick-card-text-light .vliq-quick-active .popup-menu-ornament {
-    color: #bbd8ff !important;
+    color: #32343b !important;
 }
 
 /* Quick Settings inner cards: same always-visible cool gray-white paint as
@@ -2101,7 +2068,7 @@
 .vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle:focus,
 .vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:focus,
 .vliq-liquid-quick-menu-root .quick-toggle-menu .popup-menu-item:focus {
-    box-shadow: inset 0 0 0 2px #547cae !important;
+    box-shadow: inset 0 0 0 2px -st-accent-color !important;
 }
 
 .vliq-liquid-quick-menu-root .quick-toggle-menu .header .title {
@@ -2131,13 +2098,13 @@
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-light,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-light StLabel.hint-text,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-light .search-entry-icon {
-    color: #f7f8fc !important;
+    color: #F9F6F2 !important;
 }
 
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-dark,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-dark StLabel.hint-text,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-dark .search-entry-icon {
-    color: #17191f !important;
+    color: #32343b !important;
 }
 
 .vliq-spotlight-layer {
@@ -2230,13 +2197,13 @@
     border: 0 !important;
     border-radius: 18px !important;
     box-shadow: inset 0 0 0 1px rgba(255,255,255,0.20) !important;
-    color: #20252e !important;
+    color: #32343b !important;
 }
 .vliq-global-milky .popup-menu-content.quick-settings StLabel,
 .vliq-global-milky .popup-menu-content.datemenu-popover StLabel,
 .vliq-native-css.vliq-native-css-dark.vliq-global-milky .popup-menu-content.quick-settings StLabel,
 .vliq-native-css.vliq-native-css-dark.vliq-global-milky .popup-menu-content.datemenu-popover StLabel {
-    color: #20252e !important;
+    color: #32343b !important;
 }
 
 /* Fixed Milky expanded Quick Settings menus.
@@ -2254,7 +2221,7 @@
     border: 0 !important;
     border-radius: 16px !important;
     box-shadow: inset 0 0 0 1px rgba(255,255,255,0.20) !important;
-    color: #20252e !important;
+    color: #32343b !important;
 }
 /* The container only positions/animates the native menu; it must not
  * introduce a second opaque plate or dark GNOME theme background. */
@@ -2273,12 +2240,7 @@
 .vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .popup-inactive-menu-item,
 .vliq-native-css.vliq-global-milky .quick-toggle-menu StLabel,
 .vliq-native-css.vliq-global-milky .quick-toggle-menu StIcon {
-    color: #20252e !important;
-}
-/* Preserve GNOME's active/accent identification, list focus and click flow. */
-.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .vliq-quick-active StIcon {
-    color: #234f7d !important;
+    color: #32343b !important;
 }
 
 /* Milky material parity with VLIQ's existing Liquid Glass surfaces.
@@ -2319,12 +2281,7 @@
 .vliq-global-milky .vliq-milky-osd StIcon,
 .vliq-global-milky .vliq-liquid-popup-content StLabel,
 .vliq-global-milky .vliq-liquid-popup-content StIcon {
-    color: #20252e !important;
-}
-/* The fixed white Milky background always uses the dark selected color. */
-.vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,
-.vliq-global-milky .vliq-liquid-popup-content.quick-settings .vliq-quick-active StIcon {
-    color: #234f7d !important;
+    color: #32343b !important;
 }
 
 /* VLIQ app icon consistency -----------------------------------------------
@@ -2383,11 +2340,10 @@
 #dashtodockDashContainer .app-grid-running-dot,
 #overviewGroup #dash .app-well-app-running-dot,
 #overviewGroup #dash .app-grid-running-dot,
-.vliq-running-dot,
-#panel.vliq-bottom-taskbar .vliq-taskbar-running-dot {
+.vliq-running-dot {
     min-width: 5px;
     min-height: 5px;
-    background-color: rgba(235, 244, 255, 0.94) !important;
+    background-color: #F9F6F2 !important;
     border: 0 !important;
     border-radius: 999px !important;
     box-shadow: none !important;
@@ -2469,7 +2425,7 @@
     border: 1px solid rgba(255, 255, 255, 0.16) !important;
     border-radius: 16px !important;
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.055) !important;
-    color: #f7f8fc !important;
+    color: #F9F6F2 !important;
 }
 .search-entry.vliq-spotlight-glass-entry:focus,
 .vliq-global-milky .search-entry.vliq-spotlight-glass-entry:focus {
@@ -2484,7 +2440,7 @@
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-light StLabel.hint-text,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-dark .search-entry-icon,
 .search-entry.vliq-spotlight-glass-entry.vliq-shared-text-light .search-entry-icon {
-    color: rgba(246, 248, 252, 0.94) !important;
+    color: #F9F6F2 !important;
 }
 /* Keep results as a distinct, modestly rounded card; never allow the
  * search entry's dark CSS to style the independent App Grid search. */
@@ -2505,7 +2461,7 @@
     border: 1px solid rgba(255, 255, 255, 0.16) !important;
     border-radius: 16px !important;
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.055) !important;
-    color: rgba(246, 248, 252, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result,
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result-content,
@@ -2514,18 +2470,18 @@
     background-image: none !important;
     border: 0 !important;
     box-shadow: none !important;
-    color: rgba(246, 248, 252, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result-title,
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result-title StLabel,
 .vliq-spotlight-card .vliq-spotlight-results .vliq-spotlight-empty,
 .vliq-global-milky .vliq-spotlight-card .vliq-spotlight-results .list-search-result-title {
-    color: rgba(246, 248, 252, 0.96) !important;
+    color: #F9F6F2 !important;
 }
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result-description,
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result-description StLabel,
 .vliq-global-milky .vliq-spotlight-card .vliq-spotlight-results .list-search-result-description {
-    color: rgba(199, 204, 215, 0.82) !important;
+    color: #F9F6F2 !important;
 }
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result:hover,
 .vliq-spotlight-card .vliq-spotlight-results .list-search-result:focus,
@@ -2554,7 +2510,7 @@
     background-color: rgba(230, 234, 241, 0.96) !important;
     background-image: none !important;
     border-color: rgba(80, 90, 104, 0.18) !important;
-    color: #20252e !important;
+    color: #32343b !important;
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.32) !important;
 }
 .vliq-native-css #panel.vliq-three-islands .vliq-panel-island.vliq-panel-island-inactive {
@@ -2570,7 +2526,7 @@
 .vliq-native-css .quick-settings StLabel,
 .vliq-native-css .datemenu-popover StLabel,
 .vliq-native-css .modal-dialog StLabel {
-    color: #20252e !important;
+    color: #32343b !important;
 }
 /* Respect GNOME's Dark Style without introducing an extra VLIQ dark preset. */
 .vliq-native-css.vliq-native-css-dark #panel.vliq-three-islands #panelLeft.vliq-panel-island,
@@ -2585,14 +2541,14 @@
 .vliq-native-css.vliq-native-css-dark .message-banner {
     background-color: rgba(29, 31, 35, 0.97) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
-    color: #f5f7fb !important;
+    color: #F9F6F2 !important;
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.08) !important;
 }
 .vliq-native-css.vliq-native-css-dark .popup-menu-content StLabel,
 .vliq-native-css.vliq-native-css-dark .quick-settings StLabel,
 .vliq-native-css.vliq-native-css-dark .datemenu-popover StLabel,
 .vliq-native-css.vliq-native-css-dark .modal-dialog StLabel {
-    color: #f5f7fb !important;
+    color: #F9F6F2 !important;
 }
 /* Checked native tiles use GNOME's accent background, so their labels
  * and icons need the paired foreground in Light, Dark and Milky. */
@@ -2614,5 +2570,519 @@
 .vliq-global-milky #panel .panel-button,
 .vliq-global-milky #panel .panel-button StLabel,
 .vliq-global-milky #panel .clock {
-    color: #f4f6fa !important;
+    color: #F9F6F2 !important;
+}
+
+/* Bottom taskbar alone uses the requested white 60% material. */
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-top-header-ready,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-bottom-taskbar-glass-attached,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar,
+.vliq-native-css.vliq-global-milky #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar.vliq-top-header-ready,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar.vliq-bottom-taskbar-glass-attached,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar {
+    background-color: rgba(245,249,255,0.60) !important;
+    background-image: none !important;
+}
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button StLabel,
+.vliq-global-milky #panel.vliq-bottom-taskbar .clock {
+    color: #32343b !important;
+}
+.vliq-native-css .datemenu-popover .calendar .calendar-day.calendar-today,
+.vliq-native-css.vliq-global-milky .datemenu-popover .calendar .calendar-day.calendar-today {
+    background-color: -st-accent-color !important;
+    color: #ffffff !important;
+    border-radius: 999px !important;
+}
+
+/* Clock palette is material-based, never accent- or wallpaper-derived.
+ * Also applies when the native CSS backend owns the taskbar. */
+#panel.vliq-bottom-taskbar #panelRight .clock-display .clock,
+#panel.vliq-bottom-taskbar #panelRight .clock-display:hover .clock,
+#panel.vliq-bottom-taskbar #panelRight .clock-display:focus .clock,
+#panel.vliq-bottom-taskbar #panelRight .clock-display:active .clock,
+#panel.vliq-bottom-taskbar #panelRight .clock-display:checked .clock {
+    color: #F9F6F2 !important;
+}
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .clock-display .clock,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .clock-display:hover .clock,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .clock-display:focus .clock,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .clock-display:active .clock,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .clock-display:checked .clock,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display .clock,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display:hover .clock,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display:focus .clock,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display:active .clock,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display:checked .clock,
+.vliq-native-css:not(.vliq-native-css-dark) #panel.vliq-bottom-taskbar #panelRight .clock-display .clock {
+    color: #32343b !important;
+}
+
+/* Single Quick Settings foreground: no desktop accent in text or sliders. */
+.vliq-native-css .quick-settings,
+.vliq-native-css .quick-settings StLabel,
+.vliq-native-css .quick-settings StIcon,
+.vliq-native-css .quick-settings .quick-toggle-title,
+.vliq-native-css .quick-settings .quick-toggle-subtitle,
+.vliq-native-css .quick-settings .device-subtitle,
+.vliq-native-css .quick-settings .popup-menu-item,
+.vliq-native-css .quick-settings .popup-menu-icon,
+.vliq-native-css .quick-settings .popup-menu-ornament,
+.vliq-native-css .quick-settings .header .title,
+.vliq-native-css .quick-settings .header .subtitle,
+.vliq-native-css .quick-settings .quick-toggle:checked StLabel,
+.vliq-native-css .quick-settings .quick-toggle:checked StIcon,
+.vliq-native-css .quick-settings .quick-toggle-menu-button:checked StIcon,
+.vliq-native-css .quick-settings .vliq-quick-card-text-light StLabel,
+.vliq-native-css .quick-settings .vliq-quick-card-text-light StIcon,
+.vliq-native-css .quick-settings .vliq-quick-card-text-dark StLabel,
+.vliq-native-css .quick-settings .vliq-quick-card-text-dark StIcon,
+.vliq-native-css .quick-settings .vliq-quick-active StLabel,
+.vliq-native-css .quick-settings .vliq-quick-active .quick-toggle-title,
+.vliq-native-css .quick-settings .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-native-css .quick-settings .quick-toggle-menu .vliq-quick-active StIcon,
+.vliq-native-css .quick-toggle-menu,
+.vliq-native-css .quick-toggle-menu StLabel,
+.vliq-native-css .quick-toggle-menu StIcon,
+.vliq-native-css .quick-toggle-menu .quick-toggle-title,
+.vliq-native-css .quick-toggle-menu .quick-toggle-subtitle,
+.vliq-native-css .quick-toggle-menu .device-subtitle,
+.vliq-native-css .quick-toggle-menu .popup-menu-item,
+.vliq-native-css .quick-toggle-menu .popup-menu-icon,
+.vliq-native-css .quick-toggle-menu .popup-menu-ornament,
+.vliq-native-css .quick-toggle-menu .header .title,
+.vliq-native-css .quick-toggle-menu .header .subtitle,
+.vliq-native-css .quick-toggle-menu .quick-toggle:checked StLabel,
+.vliq-native-css .quick-toggle-menu .quick-toggle:checked StIcon,
+.vliq-native-css .quick-toggle-menu .quick-toggle-menu-button:checked StIcon,
+.vliq-native-css .quick-toggle-menu .vliq-quick-card-text-light StLabel,
+.vliq-native-css .quick-toggle-menu .vliq-quick-card-text-light StIcon,
+.vliq-native-css .quick-toggle-menu .vliq-quick-card-text-dark StLabel,
+.vliq-native-css .quick-toggle-menu .vliq-quick-card-text-dark StIcon,
+.vliq-native-css .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-native-css .quick-toggle-menu .vliq-quick-active .quick-toggle-title,
+.vliq-native-css .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-native-css .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StIcon {
+    color: #32343b !important;
+}
+.vliq-native-css .quick-settings .slider,
+.vliq-native-css .quick-settings .quick-slider .slider,
+.vliq-native-css .quick-toggle-menu .slider,
+.vliq-native-css .quick-toggle-menu .quick-slider .slider {
+    color: #32343b !important;
+    -barlevel-active-background-color: #32343b !important;
+    -barlevel-background-color: rgba(50,52,59,0.20) !important;
+    -barlevel-overdrive-color: #32343b !important;
+    -barlevel-active-border-color: #32343b !important;
+    -slider-handle-border-color: #32343b !important;
+}
+.vliq-quick-foreground-light,
+.vliq-quick-foreground-light StLabel,
+.vliq-quick-foreground-light StIcon,
+.vliq-quick-foreground-light .quick-toggle-title,
+.vliq-quick-foreground-light .quick-toggle-subtitle,
+.vliq-quick-foreground-light .device-subtitle,
+.vliq-quick-foreground-light .popup-menu-item,
+.vliq-quick-foreground-light .popup-menu-icon,
+.vliq-quick-foreground-light .popup-menu-ornament,
+.vliq-quick-foreground-light .header .title,
+.vliq-quick-foreground-light .header .subtitle,
+.vliq-quick-foreground-light .quick-toggle:checked StLabel,
+.vliq-quick-foreground-light .quick-toggle:checked StIcon,
+.vliq-quick-foreground-light .quick-toggle-menu-button:checked StIcon,
+.vliq-quick-foreground-light .vliq-quick-card-text-light StLabel,
+.vliq-quick-foreground-light .vliq-quick-card-text-light StIcon,
+.vliq-quick-foreground-light .vliq-quick-card-text-dark StLabel,
+.vliq-quick-foreground-light .vliq-quick-card-text-dark StIcon,
+.vliq-quick-foreground-light .vliq-quick-active StLabel,
+.vliq-quick-foreground-light .vliq-quick-active .quick-toggle-title,
+.vliq-quick-foreground-light .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-quick-foreground-light .quick-toggle-menu .vliq-quick-active StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-settings,
+.vliq-native-css.vliq-native-css-dark .quick-settings StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-settings StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle-title,
+.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle-subtitle,
+.vliq-native-css.vliq-native-css-dark .quick-settings .device-subtitle,
+.vliq-native-css.vliq-native-css-dark .quick-settings .popup-menu-item,
+.vliq-native-css.vliq-native-css-dark .quick-settings .popup-menu-icon,
+.vliq-native-css.vliq-native-css-dark .quick-settings .popup-menu-ornament,
+.vliq-native-css.vliq-native-css-dark .quick-settings .header .title,
+.vliq-native-css.vliq-native-css-dark .quick-settings .header .subtitle,
+.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle:checked StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle:checked StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle-menu-button:checked StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-card-text-light StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-card-text-light StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-card-text-dark StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-card-text-dark StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-active StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-active .quick-toggle-title,
+.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle-menu .vliq-quick-active StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle-title,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle-subtitle,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .device-subtitle,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .popup-menu-item,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .popup-menu-icon,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .popup-menu-ornament,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .header .title,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .header .subtitle,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle:checked StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle:checked StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle-menu-button:checked StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-card-text-light StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-card-text-light StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-card-text-dark StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-card-text-dark StIcon,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-active .quick-toggle-title,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StIcon {
+    color: #F9F6F2 !important;
+}
+.vliq-quick-foreground-light .slider,
+.vliq-quick-foreground-light .quick-slider .slider,
+.vliq-native-css.vliq-native-css-dark .quick-settings .slider,
+.vliq-native-css.vliq-native-css-dark .quick-settings .quick-slider .slider,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .slider,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-slider .slider {
+    color: #F9F6F2 !important;
+    -barlevel-active-background-color: #F9F6F2 !important;
+    -barlevel-background-color: rgba(249,246,242,0.22) !important;
+    -barlevel-overdrive-color: #F9F6F2 !important;
+    -barlevel-active-border-color: #F9F6F2 !important;
+    -slider-handle-border-color: #F9F6F2 !important;
+}
+.vliq-quick-foreground-dark,
+.vliq-quick-foreground-dark StLabel,
+.vliq-quick-foreground-dark StIcon,
+.vliq-quick-foreground-dark .quick-toggle-title,
+.vliq-quick-foreground-dark .quick-toggle-subtitle,
+.vliq-quick-foreground-dark .device-subtitle,
+.vliq-quick-foreground-dark .popup-menu-item,
+.vliq-quick-foreground-dark .popup-menu-icon,
+.vliq-quick-foreground-dark .popup-menu-ornament,
+.vliq-quick-foreground-dark .header .title,
+.vliq-quick-foreground-dark .header .subtitle,
+.vliq-quick-foreground-dark .quick-toggle:checked StLabel,
+.vliq-quick-foreground-dark .quick-toggle:checked StIcon,
+.vliq-quick-foreground-dark .quick-toggle-menu-button:checked StIcon,
+.vliq-quick-foreground-dark .vliq-quick-card-text-light StLabel,
+.vliq-quick-foreground-dark .vliq-quick-card-text-light StIcon,
+.vliq-quick-foreground-dark .vliq-quick-card-text-dark StLabel,
+.vliq-quick-foreground-dark .vliq-quick-card-text-dark StIcon,
+.vliq-quick-foreground-dark .vliq-quick-active StLabel,
+.vliq-quick-foreground-dark .vliq-quick-active .quick-toggle-title,
+.vliq-quick-foreground-dark .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-quick-foreground-dark .quick-toggle-menu .vliq-quick-active StIcon,
+.vliq-global-milky .vliq-quick-foreground-dark,
+.vliq-global-milky .vliq-quick-foreground-dark StLabel,
+.vliq-global-milky .vliq-quick-foreground-dark StIcon,
+.vliq-global-milky .vliq-quick-foreground-dark .quick-toggle-title,
+.vliq-global-milky .vliq-quick-foreground-dark .quick-toggle-subtitle,
+.vliq-global-milky .vliq-quick-foreground-dark .device-subtitle,
+.vliq-global-milky .vliq-quick-foreground-dark .popup-menu-item,
+.vliq-global-milky .vliq-quick-foreground-dark .popup-menu-icon,
+.vliq-global-milky .vliq-quick-foreground-dark .popup-menu-ornament,
+.vliq-global-milky .vliq-quick-foreground-dark .header .title,
+.vliq-global-milky .vliq-quick-foreground-dark .header .subtitle,
+.vliq-global-milky .vliq-quick-foreground-dark .quick-toggle:checked StLabel,
+.vliq-global-milky .vliq-quick-foreground-dark .quick-toggle:checked StIcon,
+.vliq-global-milky .vliq-quick-foreground-dark .quick-toggle-menu-button:checked StIcon,
+.vliq-global-milky .vliq-quick-foreground-dark .vliq-quick-card-text-light StLabel,
+.vliq-global-milky .vliq-quick-foreground-dark .vliq-quick-card-text-light StIcon,
+.vliq-global-milky .vliq-quick-foreground-dark .vliq-quick-card-text-dark StLabel,
+.vliq-global-milky .vliq-quick-foreground-dark .vliq-quick-card-text-dark StIcon,
+.vliq-global-milky .vliq-quick-foreground-dark .vliq-quick-active StLabel,
+.vliq-global-milky .vliq-quick-foreground-dark .vliq-quick-active .quick-toggle-title,
+.vliq-global-milky .vliq-quick-foreground-dark .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-global-milky .vliq-quick-foreground-dark .quick-toggle-menu .vliq-quick-active StIcon,
+.vliq-native-css.vliq-global-milky .quick-settings,
+.vliq-native-css.vliq-global-milky .quick-settings StLabel,
+.vliq-native-css.vliq-global-milky .quick-settings StIcon,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle-title,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle-subtitle,
+.vliq-native-css.vliq-global-milky .quick-settings .device-subtitle,
+.vliq-native-css.vliq-global-milky .quick-settings .popup-menu-item,
+.vliq-native-css.vliq-global-milky .quick-settings .popup-menu-icon,
+.vliq-native-css.vliq-global-milky .quick-settings .popup-menu-ornament,
+.vliq-native-css.vliq-global-milky .quick-settings .header .title,
+.vliq-native-css.vliq-global-milky .quick-settings .header .subtitle,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle:checked StLabel,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle:checked StIcon,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle-menu-button:checked StIcon,
+.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-card-text-light StLabel,
+.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-card-text-light StIcon,
+.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-card-text-dark StLabel,
+.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-card-text-dark StIcon,
+.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-active StLabel,
+.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-active .quick-toggle-title,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle-menu .vliq-quick-active StIcon,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu StLabel,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu StIcon,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle-title,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle-subtitle,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .device-subtitle,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .popup-menu-item,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .popup-menu-icon,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .popup-menu-ornament,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .header .title,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .header .subtitle,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle:checked StLabel,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle:checked StIcon,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle-menu-button:checked StIcon,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-card-text-light StLabel,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-card-text-light StIcon,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-card-text-dark StLabel,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-card-text-dark StIcon,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-active .quick-toggle-title,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StLabel,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StIcon {
+    color: #32343b !important;
+}
+.vliq-quick-foreground-dark .slider,
+.vliq-quick-foreground-dark .quick-slider .slider,
+.vliq-global-milky .vliq-quick-foreground-dark .slider,
+.vliq-global-milky .vliq-quick-foreground-dark .quick-slider .slider,
+.vliq-native-css.vliq-global-milky .quick-settings .slider,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .slider,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .slider,
+.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-slider .slider {
+    color: #32343b !important;
+    -barlevel-active-background-color: #32343b !important;
+    -barlevel-background-color: rgba(50,52,59,0.20) !important;
+    -barlevel-overdrive-color: #32343b !important;
+    -barlevel-active-border-color: #32343b !important;
+    -slider-handle-border-color: #32343b !important;
+}
+
+/* Native checked tiles retain an unmistakable neutral selected state. */
+.vliq-native-css .quick-settings .quick-toggle:checked,
+.vliq-native-css .quick-settings .quick-toggle-has-menu:checked,
+.vliq-native-css .quick-settings .quick-toggle-menu-button:checked {
+    background-color: rgba(127,127,127,0.30) !important;
+}
+
+/* Native panel Quick Settings indicators: one ink polarity for the cluster.
+ * Scope to #panel so the Quick Settings popup and application icons remain untouched. */
+.vliq-native-css #panel .panel-button#panelQuickSettings,
+.vliq-native-css #panel .panel-button#panelQuickSettings StIcon,
+.vliq-native-css #panel .panel-button#panelQuickSettings .system-status-icon,
+.vliq-native-css #panel .panel-button#panelQuickSettings StLabel,
+.vliq-native-css #panel .panel-button#panelQuickSettings:hover StIcon,
+.vliq-native-css #panel .panel-button#panelQuickSettings:focus StIcon,
+.vliq-native-css #panel .panel-button#panelQuickSettings:active StIcon,
+.vliq-native-css #panel .panel-button#panelQuickSettings:checked StIcon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings StIcon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings .system-status-icon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings StLabel,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings:hover StIcon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings:focus StIcon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings:active StIcon,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings:checked StIcon {
+    color: #32343b !important;
+}
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings StIcon,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings .system-status-icon,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings StLabel,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings:hover StIcon,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings:focus StIcon,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings:active StIcon,
+.vliq-native-css.vliq-native-css-dark #panel .panel-button#panelQuickSettings:checked StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings .system-status-icon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings StLabel,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings:hover StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings:focus StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings:active StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings:checked StIcon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings,
+.vliq-global-milky #panel .panel-button#panelQuickSettings StIcon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings .system-status-icon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings StLabel,
+.vliq-global-milky #panel .panel-button#panelQuickSettings:hover StIcon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings:focus StIcon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings:active StIcon,
+.vliq-global-milky #panel .panel-button#panelQuickSettings:checked StIcon {
+    color: #F9F6F2 !important;
+}
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings .system-status-icon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings StLabel,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings:hover StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings:focus StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings:active StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .panel-button#panelQuickSettings:checked StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings .system-status-icon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings StLabel,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings:hover StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings:focus StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings:active StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .panel-button#panelQuickSettings:checked StIcon {
+    color: #32343b !important;
+}
+
+
+
+/* Scope panel polarity to native controls only; never recolor app icons. */
+.vliq-native-css #panel #panelQuickSettings,
+.vliq-native-css #panel #panelQuickSettings StIcon,
+.vliq-native-css #panel #panelQuickSettings StLabel,
+.vliq-native-css #panel #panelRight .panel-button.quick-settings StIcon,
+.vliq-native-css #panel #panelActivities,
+.vliq-native-css #panel #panelActivities StIcon,
+.vliq-native-css #panel #panelActivities StLabel,
+.vliq-native-css #panel .vliq-taskbar-launcher-icon {
+    color: #32343b !important;
+}
+.vliq-native-css #panel #panelActivities .workspace-dot {
+    background-color: #32343b !important;
+}
+.vliq-native-css.vliq-native-css-dark #panel #panelQuickSettings,
+.vliq-native-css.vliq-native-css-dark #panel #panelQuickSettings StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelQuickSettings StLabel,
+.vliq-native-css.vliq-native-css-dark #panel #panelRight .panel-button.quick-settings StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelActivities,
+.vliq-native-css.vliq-native-css-dark #panel #panelActivities StIcon,
+.vliq-native-css.vliq-native-css-dark #panel #panelActivities StLabel,
+.vliq-native-css.vliq-native-css-dark #panel .vliq-taskbar-launcher-icon {
+    color: #F9F6F2 !important;
+}
+.vliq-native-css.vliq-native-css-dark #panel #panelActivities .workspace-dot {
+    background-color: #F9F6F2 !important;
+}
+.vliq-global-milky #panel #panelQuickSettings,
+.vliq-global-milky #panel #panelQuickSettings StIcon,
+.vliq-global-milky #panel #panelQuickSettings StLabel,
+.vliq-global-milky #panel #panelRight .panel-button.quick-settings StIcon,
+.vliq-global-milky #panel #panelActivities,
+.vliq-global-milky #panel #panelActivities StIcon,
+.vliq-global-milky #panel #panelActivities StLabel,
+.vliq-global-milky #panel .vliq-taskbar-launcher-icon {
+    color: #F9F6F2 !important;
+}
+.vliq-global-milky #panel #panelActivities .workspace-dot {
+    background-color: #F9F6F2 !important;
+}
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelQuickSettings,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelQuickSettings StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelQuickSettings StLabel,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelRight .panel-button.quick-settings StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelActivities,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelActivities StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelActivities StLabel,
+.vliq-global-milky #panel.vliq-bottom-taskbar .vliq-taskbar-launcher-icon {
+    color: #32343b !important;
+}
+.vliq-global-milky #panel.vliq-bottom-taskbar #panelActivities .workspace-dot {
+    background-color: #32343b !important;
+}
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings StLabel,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button.quick-settings StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelActivities,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelActivities StIcon,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelActivities StLabel,
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher-icon {
+    color: #32343b !important;
+}
+.vliq-native-css #panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelActivities .workspace-dot {
+    background-color: #32343b !important;
+}
+#panel.vliq-status-ink-light #panelQuickSettings,
+#panel.vliq-status-ink-light #panelQuickSettings StIcon,
+#panel.vliq-status-ink-light #panelQuickSettings StLabel,
+#panel.vliq-status-ink-light #panelRight .panel-button.quick-settings StIcon,
+#panel.vliq-status-ink-light #panelActivities,
+#panel.vliq-status-ink-light #panelActivities StIcon,
+#panel.vliq-status-ink-light #panelActivities StLabel,
+#panel.vliq-status-ink-light .vliq-taskbar-launcher-icon {
+    color: #F9F6F2 !important;
+}
+#panel.vliq-status-ink-light #panelActivities .workspace-dot {
+    background-color: #F9F6F2 !important;
+}
+#panel.vliq-status-ink-dark #panelQuickSettings,
+#panel.vliq-status-ink-dark #panelQuickSettings StIcon,
+#panel.vliq-status-ink-dark #panelQuickSettings StLabel,
+#panel.vliq-status-ink-dark #panelRight .panel-button.quick-settings StIcon,
+#panel.vliq-status-ink-dark #panelActivities,
+#panel.vliq-status-ink-dark #panelActivities StIcon,
+#panel.vliq-status-ink-dark #panelActivities StLabel,
+#panel.vliq-status-ink-dark .vliq-taskbar-launcher-icon {
+    color: #32343b !important;
+}
+#panel.vliq-status-ink-dark #panelActivities .workspace-dot {
+    background-color: #32343b !important;
+}
+
+/* Restore direct native status cluster selectors without removing panel workspace rules. */
+#panel .vliq-status-ink-light,
+#panel .vliq-status-ink-light StIcon,
+#panel .vliq-status-ink-light .system-status-icon,
+#panel .vliq-status-ink-light StLabel,
+#panel .vliq-status-ink-light:hover StIcon,
+#panel .vliq-status-ink-light:focus StIcon,
+#panel .vliq-status-ink-light:active StIcon,
+#panel .vliq-status-ink-light:checked StIcon {
+    color: #F9F6F2 !important;
+}
+
+#panel .vliq-status-ink-dark,
+#panel .vliq-status-ink-dark StIcon,
+#panel .vliq-status-ink-dark .system-status-icon,
+#panel .vliq-status-ink-dark StLabel,
+#panel .vliq-status-ink-dark:hover StIcon,
+#panel .vliq-status-ink-dark:focus StIcon,
+#panel .vliq-status-ink-dark:active StIcon,
+#panel .vliq-status-ink-dark:checked StIcon {
+    color: #32343b !important;
+}
+
+/* Preserve the original Ubuntu Show Applications glyph. Only foreground
+ * ink changes; icon source, geometry and native interaction stay intact. */
+#panel.vliq-bottom-taskbar.vliq-status-ink-light .vliq-taskbar-launcher,
+#panel.vliq-bottom-taskbar.vliq-status-ink-light .vliq-taskbar-launcher StIcon {
+    color: #F9F6F2 !important;
+}
+#panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-launcher,
+#panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-launcher StIcon,
+.vliq-global-milky #panel.vliq-bottom-taskbar .vliq-taskbar-launcher,
+.vliq-global-milky #panel.vliq-bottom-taskbar .vliq-taskbar-launcher StIcon,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher,
+#panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher StIcon {
+    color: #32343b !important;
+}
+/* Native Ubuntu Dock Show Applications is separate from the VLIQ Start
+ * button. Match the white Milky dock material without recoloring apps. */
+.vliq-global-milky #dashtodockDashContainer .show-apps,
+.vliq-global-milky #dashtodockDashContainer .show-apps .overview-icon,
+.vliq-global-milky #dashtodockDashContainer .show-apps StIcon {
+    color: #32343b !important;
+}
+
+/* Running dots share panel ink; Milky dock/Orb surfaces use dark ink. */
+.vliq-global-milky #dashtodockDashContainer .app-well-app-running-dot,
+.vliq-global-milky #dashtodockDashContainer .app-grid-running-dot,
+.vliq-global-milky #overviewGroup #dash .app-well-app-running-dot,
+.vliq-global-milky #overviewGroup #dash .app-grid-running-dot,
+.vliq-global-milky .vliq-running-dot {
+    background-color: #32343b !important;
 }

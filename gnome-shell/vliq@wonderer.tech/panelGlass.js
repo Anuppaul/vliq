@@ -46,6 +46,7 @@ export class PanelGlassSurface {
             return false;
         let material = null;
         let manager = null;
+        let effect = null;
         try {
             material = new this._vendor.UnpickableActor({
                 name: 'vliq-native-panel-liquid-glass',
@@ -73,7 +74,7 @@ export class PanelGlassSurface {
             breaker.set_opacity(0);
             material.add_child(breaker);
 
-            const effect = new this._vendor.LiquidEffect({
+            effect = new this._vendor.LiquidEffect({
                 extensionPath: this._vendor.shaderRoot ?? this._vendor.root,
                 settings: this._settings,
                 owner: 'vliq-panel-local',
@@ -83,6 +84,8 @@ export class PanelGlassSurface {
             effect.setIsDock?.(false);
             effect.setMultiRegionMode?.(false);
             effect.setCornerRadius?.(this._cornerRadius);
+            // Actor destruction must also release the vendor's strong effect registry.
+            material.connect?.('destroy', () => effect.cleanup?.());
             material.add_effect(effect);
 
             // The material is at most as large as the native panel, and
@@ -102,8 +105,15 @@ export class PanelGlassSurface {
             this.updateAppearance();
             return true;
         } catch (error) {
+            // A setter can fail before the actor takes effect ownership.
+            try { effect?.setLiveGeometryHook?.(null); } catch {}
             try { manager?.destroy?.(); } catch {}
             try { material?.destroy?.(); } catch {}
+            try { effect?.cleanup?.(); } catch {}
+            this._material = null;
+            this._sceneRoot = null;
+            this._sceneManager = null;
+            this._effect = null;
             console.warn('[VLIQ][PanelGlass] bounded material attach failed: ' + error);
             return false;
         }

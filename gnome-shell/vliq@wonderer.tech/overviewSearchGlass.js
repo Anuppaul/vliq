@@ -266,6 +266,8 @@ export class OverviewSearchGlassManager {
         );
         effect.setIsDock?.(false);
         effect.setMultiRegionMode?.(true);
+        // Actor destruction must also release the vendor's strong effect registry.
+        liquidBox.connect?.('destroy', () => effect.cleanup?.());
         liquidBox.add_effect(effect);
 
         // overviewGroup paints its own system-base background first. Index 0

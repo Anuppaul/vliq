@@ -24,14 +24,14 @@ const manager = {
     },
     _scheduleIdleAttach(menu) {
         events.push('idle-material-attach');
-        assert.equal(menu, quickMenu);
+        assert.ok(menu === quickMenu || menu === dateMenu);
     },
     _scheduleDeferredAttach() {events.push('delayed-120ms-attach');},
     _cancelDeferredAttach() {events.push('cancel-deferred');},
     _cancelPanelHoverSwitch() {},
     attach() {events.push('synchronous-shader-attach');},
 };
-const Main = {panel: {statusArea: {quickSettings: {menu: quickMenu}}}};
+const Main = {panel: {statusArea: {quickSettings: {menu: quickMenu}, dateMenu: {menu: dateMenu}}}};
 const BoxPointer = {PopupAnimation: {FADE: Symbol('fade')}};
 const patched = new Function('manager', 'Main', 'BoxPointer',
     openBlock + '\nreturn this._patchedOpen;').call(
@@ -51,8 +51,8 @@ assert.equal(events.includes('idle-material-attach'), false,
     'already attached Quick Settings does not reallocate a glass scene');
 events.length = 0;
 patched.call(dateMenu, BoxPointer.PopupAnimation.FADE);
-assert.ok(events.includes('delayed-120ms-attach'),
-    'other GNOME hover menus retain their existing low-cost debounce');
+assert.deepEqual(events, ['GNOME-native-open', 'idle-material-attach'],
+    'Calendar opens natively before expensive material attachment');
 
 // In setup prewarm Quick Settings first, not Calendar 350ms ahead of it.
 const prewarmStart = source.indexOf('    _scheduleSystemPopupPrewarm() {');

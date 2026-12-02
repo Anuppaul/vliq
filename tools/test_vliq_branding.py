@@ -55,18 +55,17 @@ class VLIQBrandingTests(unittest.TestCase):
         self.assertIn('--title "VLIQ ${TAG}"'.replace("\\", ""), release)
         self.assertNotIn("VLIQ Desktop", release)
 
-    def test_preferences_runtime_and_fixed_wallpaper_brand(self):
+    def test_preferences_runtime_and_retired_wallpaper(self):
         prefs = (EXT / "prefs.js").read_text()
         runtime = (EXT / "orbThemeRuntime.js").read_text()
-        presets = (EXT / "wallpaperAtmosphereConfig.js").read_text()
         self.assertIn("Milky Glass", prefs)
         self.assertNotIn("terminal-backdrop-blur", prefs)
         self.assertIn("VLIQ", runtime)
-        self.assertIn("Milky White", presets)
-        self.assertIn("WALLPAPER_MILKY_TINT", presets)
-        for retired in ("VLIQ Natural", "VLIQ Cinematic", "VLIQ Atmosphere"):
-            self.assertNotIn(retired, presets)
-        for source in (prefs, runtime, presets):
+        self.assertNotIn("wallpaperAtmosphere", prefs)
+        for name in ("wallpaperAtmosphere.js", "wallpaperAtmosphereConfig.js",
+                     "wallpaperAtmosphereEffect.js", "wallpaperAtmospherePreferences.js"):
+            self.assertFalse((EXT / name).exists(), name)
+        for source in (prefs, runtime):
             self.assertNotIn("VLIQ Desktop", source)
 
     def test_glass_renderer_shared_api_is_consistent(self):

@@ -85,7 +85,7 @@ function _reconcileCullOptOut(): void {
     }
   }
 
-  for (const [actor, effect] of [..._cullOptOutEffects.entries()]) {
+  for (const [actor, effect] of _cullOptOutEffects) {
     if (wanted.has(actor)) continue;
     _cullOptOutEffects.delete(actor);
     try {
@@ -112,12 +112,8 @@ function _wantedCullOptOutActors(): Set<any> {
 }
 
 function _reportCullOptOut(): void {
-  // Only ever logged when the set really moved, i.e. a window started or
-  // stopped being cloned into some glass.
-  utilsLog(`[cull-opt-out] holding ${_cullOptOutEffects.size} window actor(s)` +
-    ` [${[..._cullOptOutEffects.keys()].map(a => {
-      try { return a.get_meta_window()?.get_title() ?? '?'; } catch { return '?'; }
-    }).join(', ')}]`);
+  // Do not collect private window titles or invoke Meta for a count.
+  utilsLog(`[cull-opt-out] holding ${_cullOptOutEffects.size} window actor(s)`);
 }
 
 function _sameSet(a: Set<any> | undefined, b: Iterable<any>): boolean {
@@ -135,8 +131,15 @@ function _sameSet(a: Set<any> | undefined, b: Iterable<any>): boolean {
  * frame: it returns immediately unless the set actually changed.
  */
 export function reportClonedWindowActors(owner: any, actors: Iterable<any>): void {
-  if (_sameSet(_cullOptOutOwners.get(owner), actors)) return;
-  _cullOptOutOwners.set(owner, new Set(actors));
+  // Map.keys() and other iterators are single-use; normalize exactly once.
+  const next = actors instanceof Set ? actors : new Set(actors);
+  if (_sameSet(_cullOptOutOwners.get(owner), next)) return;
+  if (next.size === 0) {
+    releaseClonedWindowActors(owner);
+    return;
+  }
+  // Keep a snapshot rather than retaining a mutable caller-owned Set.
+  _cullOptOutOwners.set(owner, actors instanceof Set ? new Set(next) : next);
   _reconcileCullOptOut();
 }
 

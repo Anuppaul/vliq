@@ -282,7 +282,6 @@ class PopupGlassSurface {
         this._overviewSceneClone = null;
         this._overviewSceneSource = null;
         this._lastOverviewSceneGeometryKey = '';
-        this._filterLayer = null;
         this._effect = null;
 
         // Date Menu and Quick Settings share one nested multi-region
@@ -577,14 +576,9 @@ class PopupGlassSurface {
         effect.setSurfaceLightEnabled?.(true);
         effect.setCornerRadius?.(this._radius);
         effect.setBlurMethod?.(1);
+        // Actor destruction must also release the vendor's strong effect registry.
+        liquidBox.connect?.('destroy', () => effect.cleanup?.());
         liquidBox.add_effect(effect);
-
-        const filterLayer = new St.Widget({
-            name: 'vliq-popup-white-filter',
-            style_class: 'vliq-glass-white-filter',
-            reactive: false,
-        });
-        root.add_child(filterLayer);
 
         let dateInnerRoot = null;
         let dateInnerLiquidBox = null;
@@ -601,7 +595,7 @@ class PopupGlassSurface {
                 this._resolvePaintRoot();
 
             if (paintRoot) {
-                // Both material layers must remain BELOW the full native popup
+                // The single shader material must remain BELOW the full native popup
                 // paint root. QuickSettingsMenu wraps BoxPointer + overlay in
                 // an extra actor, unlike Date Menu; anchoring to BoxPointer
                 // alone put glass above Quick Settings content.
@@ -671,7 +665,6 @@ class PopupGlassSurface {
         this._overviewSceneClone = overviewSceneClone;
         this._overviewSceneSource = overviewSceneSource;
         this._lastOverviewSceneGeometryKey = '';
-        this._filterLayer = filterLayer;
         this._effect = effect;
         this._syncQuickFirstPaintFallback?.();
         this._dateInnerRoot = dateInnerRoot;
@@ -688,6 +681,14 @@ class PopupGlassSurface {
                         this._dateInnerRoot?.hide?.();
                         this._cancelDateTextSample();
                         this._manager?._syncStageLoopState?.();
+                        return;
+                    }
+
+                    if (this._milky) {
+                        if (this._isQuickSettings)
+                            this._applyQuickThemeForegroundPolarity();
+                        this._root?.hide?.();
+                        this._dateInnerRoot?.hide?.();
                         return;
                     }
 
@@ -792,10 +793,19 @@ class PopupGlassSurface {
 
             // Light theme foreground is dark -> use dark text. Dark theme
             // foreground is light -> use light text.
-            const useDarkText = luma < 0.5;
+            const useDarkText = this._milky || luma < 0.5;
+            this._quickUseDarkText = useDarkText;
+            for (const root of [this._box, this._menu?.actor]) {
+                const wanted = useDarkText ? 'vliq-quick-foreground-dark' : 'vliq-quick-foreground-light';
+                const other = useDarkText ? 'vliq-quick-foreground-light' : 'vliq-quick-foreground-dark';
+                if (root?.has_style_class_name?.(other))
+                    root.remove_style_class_name(other);
+                if (!root?.has_style_class_name?.(wanted))
+                    root?.add_style_class_name?.(wanted);
+            }
 
             for (const actor of this._dateCardActors) {
-                if (actor?.visible && actor?.mapped)
+                if (actor)
                     this._applyDateCardTextPolarity(
                         actor,
                         useDarkText
@@ -1009,6 +1019,8 @@ class PopupGlassSurface {
             this._dateNotificationStack.delete(actor);
             try {
                 actor.disconnect(state.signalId);
+                if (state.destroyId)
+                    actor.disconnect(state.destroyId);
                 if (state.opacity !== null)
                     actor.opacity = state.opacity;
             } catch {
@@ -1023,6 +1035,12 @@ class PopupGlassSurface {
             state.signalId = actor.connect('style-changed', () =>
                 this._syncDateNotificationStack(actor, state)
             );
+            state.destroyId = actor.connect('destroy', () => {
+                this._dateNotificationStack.delete(actor);
+                this._dateCardTextState.delete(actor);
+                this._dateCardResponses.delete(actor);
+                this._dateCardActors = this._dateCardActors.filter(item => item !== actor);
+            });
             this._dateNotificationStack.set(actor, state);
             this._syncDateNotificationStack(actor, state);
         }
@@ -1139,6 +1157,7 @@ class PopupGlassSurface {
             this._rebuildQuickSignalEntries();
             this._quickNeedsRescan = false;
             this._syncQuickSelectedClasses();
+            this._applyQuickThemeForegroundPolarity();
         }
 
         const live = new Set(this._dateCardActors);
@@ -1476,41 +1495,6 @@ class PopupGlassSurface {
             this._quickRegionDirty = false;
     }
 
-    _syncDateInnerShaderGeometry() {
-        if (
-            this._isQuickSettings ||
-            this._destroyed ||
-            !this._dateInnerEffect ||
-            !this._dateInnerRoot?.mapped
-        ) {
-            return;
-        }
-
-        const measured = this._measure();
-        if (!measured)
-            return;
-
-        const monitor = measured.monitor;
-        const monitorX = monitor.x ?? 0;
-        const monitorY = monitor.y ?? 0;
-        const screenW = Math.max(
-            1,
-            monitor.width ?? global.stage.width
-        );
-        const screenH = Math.max(
-            1,
-            monitor.height ?? global.stage.height
-        );
-
-        this._syncDateInnerRegions(
-            monitorX,
-            monitorY,
-            screenW,
-            screenH,
-            false
-        );
-    }
-
     _captureDateMenuFrame(rect) {
         if (!rect || rect.length < 4)
             return Promise.resolve(null);
@@ -1823,6 +1807,10 @@ class PopupGlassSurface {
         }
 
         this._cancelDateTextSample();
+        if (this._isQuickSettings) {
+            this._applyQuickThemeForegroundPolarity();
+            return;
+        }
         const generation = this._dateTextGeneration;
 
         this._dateTextSampleSourceId = GLib.timeout_add(
@@ -1978,6 +1966,8 @@ class PopupGlassSurface {
         // visible would put Liquid Glass underneath the new native card.
         const wasMilky = this._milky === true;
         this._milky = state.milky === true;
+        if (this._isQuickSettings)
+            this._applyQuickThemeForegroundPolarity();
         this._syncQuickFirstPaintFallback?.();
         if (this._milky) {
             this._root?.hide?.();
@@ -2102,34 +2092,6 @@ class PopupGlassSurface {
                 // Renderer internals are optional.
             }
         }
-
-        const filterOpacity = Math.max(
-            0,
-            Math.min(
-                0.20,
-                this._surfaceAdapter?.filterOpacityOverride ??
-                    profile.filterOpacity ??
-                    0.04
-            )
-        );
-        const filterBorder =
-            popupChrome?.filterBorder === false
-                ? 'border: none;'
-                : (
-                    'border: 1px solid rgba(255,255,255,' +
-                    Math.min(0.12, filterOpacity + 0.025).toFixed(3) +
-                    ');'
-                );
-
-        this._filterLayer?.set_style?.(
-            'background-color: rgba(255,255,255,' +
-            filterOpacity.toFixed(3) +
-            '); border-radius: ' +
-            Math.round(this._radius) +
-            'px; ' +
-            filterBorder +
-            ' box-shadow: none;'
-        );
 
         // Outer + nested Quick Settings now consume the same live
         // brightness/contrast/saturation values resolved above.
@@ -2656,37 +2618,6 @@ class PopupGlassSurface {
             this._lastScreenH = screenH;
         }
 
-        const filterUsesContentBounds =
-            this._surfaceAdapter?.filterUsesContentBounds === true;
-
-        const filterX =
-            filterUsesContentBounds
-                ? absX - monitorX
-                : glassX;
-        const filterY =
-            filterUsesContentBounds
-                ? absY - monitorY
-                : glassY;
-        const filterW =
-            filterUsesContentBounds
-                ? width
-                : glassW;
-        const filterH =
-            filterUsesContentBounds
-                ? height
-                : glassH;
-
-        this._vendor.setPositionIfChanged(
-            this._filterLayer,
-            filterX,
-            filterY
-        );
-        this._vendor.setSizeIfChanged(
-            this._filterLayer,
-            filterW,
-            filterH
-        );
-
         const appearanceProfile =
             this._surfaceAdapter?.appearanceProfile ??
             (this._isDateMenu ? 'dateMenu' : null);
@@ -2829,6 +2760,10 @@ class PopupGlassSurface {
         this._clearQuickSignalEntries();
         this._cleanupQuickThemeSync();
         this._restoreQuickOverlayMenuCloses();
+        for (const root of [this._box, this._menu?.actor]) {
+            root?.remove_style_class_name?.('vliq-quick-foreground-light');
+            root?.remove_style_class_name?.('vliq-quick-foreground-dark');
+        }
         if (this._isDateMenu)
             this._updateDateNotificationStack(new Set());
 
@@ -2925,7 +2860,6 @@ class PopupGlassSurface {
         this._root = null;
         this._liquidBox = null;
         this._sceneManager = null;
-        this._filterLayer = null;
         this._effect = null;
         this._dateInnerRoot = null;
         this._dateInnerLiquidBox = null;
@@ -3030,7 +2964,8 @@ export class PopupGlassManager {
             if (
                 manager._enabled &&
                 !manager._surfaces.has(this) &&
-                this === Main.panel?.statusArea?.quickSettings?.menu
+                (this === Main.panel?.statusArea?.quickSettings?.menu ||
+                 this === Main.panel?.statusArea?.dateMenu?.menu)
             ) {
                 // First click must never wait on WindowCloneManager, shader
                 // imports or scene capture. Open GNOME's native menu on the
@@ -3677,7 +3612,7 @@ export class PopupGlassManager {
     }
 
     _ensureStageSync() {
-        if (!this._enabled || this._stageSyncId)
+        if (!this._enabled || this._appearance?.milky || this._stageSyncId)
             return;
 
         this._stageSyncId = global.stage.connect(
@@ -3717,7 +3652,7 @@ export class PopupGlassManager {
     }
 
     _syncStageLoopState() {
-        if (!this._enabled) {
+        if (!this._enabled || this._appearance?.milky) {
             this._stopStageSync();
             return;
         }
@@ -3901,6 +3836,7 @@ export class PopupGlassManager {
         this._appearance = state;
         for (const surface of this._surfaces.values())
             surface.updateAppearance(state);
+        this._syncStageLoopState();
     }
 
     cleanup() {

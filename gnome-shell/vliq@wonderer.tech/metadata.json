@@ -1,7 +1,7 @@
 {
   "uuid": "vliq@wonderer.tech",
   "name": "VLIQ",
-  "description": "Liquid Glass and Frosted Crystal for GNOME Shell 50, with a radial Orb launcher, Spotlight search, premium wallpaper effects and native Ubuntu Dock controls.",
+  "description": "Liquid Glass, Frosted Crystal and Milky Glass for GNOME Shell 50, with customizable desktop layouts, an Orb launcher, Spotlight search and Ubuntu Dock integration.",
   "shell-version": [
     "50"
   ],

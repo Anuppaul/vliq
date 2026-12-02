@@ -4,7 +4,6 @@ import Gtk from 'gi://Gtk?version=4.0';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {addUbuntuDockPreferences} from './nativeDockPreferences.js';
-import {addWallpaperAtmospherePreferences} from './wallpaperAtmospherePreferences.js';
 
 const LIQUID_GLASS_SCHEMA =
     'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com';
@@ -309,12 +308,6 @@ export default class VLIQPreferences extends ExtensionPreferences {
             'Amount of white or custom tint mixed into the glass.',
             0, 100, 1
         );
-        addIntSpin(
-            glass, settings, 'glass-filter-opacity',
-            'White filter',
-            'Neutral veil above refraction and below native content.',
-            0, 20, 1
-        );
 
         const tint = new Adw.EntryRow({
             title: 'Tint color',
@@ -388,25 +381,6 @@ export default class VLIQPreferences extends ExtensionPreferences {
             'Tint',
             'Date Menu tint strength only.',
             0, 20, 1
-        );
-        addIntSpin(
-            dateMenu, settings, 'date-menu-glass-filter-opacity',
-            'White filter',
-            'Date Menu neutral white veil only.',
-            0, 20, 1
-        );
-
-        // -----------------------------------------------------------------
-        // Wallpaper — fixed Milky White tint
-        // -----------------------------------------------------------------
-        const wallpaperPage = addPage(
-            window,
-            'Wallpaper',
-            'preferences-desktop-wallpaper-symbolic',
-            'Soft Milky hover shade on wallpaper, or untouched Original.'
-        );
-        addWallpaperAtmospherePreferences(
-            wallpaperPage, settings, Adw, Gtk
         );
 
         // -----------------------------------------------------------------

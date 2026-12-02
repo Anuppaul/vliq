@@ -20,8 +20,6 @@ BOOTSTRAP_FILES=(
 HOT_AUX_FILES=(
     "prefs.js"
     "nativeDockPreferences.js"
-    "wallpaperAtmospherePreferences.js"
-    "wallpaperAtmosphereConfig.js"
     "schemas/org.gnome.shell.extensions.vliq.gschema.xml"
 )
 
@@ -40,15 +38,13 @@ RUNTIME_FILES=(
     "popupGlass.js"
     "shellCards.js"
     "appGridBackdrop.js"
-    "wallpaperAtmosphere.js"
-    "wallpaperAtmosphereEffect.js"
-    "wallpaperAtmosphereConfig.js"
     "overviewSearchGlass.js"
     "overviewCloseGlass.js"
     "searchSurface.js"
     "spotlightGlass.js"
     "spotlightSearch.js"
     "quickBrightness.js"
+    "displayColor.js"
     "sharedAdaptiveText.js"
     "orbGlass.js"
     "panelGlass.js"
@@ -59,6 +55,7 @@ RUNTIME_FILES=(
 )
 
 RUNTIME_DIRS=(
+    "icons"
     "vendor/liquid-glass"
 )
 
@@ -72,7 +69,9 @@ fail() {
 remove_retired_widgets_in_dir() {
     local root="$1"
     rm -f "${root}/desktopClockWidget.js" "${root}/desktopCalendarWidget.js" \
-        "${root}/terminalBackdropBlur.js" "${root}/terminalBlurMask.js"
+        "${root}/terminalBackdropBlur.js" "${root}/terminalBlurMask.js" \
+        "${root}/wallpaperAtmosphere.js" "${root}/wallpaperAtmosphereConfig.js" \
+        "${root}/wallpaperAtmosphereEffect.js" "${root}/wallpaperAtmospherePreferences.js"
 }
 
 refresh_prefs_process() {
@@ -771,7 +770,7 @@ record_bootstrap_identity
 refresh_prefs_process
 
 for installed_file in \
-    metadata.json extension.js topBarIslands.js bottomTaskbar.js bottomTaskbarPreview.js prefs.js nativeDockPreferences.js wallpaperAtmospherePreferences.js wallpaperAtmosphereConfig.js stylesheet.css \
+    metadata.json extension.js topBarIslands.js bottomTaskbar.js bottomTaskbarPreview.js prefs.js nativeDockPreferences.js stylesheet.css \
     runtime.js orbThemeRuntime.js runtime.css apps.js geometry.js \
     liquidGlassDock.js notificationGlass.js popupGlass.js shellCards.js; do
     [[ -f "${TARGET_DIR}/${installed_file}" ]] ||

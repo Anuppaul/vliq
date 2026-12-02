@@ -367,8 +367,9 @@ assert.ok(
     panelPos > previewOverridePos,
     'global filter must be overridden for preview AFTER the generic !important rule'
 );
-// Dynamic filter remains active for other cards and is not globally removed.
-assert.match(liquidCode, /filterOpacity\.toFixed\(3\)/);
+// Every GPU card now owns exactly one body material.
+assert.match(liquidCode.slice(genericFilterPos, previewOverridePos), /background-color: transparent !important/);
+assert.doesNotMatch(liquidCode, /filterOpacity\.toFixed\(3\)/);
 
 const orbSource = await readFile(new URL(
     '../gnome-shell/vliq@wonderer.tech/orbThemeRuntime.js', import.meta.url

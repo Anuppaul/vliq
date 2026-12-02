@@ -25,7 +25,16 @@ export class BlurRenderer {
   get result(): Cogl.Texture | null { return this._blurResultTex; }
   get width(): number { return this._poolWidth; }
   get height(): number { return this._poolHeight; }
-  get ready(): boolean { return this.PASS_COUNT === 0 || this._blurFbos.length > 0; }
+  get ready(): boolean {
+    const n = this.PASS_COUNT;
+    if (n === 0) return true;
+    const gaussian = this._blurMethod === 0;
+    const up = gaussian ? 1 : n - 1;
+    const temp = gaussian ? 1 : 0;
+    return this._blurFbos.length === n && this._blurTextures.length === n &&
+      this._upFbos.length === up && this._upTextures.length === up &&
+      this._gaussianTempFbos.length === temp && this._gaussianTempTextures.length === temp;
+  }
   get needsCompile(): boolean { return this._gaussianPipelineDirty && this._pendingGaussianKernel !== null; }
 
   invalidate(): void { this._destroyTexturePool(); }
@@ -246,41 +255,41 @@ export class BlurRenderer {
    * filter to keep a 4x downsample from aliasing.
    */
   resize(ctx: Cogl.Context, w: number, h: number): void {
+    if (this.ready && this._poolWidth === w && this._poolHeight === h) return;
     this._destroyTexturePool();
-
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
     const shift = this._blurDownscale >= 4 ? 2 : 1;
     let pw = Math.max(w >> shift, 1);
     let ph = Math.max(h >> shift, 1);
-
     for (let i = 0; i < this.PASS_COUNT; i++) {
       try {
-        // Main buffer, shared by Dual Kawase and Gaussian.
         const tex = Cogl.Texture2D.new_with_size(ctx, pw, ph);
         const fbo = Cogl.Offscreen.new_with_texture(tex);
         this._blurTextures.push(tex);
         this._blurFbos.push(fbo);
-
-        // Intermediate buffer for the Gaussian horizontal pass (same resolution).
-        const tmpTex = Cogl.Texture2D.new_with_size(ctx, pw, ph);
-        const tmpFbo = Cogl.Offscreen.new_with_texture(tmpTex);
-        this._gaussianTempTextures.push(tmpTex);
-        this._gaussianTempFbos.push(tmpFbo);
-
-        // [FIX round 12] Output target for this level (see _upTextures).
-        const upTex = Cogl.Texture2D.new_with_size(ctx, pw, ph);
-        const upFbo = Cogl.Offscreen.new_with_texture(upTex);
-        this._upTextures.push(upTex);
-        this._upFbos.push(upFbo);
+        // Gaussian needs one horizontal intermediate at level zero.
+        if (this._blurMethod === 0 && i === 0) {
+          const tmpTex = Cogl.Texture2D.new_with_size(ctx, pw, ph);
+          const tmpFbo = Cogl.Offscreen.new_with_texture(tmpTex);
+          this._gaussianTempTextures.push(tmpTex);
+          this._gaussianTempFbos.push(tmpFbo);
+        }
+        // Kawase's deepest level has no upsample destination. Gaussian
+        // needs a distinct vertical output to keep the paint graph acyclic.
+        if (this._blurMethod === 0 || i < this.PASS_COUNT - 1) {
+          const upTex = Cogl.Texture2D.new_with_size(ctx, pw, ph);
+          const upFbo = Cogl.Offscreen.new_with_texture(upTex);
+          this._upTextures.push(upTex);
+          this._upFbos.push(upFbo);
+        }
       } catch (e) {
         this._logger?.error(`[Liquid Glass] Failed to build texture pool at pass ${i} (${pw}x${ph}): ${e}`);
         this._destroyTexturePool();
         return;
       }
-
       pw = Math.max(pw >> 1, 1);
       ph = Math.max(ph >> 1, 1);
     }
-
     this._poolWidth = w;
     this._poolHeight = h;
   }
@@ -451,6 +460,10 @@ export class BlurRenderer {
    * lets the GC reclaim the VRAM safely.
    */
   private _destroyTexturePool(): void {
+    // Pipeline copies retain their last layer texture; drop the obsolete
+    // blur passes as well as the pool arrays. Queued paint nodes keep
+    // their own references. Never mutate/dispose an in-flight pipeline.
+    this._passes.releaseBlurPipelines();
     this._blurFbos = [];
     this._blurTextures = [];
     this._gaussianTempFbos = [];
@@ -474,13 +487,14 @@ export class BlurRenderer {
    * ShaderPipelines.initialize() on the first frame. The Gaussian pipelines are built dynamically: setBlurRadius()
    * computes the kernel for the current radius, and it's lazily compiled on
    * the next vfunc_paint_target only if needed.
-   * The texture pool is shared between both methods (see resize()),
-   * so no manual rebuild is required when switching — queue_repaint() alone
-   * is enough for the new method to take effect on the next frame.
+   * Each method allocates only its own required targets. A switch invalidates
+   * the pool; the next paint rebuilds it with the appropriate layout.
    */
   setBlurMethod(method: BlurMethod): void {
     if (this._blurMethod === method) return;
     this._blurMethod = method;
+    // Buffer layouts differ even when both methods use one level.
+    this._destroyTexturePool();
     this.setBlurRadius(this._targetRadius);
     this._repaint();
   }

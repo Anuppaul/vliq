@@ -49,6 +49,8 @@ function makeSurface({kind, oldVendor = false, missingOverview = false} = {}) {
     };
     const scene = {
         _windowCaptureEnabled: true,
+        sync() {},
+        _releaseCaptureClaims() {},
         windowClonesContainer: windows,
         bgClone: bg,
         container: {queue_redraw() {events.push('scene-redraw');}},

@@ -137,13 +137,16 @@ export class SharedAdaptiveTextManager {
 
         this._targets = new Map();
         this._styledActors = new Map();
+        this._statusIconRoot = null;
+        this._statusClusterRoot = null;
 
         this._stageId = 0;
         this._lastTickUs = 0;
         this._lastScanUs = 0;
 
-        this._surfaceSamplePending = false;
-        this._panelSamplePending = false;
+        // A single screenshot operation at a time for both sampling lanes.
+        this._sampleFlight = null;
+        this._sampleQueue = new Set();
         this._lastSurfaceSampleUs = 0;
         this._lastPanelSampleUs = 0;
 
@@ -224,6 +227,8 @@ export class SharedAdaptiveTextManager {
         const nowUs = GLib.get_monotonic_time();
         if (
             !force &&
+            this._lastScanUs > 0 &&
+            nowUs >= this._lastScanUs &&
             nowUs - this._lastScanUs < SCAN_INTERVAL_US
         ) {
             return;
@@ -235,9 +240,8 @@ export class SharedAdaptiveTextManager {
         if (Main.panel)
             found.add(Main.panel);
 
-        // Bottom Taskbar's native clock is user-pinned WHITE, regardless
-        // of backdrop. Give it its own styling owner so the panel's
-        // background-adaptive sampling cannot turn it dark.
+        // Give the native clock a dedicated two-color owner, independent of
+        // background sampling and the desktop accent.
         const dateClock = this._bottomTaskbarClock();
         if (dateClock)
             found.add(dateClock);
@@ -274,8 +278,7 @@ export class SharedAdaptiveTextManager {
         for (const [actor] of this._targets) {
             if (found.has(actor))
                 continue;
-            this._restoreRoot(actor);
-            this._targets.delete(actor);
+            this._releaseTarget(actor);
         }
 
         let addedSurface = false;
@@ -289,10 +292,17 @@ export class SharedAdaptiveTextManager {
                 ? 'panel'
                 : (actor === dateClock ? 'fixed-clock' : 'surface');
 
-            this._targets.set(actor, {
-                useDarkText: null,
-                kind,
-            });
+            const state = {useDarkText: null, kind, destroyId: 0};
+            this._targets.set(actor, state);
+            try {
+                state.destroyId = actor.connect('destroy', () => {
+                    if (this._targets.get(actor) === state)
+                        this._releaseTarget(actor, true);
+                });
+            } catch {
+                this._targets.delete(actor);
+                continue;
+            }
 
             if (kind === 'panel')
                 addedPanel = true;
@@ -300,31 +310,38 @@ export class SharedAdaptiveTextManager {
                 addedSurface = true;
         }
 
-        // Set white immediately on mode entry; also repair any GNOME
-        // theme restyle on the next cheap scan. _styleTextActor avoids
-        // writing the same style twice.
-        if (dateClock)
-            this._applyRootPolarity(dateClock, false);
-
-        // A newly discovered surface should not wait for the slower steady
-        // state cadence. Force the next tick to sample it immediately.
+        // Keep the native clock and status cluster on one panel polarity.
+        // The clock is still excluded from screenshot sampling.
+        this._syncStatusIconPolarity(this._targets.get(Main.panel)?.useDarkText);
         if (addedSurface)
             this._lastSurfaceSampleUs = 0;
         if (addedPanel)
             this._lastPanelSampleUs = 0;
     }
 
+    _releaseTarget(actor, destroyed = false) {
+        const state = this._targets.get(actor);
+        if (!state)
+            return;
+        this._targets.delete(actor);
+        if (!destroyed && state.destroyId) {
+            try { actor.disconnect(state.destroyId); } catch {}
+        }
+        this._restoreRoot(actor, destroyed);
+    }
+
     _rootVisible(actor) {
         if (!actor)
             return false;
-
-        return Boolean(
-            actor.visible &&
-            actor.mapped &&
-            (actor.get_paint_opacity?.() ??
-                actor.opacity ??
-                255) > 0
-        );
+        try {
+            return Boolean(
+                actor.visible &&
+                actor.mapped &&
+                (actor.get_paint_opacity?.() ?? actor.opacity ?? 255) > 0
+            );
+        } catch {
+            return false;
+        }
     }
 
     _isSemanticText(actor, root) {
@@ -362,7 +379,7 @@ export class SharedAdaptiveTextManager {
 
     _textActors(root) {
         const found = [];
-        // Only in Bottom mode: the user-pinned white clock must not be
+        // Only in Bottom mode: the shared-polarity clock must not be
         // overwritten by the whole-panel contrast sampler.
         const separatelySampledClock =
             root === Main.panel ? this._bottomTaskbarClock() : null;
@@ -427,10 +444,8 @@ export class SharedAdaptiveTextManager {
         }
 
         // Explicit Bottom Taskbar preference wins over adaptive text:
-        // ONLY the native Date/Clock is pure white, even on light glass.
-        const color = actor === this._bottomTaskbarClock()
-            ? '#ffffff'
-            : (useDarkText ? DARK_TEXT : LIGHT_TEXT);
+        // ONLY the native Date/Clock uses the fixed two-color palette.
+        const color = useDarkText ? DARK_TEXT : LIGHT_TEXT;
 
         if (state.useDarkText !== useDarkText) {
             try {
@@ -463,7 +478,7 @@ export class SharedAdaptiveTextManager {
                 : '';
 
             const desiredStyle =
-                prefix + 'color: ' + color + ';';
+                prefix + 'color: ' + color + (actor === this._bottomTaskbarClock() ? ' !important;' : ';');
 
             // Sampling unchanged polarity must not trigger another Shell
             // style invalidation. Still correct a later external override.
@@ -476,9 +491,72 @@ export class SharedAdaptiveTextManager {
         } catch {}
     }
 
+    _syncStatusIconPolarity(useDarkText) {
+        const panel = Main.panel;
+        const root = panel ?? null;
+        if (this._statusIconRoot !== root) {
+            this._clearStatusIconPolarity();
+            this._statusIconRoot = root;
+        }
+        if (!root)
+            return;
+        const milky = Main.layoutManager?.uiGroup?.has_style_class_name?.('vliq-global-milky');
+        const bottom = panel.has_style_class_name?.('vliq-bottom-taskbar');
+        // Match the material-specific clock on Bottom, and the fixed black
+        // Milky header elsewhere. Otherwise reuse the existing panel sample.
+        if (bottom && (milky || panel.has_style_class_name?.('vliq-system-dark-taskbar')))
+            useDarkText = true;
+        else if (bottom)
+            useDarkText = useDarkText ?? false;
+        else if (milky)
+            useDarkText = false;
+        const cluster = panel?.statusArea?.quickSettings ?? null;
+        if (this._statusClusterRoot !== cluster) {
+            this._clearStatusClusterPolarity();
+            this._statusClusterRoot = cluster;
+        }
+        if (useDarkText === null || useDarkText === undefined)
+            return;
+        const wanted = useDarkText ? 'vliq-status-ink-dark' : 'vliq-status-ink-light';
+        const other = useDarkText ? 'vliq-status-ink-light' : 'vliq-status-ink-dark';
+        if (root.has_style_class_name?.(other))
+            root.remove_style_class_name(other);
+        if (!root.has_style_class_name?.(wanted))
+            root.add_style_class_name(wanted);
+        if (cluster?.has_style_class_name?.(other))
+            cluster.remove_style_class_name(other);
+        if (!cluster?.has_style_class_name?.(wanted))
+            cluster?.add_style_class_name?.(wanted);
+        const clock = this._bottomTaskbarClock();
+        if (clock)
+            this._styleTextActor(clock, clock, useDarkText);
+    }
+
+    _clearStatusClusterPolarity() {
+        const cluster = this._statusClusterRoot;
+        this._statusClusterRoot = null;
+        try {
+            cluster?.remove_style_class_name?.('vliq-status-ink-dark');
+            cluster?.remove_style_class_name?.('vliq-status-ink-light');
+        } catch {}
+    }
+
+    _clearStatusIconPolarity() {
+        this._clearStatusClusterPolarity();
+        const root = this._statusIconRoot;
+        this._statusIconRoot = null;
+        try {
+            root?.remove_style_class_name?.('vliq-status-ink-dark');
+            root?.remove_style_class_name?.('vliq-status-ink-light');
+        } catch {}
+    }
+
     _applyRootPolarity(root, useDarkText) {
         if (!root || useDarkText === null)
             return;
+
+        if (root === Main.panel)
+            this._syncStatusIconPolarity(useDarkText);
 
         for (const actor of this._textActors(root))
             this._styleTextActor(
@@ -502,14 +580,18 @@ export class SharedAdaptiveTextManager {
         try { actor.set_style?.(state.originalStyle ?? null); } catch {}
     }
 
-    _restoreRoot(root) {
+    _restoreRoot(root, destroyed = false) {
         for (const [actor, state] of this._styledActors) {
-            if (state.root === root)
+            if (state.root !== root)
+                continue;
+            if (destroyed && actor === root)
+                this._styledActors.delete(actor);
+            else
                 this._restoreTextActor(actor, state);
         }
     }
 
-    _captureFrame(rect) {
+    _captureFrame(rect, isCurrent = () => true) {
         if (!finiteRect(rect))
             return Promise.resolve(null);
 
@@ -556,18 +638,21 @@ export class SharedAdaptiveTextManager {
                                 );
                             stream.close(null);
 
-                            if (!ok) {
+                            // Always finish the native request and close its
+                            // output stream, but don't decode obsolete PNGs.
+                            if (!ok || !isCurrent()) {
                                 resolve(null);
                                 return;
                             }
 
                             const bytes = stream.steal_as_bytes();
-                            const pixbuf =
-                                GdkPixbuf.Pixbuf.new_from_stream(
-                                    Gio.MemoryInputStream
-                                        .new_from_bytes(bytes),
-                                    null
-                                );
+                            const input = Gio.MemoryInputStream.new_from_bytes(bytes);
+                            let pixbuf;
+                            try {
+                                pixbuf = GdkPixbuf.Pixbuf.new_from_stream(input, null);
+                            } finally {
+                                try { input.close(null); } catch {}
+                            }
 
                             if (!pixbuf) {
                                 resolve(null);
@@ -742,15 +827,15 @@ export class SharedAdaptiveTextManager {
                 continue;
             }
 
-            // Fixed-clock is deliberately not sampled: white is a user
-            // preference, not a contrast decision. Every other target
+            // Fixed-clock is deliberately not sampled: its palette is
+            // chosen from the taskbar material, not captured pixels. Every other target
             // retains the existing adaptive sampling behavior.
             const rect = this._vendor.getTransformedRect(actor);
 
             if (!finiteRect(rect))
                 continue;
 
-            entries.push({actor, rect});
+            entries.push({actor, rect, state});
         }
 
         return entries;
@@ -776,27 +861,24 @@ export class SharedAdaptiveTextManager {
             maxY = Math.max(maxY, rect[1] + rect[3]);
         }
 
+        const isCurrent = () => this._enabled && generation === (
+            kind === 'panel' ? this._panelGeneration : this._surfaceGeneration
+        );
         const frame = await this._captureFrame([
             minX,
             minY,
             maxX - minX,
             maxY - minY,
-        ]);
+        ], isCurrent);
 
-        const liveGeneration =
-            kind === 'panel'
-                ? this._panelGeneration
-                : this._surfaceGeneration;
-
-        if (
-            !frame ||
-            !this._enabled ||
-            generation !== liveGeneration
-        ) {
+        if (!frame || !isCurrent())
             return;
-        }
 
-        for (const {actor, rect} of entries) {
+        for (const {actor, rect, state} of entries) {
+            // A popup can disappear or be replaced while the GPU capture
+            // is pending. Never recolor an actor no longer in this scan.
+            if (this._targets.get(actor) !== state || !this._rootVisible(actor))
+                continue;
             const luminance =
                 this._luminance(frame, rect);
             const useDarkText =
@@ -808,9 +890,7 @@ export class SharedAdaptiveTextManager {
             if (useDarkText === null)
                 continue;
 
-            const state = this._targets.get(actor);
-            if (state)
-                state.useDarkText = useDarkText;
+            state.useDarkText = useDarkText;
 
             this._applyRootPolarity(
                 actor,
@@ -819,72 +899,56 @@ export class SharedAdaptiveTextManager {
         }
     }
 
-    _maybeSample(kind) {
-        const panel = kind === 'panel';
-        const nowUs = GLib.get_monotonic_time();
-        const pending = panel
-            ? this._panelSamplePending
-            : this._surfaceSamplePending;
-        const last = panel
-            ? this._lastPanelSampleUs
-            : this._lastSurfaceSampleUs;
-        const interval = panel
-            ? PANEL_SAMPLE_INTERVAL_US
-            : SURFACE_SAMPLE_INTERVAL_US;
-
-        // Cadence/pending checks must happen before _visibleEntries().
-        // That method reads transformed geometry for every registered target;
-        // doing it on every compositor frame defeated the sampling interval.
-        if (
-            pending ||
-            (
-                last > 0 &&
-                nowUs - last < interval
-            )
-        ) {
+    _maybeSample(kind, nowUs = GLib.get_monotonic_time()) {
+        if (!this._enabled)
             return;
-        }
+        const panel = kind === 'panel';
+        const last = panel ? this._lastPanelSampleUs : this._lastSurfaceSampleUs;
+        const interval = panel ? PANEL_SAMPLE_INTERVAL_US : SURFACE_SAMPLE_INTERVAL_US;
+        if (last > 0 && nowUs >= last && nowUs - last < interval)
+            return;
+        // Set deduplicates repeated refreshes without retaining stale actor
+        // arrays or screenshot closures. Geometry is read at dispatch time.
+        this._sampleQueue.add(kind);
+        this._drainSamples();
+    }
 
-        const entries = this._visibleEntries(kind);
-        if (!entries.length) {
-            // Avoid re-walking an empty/invisible target set every frame.
-            // _scan() resets this timestamp to zero as soon as it discovers a
-            // new target, so newly-visible surfaces still get sampled quickly.
+    _drainSamples() {
+        if (!this._enabled || this._sampleFlight)
+            return;
+        while (this._sampleQueue.size) {
+            const kind = this._sampleQueue.values().next().value;
+            this._sampleQueue.delete(kind);
+            const panel = kind === 'panel';
+            const nowUs = GLib.get_monotonic_time();
+            const last = panel ? this._lastPanelSampleUs : this._lastSurfaceSampleUs;
+            const interval = panel ? PANEL_SAMPLE_INTERVAL_US : SURFACE_SAMPLE_INTERVAL_US;
+            if (last > 0 && nowUs >= last && nowUs - last < interval)
+                continue;
+            // Only scan transformed geometry for a lane that can really run.
+            let entries;
+            try { entries = this._visibleEntries(kind); } catch { continue; }
             if (panel)
                 this._lastPanelSampleUs = nowUs;
             else
                 this._lastSurfaceSampleUs = nowUs;
+            if (!entries.length)
+                continue;
+            const generation = panel ? ++this._panelGeneration : ++this._surfaceGeneration;
+            const flight = {kind, generation};
+            this._sampleFlight = flight;
+            this._sampleEntries(entries, generation, kind)
+                .catch(() => {})
+                .finally(() => {
+                    if (this._sampleFlight !== flight)
+                        return;
+                    this._sampleFlight = null;
+                    // A refresh may have invalidated the result but it cannot
+                    // release the native screenshot slot before completion.
+                    this._drainSamples();
+                });
             return;
         }
-
-        let generation;
-
-        if (panel) {
-            this._panelSamplePending = true;
-            this._lastPanelSampleUs = nowUs;
-            generation = ++this._panelGeneration;
-        } else {
-            this._surfaceSamplePending = true;
-            this._lastSurfaceSampleUs = nowUs;
-            generation = ++this._surfaceGeneration;
-        }
-
-        this._sampleEntries(
-            entries,
-            generation,
-            kind
-        )
-            .catch(() => {})
-            .finally(() => {
-                if (panel) {
-                    if (generation === this._panelGeneration)
-                        this._panelSamplePending = false;
-                } else if (
-                    generation === this._surfaceGeneration
-                ) {
-                    this._surfaceSamplePending = false;
-                }
-            });
     }
 
     _tick() {
@@ -894,6 +958,7 @@ export class SharedAdaptiveTextManager {
         const nowUs = GLib.get_monotonic_time();
         if (
             this._lastTickUs > 0 &&
+            nowUs >= this._lastTickUs &&
             nowUs - this._lastTickUs <
                 FRAME_TICK_GATE_US
         ) {
@@ -902,22 +967,24 @@ export class SharedAdaptiveTextManager {
         this._lastTickUs = nowUs;
 
         this._scan(false);
-        this._maybeSample('surface');
-        this._maybeSample('panel');
+        this._maybeSample('surface', nowUs);
+        this._maybeSample('panel', nowUs);
     }
 
     refresh() {
+        if (!this._enabled)
+            return;
         this._surfaceGeneration++;
         this._panelGeneration++;
-        this._surfaceSamplePending = false;
-        this._panelSamplePending = false;
+        // Leave the in-flight native request owned until its callback finishes.
+        this._sampleQueue.clear();
         this._lastTickUs = 0;
         this._lastSurfaceSampleUs = 0;
         this._lastPanelSampleUs = 0;
         this._scan(true);
 
-        // Preserve the old "next compositor frame" responsiveness for explicit
-        // appearance/monitor refreshes without keeping a permanent frame hook.
+        // Explicit appearance refreshes enqueue both lanes immediately;
+        // the shared slot serializes their native screenshot requests.
         this._maybeSample('surface');
         this._maybeSample('panel');
     }
@@ -927,6 +994,7 @@ export class SharedAdaptiveTextManager {
             return;
 
         this._enabled = false;
+        this._clearStatusIconPolarity();
 
         if (this._stageId) {
             try {
@@ -940,13 +1008,16 @@ export class SharedAdaptiveTextManager {
         this._surfaceGeneration++;
         this._panelGeneration++;
 
+        for (const actor of [...this._targets.keys()])
+            this._releaseTarget(actor);
         for (const [actor, state] of this._styledActors)
             this._restoreTextActor(actor, state);
-        this._targets.clear();
 
         this._screenshot = null;
-        this._surfaceSamplePending = false;
-        this._panelSamplePending = false;
+        this._sampleQueue.clear();
+        // Do not clear _sampleFlight: the old native callback owns it until
+        // completion, including across cleanup/setup of this manager.
+        this._lastScanUs = 0;
         this._lastTickUs = 0;
         this._lastSurfaceSampleUs = 0;
         this._lastPanelSampleUs = 0;

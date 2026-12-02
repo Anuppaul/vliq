@@ -65,11 +65,11 @@ assert.match(installer, /remove_retired_widgets_in_dir "\$\{TARGET_DIR\}"/,
     'normal extension install must delete obsolete widgets');
 assert.match(installer, /remove_retired_widgets_in_dir "\$\{live_dir\}"/,
     'live cached extension must delete obsolete widgets');
-assert.doesNotMatch(ci, /node tools\/test_desktop_(clock|calendar)_widget\.mjs|node tools\/test_clock_panel_glass\.mjs/,
+assert.doesNotMatch(ci, /tools\/test_desktop_(clock|calendar)_widget\.mjs|tools\/test_clock_panel_glass\.mjs/,
     'CI must not call deleted widget tests');
-assert.match(ci, /node tools\/test_widgets_removed\.mjs/,
+assert.match(ci, /tools\/test_widgets_removed\.mjs/,
     'CI must verify desktop widget removal');
-assert.match(ci, /node tools\/test_top_bar_islands\.mjs/,
+assert.match(ci, /tools\/test_top_bar_islands\.mjs/,
     'native GNOME panel tests must remain');
 
 console.log('Desktop widget removal and native GNOME Date Menu/Orb/Dock retention PASS.');

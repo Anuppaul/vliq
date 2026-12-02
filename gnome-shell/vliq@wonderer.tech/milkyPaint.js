@@ -2,13 +2,14 @@
 // native Bottom/Full/3-Part header = black 60%, Date/Quick Settings = white.
 // No grain, image URLs, shader or per-frame work.
 const HEADER_FILL='rgba(0,0,0,0.600)';
+const BOTTOM_FILL='rgba(245,249,255,0.600)';
 const POPUP_FILL='rgba(245,249,255,0.920)';
 const POPUP_RIM='inset 0 0 0 1px rgba(255,255,255,0.200)';
 
 export function milkyPaintTokens(role = 'header') {
     return role === 'popup'
         ? {fill: POPUP_FILL, rim: POPUP_RIM}
-        : {fill: HEADER_FILL, rim: 'none'};
+        : {fill: role === 'bottom' ? BOTTOM_FILL : HEADER_FILL, rim: 'none'};
 }
 
 function fixedSurfaceCss(selectors, material) {
@@ -68,7 +69,8 @@ export function buildMilkyAppearanceCss(state = {}) {
     const inactive=['panelLeft','panelCenter','panelRight'].map(id =>
         '.vliq-global-milky #panel.vliq-three-islands #' + id +
         '.vliq-panel-island.vliq-panel-island-inactive');
-    return fixedSurfaceCss(headers,milkyPaintTokens('header')) +
+    return fixedSurfaceCss(headers.filter(s=>!s.includes('vliq-bottom-taskbar')),milkyPaintTokens('header')) +
+        fixedSurfaceCss(headers.filter(s=>s.includes('vliq-bottom-taskbar')),milkyPaintTokens('bottom')) +
         fixedSurfaceCss([...popups,...otherLiquidSurfaces],
             milkyPaintTokens('popup')) +
         fixedSurfaceCss(inactive,{
@@ -100,7 +102,7 @@ export function milkyCardActors(panel,islands,_state={}) {
             ?'bottom':panel.has_style_class_name?.('vliq-three-islands')
                 ?'split':'full');
     if(mode==='full'||mode==='bottom')
-        add(panel,'header');
+        add(panel,mode==='bottom'?'bottom':'header');
     else if(mode==='split'){
         for(const actor of [panel._leftBox,panel._centerBox,panel._rightBox]){
             if(actor?.has_style_class_name?.('vliq-panel-island') &&

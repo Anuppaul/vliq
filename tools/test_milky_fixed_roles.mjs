@@ -85,7 +85,7 @@ panel.statusArea={quickSettings:{menu:{box:quick}},dateMenu:{menu:{box:date}}};
 const painter=new MilkyActorPainter(),state={milky:true},
     mode={_layoutMode:'bottom'};
 painter.sync(milkyCardActors(panel,mode,state),state);
-assert.match(panel.style,/rgba\(0,0,0,0\.600\)/);
+assert.match(panel.style,/rgba\(245,249,255,0\.600\)/);
 assert.match(quick.style,/rgba\(245,249,255,0\.920\)/);
 assert.match(date.style,/rgba\(245,249,255,0\.920\)/);
 assert.ok(quick.style.startsWith('padding:3px;'));
@@ -98,10 +98,10 @@ assert.match(right.style,/rgba\(0,0,0,0\.600\)/);
 mode._layoutMode='bottom';
 painter.sync(milkyCardActors(panel,mode,{...state,systemDarkTaskbar:true}),
     {...state,systemDarkTaskbar:true});
-assert.match(panel.style,/rgba\(0,0,0,0\.600\)/);
+assert.match(panel.style,/rgba\(245,249,255,0\.600\)/);
 painter.clear();
 assert.equal(panel.style,'height:36px;');
 assert.equal(quick.style,'padding:3px;');
 assert.equal(date.style,'margin:2px;');
 assert.equal(left.style,'');assert.equal(right.style,'');
-console.log('Milky fixed roles: 60% black headers and all Liquid surfaces white, no controls or grain PASS.');
+console.log('Milky fixed roles: 60% white bottom and black upper headers, white Liquid surfaces, no controls or grain PASS.');

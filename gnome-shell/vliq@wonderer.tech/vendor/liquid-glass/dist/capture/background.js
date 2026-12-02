@@ -137,34 +137,25 @@ export const BackgroundMirror = GObject.registerClass(class BackgroundMirror ext
         this._mirrors = new Map();
         this._groupHandlers = [];
         this._sourceGroup = null;
+        this.connect('destroy', () => this._onDestroy());
         const group = Main.layoutManager?._backgroundGroup ?? null;
-        if (!group)
+        if (!isActorValid(group))
             return;
         this._sourceGroup = group;
-        this._groupHandlers.push(group.connect('child-added', (_g, child) => this._addMirror(child)), group.connect('child-removed', (_g, child) => this._removeMirror(child)), 
-        // [wallpaper-ease] Reordering is NOT child-added/child-removed.
-        //
-        // BackgroundManager._createBackgroundActor() (js/ui/background.js)
-        // does add_child() and then, immediately:
-        //
-        //     this._container.set_child_below_sibling(backgroundActor, null);
-        //
-        // and clutter_actor_set_child_below_sibling() re-links the child with
-        // ADD_CHILD_NOTIFY_FIRST_LAST / REMOVE_CHILD_NOTIFY_FIRST_LAST —
-        // single bits that notify first-child/last-child and deliberately do
-        // NOT emit child-added/child-removed. So our restack ran while the new
-        // wallpaper was still on top, and never ran again once the shell moved
-        // it to the bottom.
-        //
-        // That inverted our stacking for the whole cross-fade: the shell fades
-        // the OLD actor 255 -> 0 on top of the new one
-        // (_swapBackgroundActor(), FADE_ANIMATION_TIME), so with our order
-        // flipped the incoming wallpaper sat opaque ON TOP and the glass
-        // simply snapped to it while the desktop faded correctly.
-        group.connect('notify::first-child', () => this._restack()), group.connect('notify::last-child', () => this._restack()));
-        this.connect('destroy', () => this._onDestroy());
-        for (const child of group.get_children())
-            this._addMirror(child);
+        try {
+            // Record each signal immediately: a later connect() can fail.
+            this._groupHandlers.push(group.connect('child-added', (_g, child) => this._addMirror(child)));
+            this._groupHandlers.push(group.connect('child-removed', (_g, child) => this._removeMirror(child)));
+            // BackgroundManager restacks incoming/outgoing actors without
+            // child-added/removed signals; retain the cross-fade ordering hooks.
+            this._groupHandlers.push(group.connect('notify::first-child', () => this._restack()));
+            this._groupHandlers.push(group.connect('notify::last-child', () => this._restack()));
+            for (const child of group.get_children())
+                this._addMirror(child);
+        } catch (error) {
+            this._onDestroy();
+            throw error;
+        }
     }
     // Every MetaBackgroundContent property worth mirroring. `background` is
     // the important one (it carries the wallpaper texture); the rest are what
@@ -194,130 +185,89 @@ export const BackgroundMirror = GObject.registerClass(class BackgroundMirror ext
         }
     }
     _addMirrorUnsafe(child) {
-        if (!child || this._mirrors.has(child))
+        if (!isActorValid(child))
             return;
+        const existing = this._mirrors.get(child);
+        if (isActorValid(existing))
+            return;
+        this._mirrors.delete(child);
         const srcContent = child.content;
-        // Only MetaBackgroundActors carry a MetaBackgroundContent. Anything
-        // else another extension parked in the background group is not ours
-        // to reproduce, and cloning it would reintroduce the very coupling
-        // this class exists to remove.
-        if (!srcContent || !(srcContent instanceof Meta.BackgroundContent))
+        if (!(srcContent instanceof Meta.BackgroundContent))
             return;
-        let mirror;
-        try {
-            mirror = new Meta.BackgroundActor({
-                meta_display: global.display,
-                monitor: child.monitor,
-                reactive: false,
-            });
-        }
-        catch (e) {
-            utilsLog(`[bg-mirror] could not create Meta.BackgroundActor: ${e}`);
-            return;
-        }
-        mirror.set_name('lg-bg-mirror');
-        // [CRASH] Start hidden, and stay hidden until the content actually has
-        // a MetaBackground. This is not defensive padding — it is load-bearing.
-        //
-        // meta_background_get_texture() (mutter 50.1,
-        // src/compositor/meta-background.c) reads self->display in its variable
-        // declarations, i.e. BEFORE its own guard:
-        //
-        //     MetaContext *context = meta_display_get_context (self->display);
-        //     ...
-        //     g_return_val_if_fail (META_IS_BACKGROUND (self), NULL);
-        //
-        // so painting a MetaBackgroundContent whose background is NULL
-        // dereferences NULL and takes the whole compositor down with SIGSEGV --
-        // confirmed the hard way, a full session loss to greetd
-        // (2026-09-17 20:42:59, org.gnome.Shell@ubuntu.service status=11/SEGV,
-        // stack: clutter_frame_clock_dispatch -> clutter_stage_paint_view ->
-        // ... -> clutter_actor_continue_paint -> libmutter).
-        //
-        // The shell adds a background actor to the group and assigns its
-        // MetaBackground afterwards, so 'child-added' genuinely can reach us
-        // with background == NULL. A hidden actor is never painted, so gating
-        // visibility on it is what keeps that window closed.
-        mirror.visible = false;
-        const dstContent = mirror.content;
-        this._bindMirrorContent(srcContent, dstContent);
-        try {
-            child.bind_property('opacity', mirror, 'opacity', GObject.BindingFlags.SYNC_CREATE);
-        }
-        catch (e) {
-            utilsLog(`[bg-mirror] opacity binding failed: ${e}`);
-        }
-        // Visibility is computed rather than bound, because it has to answer to
-        // the background-is-NULL gate above as well as to the real actor.
-        const syncVisible = () => {
-            if (!isActorValid(mirror))
-                return;
-            let hasBackground = false;
-            try {
-                hasBackground = !!(mirror.content && mirror.content.background);
-            }
-            catch { }
-            const wanted = hasBackground && isActorValid(child) && child.visible;
-            if (mirror.visible !== wanted)
-                mirror.visible = wanted;
-        };
-        const watchers = [];
-        try {
-            watchers.push([child, child.connect('notify::visible', syncVisible)]);
-            // notify::first-child / last-child cannot see a reorder among MIDDLE
-            // children, and the group holds two actors per monitor mid-fade. The
-            // fade itself ticks opacity every frame, so piggyback on it; _restack()
-            // compares before it writes, so the steady state costs one loop over
-            // two or three actors.
-            watchers.push([child, child.connect('notify::opacity', () => this._restack())]);
-            if (dstContent)
-                watchers.push([dstContent, dstContent.connect('notify::background', syncVisible)]);
-        }
-        catch (e) {
-            utilsLog(`[bg-mirror] visibility watchers failed: ${e}`);
-        }
-        mirror.connect('destroy', () => {
-            for (const [obj, id] of watchers) {
-                try {
-                    obj.disconnect(id);
-                }
-                catch { }
-            }
-            watchers.length = 0;
+
+        const mirror = new Meta.BackgroundActor({
+            meta_display: global.display, monitor: child.monitor, reactive: false,
         });
-        syncVisible();
-        // Geometry follows the real actor's allocation. Both live at the same
-        // origin (the background group is at 0,0 and so are we), so a straight
-        // BindConstraint is all that is needed — and it keeps tracking through
-        // monitor changes without any signal bookkeeping of our own.
-        mirror.set_position(child.x, child.y);
-        mirror.set_size(child.width, child.height);
-        // Four separate constraints, NOT BindCoordinate.ALL: Clutter 18's
-        // ClutterBindCoordinate enum only defines X, Y, WIDTH and HEIGHT (0-3).
-        // The POSITION/SIZE/ALL members that older Clutter had are gone, so
-        // `Clutter.BindCoordinate.ALL` is undefined here and would have bound
-        // nothing useful — leaving the mirror at 0x0, i.e. a glass with no
-        // wallpaper in it at all.
-        for (const coordinate of [
-            Clutter.BindCoordinate.X,
-            Clutter.BindCoordinate.Y,
-            Clutter.BindCoordinate.WIDTH,
-            Clutter.BindCoordinate.HEIGHT,
-        ]) {
-            mirror.add_constraint(new Clutter.BindConstraint({ source: child, coordinate }));
+        const watchers = [];
+        const bindings = [];
+        // Register cleanup before binding or connecting to external objects.
+        const release = () => {
+            if (this._mirrors.get(child) === mirror)
+                this._mirrors.delete(child);
+            for (const [obj, id] of watchers.splice(0)) {
+                try { obj.disconnect(id); } catch {}
+            }
+            for (const binding of bindings.splice(0)) {
+                try {
+                    // GBinding also unbinds automatically if either endpoint dies.
+                    if (binding?.dup_source() && binding.dup_target())
+                        binding.unbind();
+                } catch {}
+            }
+        };
+        try {
+            mirror.connect('destroy', release);
+            mirror.set_name('lg-bg-mirror');
+            // NULL MetaBackground is unsafe to paint on Mutter. Keep this
+            // actor invisible until a valid background is bound, and require
+            // a background-change observer before ever adding it to the scene.
+            mirror.visible = false;
+            const dstContent = mirror.content;
+            if (!dstContent)
+                throw new Error('Background mirror content unavailable');
+            this._bindMirrorContent(srcContent, dstContent, bindings);
+            try {
+                bindings.push(child.bind_property('opacity', mirror, 'opacity', GObject.BindingFlags.SYNC_CREATE));
+            } catch (error) {
+                utilsLog(`[bg-mirror] opacity binding failed: ${error}`);
+            }
+            const syncVisible = () => {
+                if (!isActorValid(mirror))
+                    return;
+                let wanted = false;
+                try {
+                    wanted = !!mirror.content?.background && isActorValid(child) && child.visible;
+                } catch {}
+                if (mirror.visible !== wanted)
+                    mirror.visible = wanted;
+            };
+            watchers.push([child, child.connect('notify::visible', syncVisible)]);
+            watchers.push([child, child.connect('notify::opacity', () => this._restack())]);
+            watchers.push([dstContent, dstContent.connect('notify::background', syncVisible)]);
+            mirror.set_position(child.x, child.y);
+            mirror.set_size(child.width, child.height);
+            for (const coordinate of [
+                Clutter.BindCoordinate.X, Clutter.BindCoordinate.Y,
+                Clutter.BindCoordinate.WIDTH, Clutter.BindCoordinate.HEIGHT,
+            ]) {
+                mirror.add_constraint(new Clutter.BindConstraint({ source: child, coordinate }));
+            }
+            this._mirrors.set(child, mirror);
+            this.add_child(mirror);
+            syncVisible();
+            this._restack();
+        } catch (error) {
+            release();
+            try { if (isActorValid(mirror)) mirror.destroy(); } catch {}
+            throw error;
         }
-        this._mirrors.set(child, mirror);
-        this.add_child(mirror);
-        // Keep our stacking identical to the group's: the shell's cross-fade
-        // relies on the incoming wallpaper sitting ABOVE the outgoing one.
-        this._restack();
     }
-    _bindMirrorContent(srcContent, dstContent) {
+    _bindMirrorContent(srcContent, dstContent, bindings) {
         if (!dstContent)
             return;
         for (const prop of this._contentProps()) {
             try {
-                srcContent.bind_property(prop, dstContent, prop, GObject.BindingFlags.SYNC_CREATE);
+                bindings.push(srcContent.bind_property(prop, dstContent, prop, GObject.BindingFlags.SYNC_CREATE));
             }
             catch (e) {
                 // A property that does not exist on this mutter version is not
@@ -418,48 +368,38 @@ function ensureSharedBackgroundSource() {
     _sharedBackgroundSource = null;
     const uiGroup = Main.layoutManager?.uiGroup ?? null;
     const group = Main.layoutManager?._backgroundGroup ?? null;
-    if (!uiGroup || !group)
+    if (!isActorValid(uiGroup) || !isActorValid(group))
         return null;
+
     const source = new BackgroundMirror();
-    source.set_name('lg-bg-mirror-source');
-    source.set_position(0, 0);
-    source.set_size(group.width, group.height);
-    // Track the group through monitor changes: every caller does
-    // clone.set_size(monitor...), and ClutterClone scales the source into that,
-    // so a stale source size would scale the wallpaper.
-    for (const coordinate of [Clutter.BindCoordinate.WIDTH, Clutter.BindCoordinate.HEIGHT]) {
-        try {
-            source.add_constraint(new Clutter.BindConstraint({ source: group, coordinate }));
+    try {
+        source.set_name('lg-bg-mirror-source');
+        source.set_position(0, 0);
+        source.set_size(group.width, group.height);
+        for (const coordinate of [Clutter.BindCoordinate.WIDTH, Clutter.BindCoordinate.HEIGHT]) {
+            try {
+                source.add_constraint(new Clutter.BindConstraint({ source: group, coordinate }));
+            } catch (error) {
+                utilsLog(`[bg-mirror] source size constraint failed: ${error}`);
+            }
         }
-        catch (e) {
-            utilsLog(`[bg-mirror] source size constraint failed: ${e}`);
-        }
+        // Opacity zero rather than hidden: retain mapped/allocated source for
+        // Clutter.Clone's opacity override without painting it on the real stage.
+        source.opacity = 0;
+        source.reactive = false;
+        Shell.util_set_hidden_from_pick(source, true);
+        source.connect('destroy', () => {
+            if (_sharedBackgroundSource === source)
+                _sharedBackgroundSource = null;
+        });
+        // Attach outside the window group to keep wallpaper content uncullable.
+        uiGroup.add_child(source);
+        _sharedBackgroundSource = source;
+        return source;
+    } catch (error) {
+        try { if (isActorValid(source)) source.destroy(); } catch {}
+        throw error;
     }
-    // Opacity 0, NOT visible=false. clutter_actor_paint() bails out at the top
-    // on a zero paint opacity:
-    //
-    //     if (!CLUTTER_ACTOR_IS_TOPLEVEL (self) &&
-    //         ((priv->opacity_override >= 0) ? priv->opacity_override : priv->opacity) == 0)
-    //       return;
-    //
-    // so on the real screen this costs one comparison and draws nothing — while
-    // ClutterClone sets opacity_override to ITS OWN paint opacity before
-    // painting the source, so every glass still gets a fully opaque wallpaper.
-    // Hiding it instead would take it out of the mapped/allocated set and make
-    // the clones depend on the has_mapped_clones path, which is a far subtler
-    // contract to rely on.
-    source.opacity = 0;
-    source.reactive = false;
-    Shell.util_set_hidden_from_pick(source, true);
-    // uiGroup, deliberately: it is a sibling of global.window_group, so
-    // meta_window_group_paint()'s cull walk can never reach our contents.
-    uiGroup.add_child(source);
-    source.connect('destroy', () => {
-        if (_sharedBackgroundSource === source)
-            _sharedBackgroundSource = null;
-    });
-    _sharedBackgroundSource = source;
-    return source;
 }
 /** The shared source if one exists; never creates one. */
 export function getSharedBackgroundSource() {

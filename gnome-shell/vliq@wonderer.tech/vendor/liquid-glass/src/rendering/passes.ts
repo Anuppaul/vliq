@@ -16,6 +16,17 @@ export class RenderPasses {
     this._passPipelines.clear();
   }
 
+  releasePipeline(key: string): void {
+    this._passPipelines.delete(key);
+  }
+
+  releaseBlurPipelines(): void {
+    for (const key of this._passPipelines.keys()) {
+      if (key.startsWith('gauss-') || key.startsWith('kawase-'))
+        this._passPipelines.delete(key);
+    }
+  }
+
   /**
    * [FIX round 10] Returns a private copy of `base` dedicated to one pass.
    *

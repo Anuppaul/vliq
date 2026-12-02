@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
@@ -15,6 +16,7 @@ import {NativeCssIntegration} from './nativeCssIntegration.js';
 import {SearchSurfaceManager} from './searchSurface.js';
 import {SpotlightSearchController} from './spotlightSearch.js';
 import {QuickBrightnessManager} from './quickBrightness.js';
+import {DisplayColorManager} from './displayColor.js';
 import {
     allocateAcrossRings,
     arcForPosition,
@@ -215,6 +217,7 @@ export default class VLIQRuntime extends Extension {
         }
 
         this._disabled = false;
+        const lifecycle = this._lifecycleGeneration = (this._lifecycleGeneration ?? 0) + 1;
 
         // Runtime revisions are hot-swapped without reloading the stable
         // bootstrap extension. Extension.getSettings() can therefore retain
@@ -266,13 +269,18 @@ export default class VLIQRuntime extends Extension {
         this._dragPointerOrigin = null;
         this._dragGrab = null;
         this._liquidGlassIntegration = null;
+        this._startingBackend = null;
         this._taskbarOrbAnchor = null;
-        this._rendererGeneration = 0;
-        this._rendererSwitchPromise = Promise.resolve();
+        this._rendererGeneration = (this._rendererGeneration ?? 0) + 1;
+        // Preserve the queue across disable/re-enable of the Store instance.
+        // Old asynchronous initialization must settle before a new backend
+        // acquires shared renderer resources.
+        this._rendererSwitchPromise ??= Promise.resolve();
         this._rendererFailureReason = '';
         this._searchSurfaceManager = null;
         this._spotlightSearch = null;
         this._quickBrightnessManager = null;
+        this._displayColorManager = null;
         this._orbPageIndex = 0;
         this._orbPageCount = 1;
         this._orbPageIndicator = null;
@@ -292,7 +300,26 @@ export default class VLIQRuntime extends Extension {
         // A CSS-only backend is a first-class option, not a last-resort
         // broken-theme state. Auto chooses optics when initialization works,
         // but leaves ALL GNOME layouts usable when vendor startup fails.
-        await this._switchRendererBackend();
+        // Register only the renderer preference before awaiting the backend.
+        // Other runtime callbacks still require the completed Orb setup.
+        this._rendererSettingsChangedId = this._settings.connect(
+            'changed::renderer-backend', () => {
+                if (this._disabled || lifecycle !== this._lifecycleGeneration)
+                    return;
+                this._rendererFailureReason = '';
+                void this._switchRendererBackend();
+            });
+        let pending = this._switchRendererBackend();
+        while (true) {
+            await pending;
+            if (this._disabled || lifecycle !== this._lifecycleGeneration)
+                return;
+            // A preference change may have superseded the initial request.
+            // Do not create controls against an unpublished backend.
+            if (pending === this._rendererSwitchPromise)
+                break;
+            pending = this._rendererSwitchPromise;
+        }
 
         this._spotlightSearch =
             new SpotlightSearchController({
@@ -336,6 +363,15 @@ export default class VLIQRuntime extends Extension {
             console.warn('[VLIQ][Brightness] setup skipped: ' + error);
         }
 
+        try {
+            this._displayColorManager = new DisplayColorManager();
+            this._displayColorManager.setup();
+        } catch (error) {
+            try { this._displayColorManager?.cleanup(); } catch {}
+            this._displayColorManager = null;
+            console.warn('[VLIQ][DisplayColor] setup skipped: ' + error);
+        }
+
         this._setOrbEnabled(
             this._settings.get_boolean('orb-enabled')
         );
@@ -363,138 +399,230 @@ export default class VLIQRuntime extends Extension {
     }
 
     _switchRendererBackend(reason = '') {
+        if (this._disabled || !this._settings)
+            return Promise.resolve();
         if (reason)
             this._rendererFailureReason = reason;
         const generation = ++this._rendererGeneration;
+        const current = () => !this._disabled &&
+            generation === this._rendererGeneration;
+        const retire = backend => {
+            try { backend?.disable(); } catch (error) {
+                console.warn('[VLIQ][Renderer] backend cleanup: ' + error);
+            }
+        };
+
+        // Cancel pending work immediately, but keep the serialized queue.
+        // Cancellation invalidates the backend's own generation; a late
+        // promise may still resolve, but cannot publish a replacement.
+        const previousPending = this._startingBackend;
+        this._startingBackend = null;
+        retire(previousPending);
+
         const switchBackend = async () => {
-            if (this._disabled || generation !== this._rendererGeneration)
+            if (!current())
+                return;
+            const old = this._liquidGlassIntegration;
+            // A backend may own a native taskbar anchor that is about to die.
+            // Close any open radial page/preview before destroying the anchor.
+            if (old) {
+                try { this._closeMenu?.(true); } catch {}
+                try { this._hideAppPreview?.(true); } catch {}
+                this._taskbarOrbAnchor = null;
+            }
+            this._liquidGlassIntegration = null;
+            retire(old);
+            if (!current())
                 return;
 
-            const old = this._liquidGlassIntegration;
-            this._liquidGlassIntegration = null;
-            try { old?.disable(); } catch (error) {
-                console.warn('[VLIQ][Renderer] old backend cleanup: ' + error);
-            }
-
-            const requested = this._settings?.get_string?.(
-                'renderer-backend') ?? 'auto';
+            const requested = this._settings?.get_string?.('renderer-backend') ?? 'auto';
             const cssOnly = requested === 'native-css' ||
                 Boolean(this._rendererFailureReason);
-            let backend = cssOnly
-                ? new NativeCssIntegration({vliqSettings: this._settings})
-                : new LiquidGlassIntegration({
-                    vliqSettings: this._settings,
-                    onRendererFailure: error => {
-                        // Defer replacement: never destroy a paint actor
-                        // synchronously from its compositor callback.
-                        if (!this._disabled &&
-                            this._liquidGlassIntegration === backend)
-                            void this._switchRendererBackend(String(error));
-                    },
-                });
+            let candidate = null;
+            let gpu = null;
+            let startupFailure = '';
             let status = cssOnly
                 ? (requested === 'native-css'
                     ? 'Native CSS (selected; no VLIQ shaders)'
                     : 'Native CSS (shader unavailable: ' +
                         this._rendererFailureReason + ')')
                 : 'Auto: Liquid/Frosted GPU renderer';
-
-            try {
+            const start = async backend => {
+                candidate = backend;
+                this._startingBackend = backend;
                 await backend.enable();
+                return current() && this._startingBackend === backend;
+            };
+            const releaseCandidate = () => {
+                const owned = candidate;
+                candidate = null;
+                if (this._startingBackend === owned) {
+                    this._startingBackend = null;
+                    retire(owned);
+                }
+                // Otherwise the superseding request or disable() already
+                // retired it. Never clean another generation's resources.
+            };
+            try {
+                if (cssOnly) {
+                    if (!await start(new NativeCssIntegration({vliqSettings: this._settings}))) {
+                        releaseCandidate();
+                        return;
+                    }
+                } else {
+                    gpu = new LiquidGlassIntegration({
+                        vliqSettings: this._settings,
+                        onRendererFailure: error => {
+                            if (!current() || !gpu)
+                                return;
+                            if (this._startingBackend === gpu)
+                                startupFailure = String(error);
+                            else if (this._liquidGlassIntegration === gpu)
+                                void this._switchRendererBackend(String(error));
+                        },
+                    });
+                    if (!await start(gpu)) {
+                        releaseCandidate();
+                        return;
+                    }
+                    if (startupFailure)
+                        throw new Error(startupFailure);
+                }
             } catch (error) {
-                try { backend.disable(); } catch {}
+                releaseCandidate();
+                if (!current())
+                    return;
                 console.warn('[VLIQ][Renderer] startup: ' + error);
                 if (cssOnly) {
-                    backend = null;
                     status = 'Native CSS unavailable: ' + String(error);
                 } else {
-                    backend = new NativeCssIntegration({
-                        vliqSettings: this._settings,
-                    });
                     try {
-                        backend.enable();
-                        status = 'Native CSS (GPU renderer startup failed)';
+                        if (!await start(new NativeCssIntegration({vliqSettings: this._settings}))) {
+                            releaseCandidate();
+                            return;
+                        }
+                        status = startupFailure
+                            ? 'Native CSS (shader unavailable: ' + startupFailure + ')'
+                            : 'Native CSS (GPU renderer startup failed)';
                     } catch (fallbackError) {
-                        try { backend.disable(); } catch {}
-                        backend = null;
-                        status = 'Renderer unavailable: ' +
-                            String(fallbackError);
+                        releaseCandidate();
+                        status = 'Renderer unavailable: ' + String(fallbackError);
                     }
                 }
             }
-
-            if (this._disabled || generation !== this._rendererGeneration) {
-                try { backend?.disable(); } catch {}
+            if (!current()) {
+                releaseCandidate();
                 return;
             }
-            this._liquidGlassIntegration = backend;
-            backend?.setBottomTaskbarLauncher?.(
-                () => this._showAllApps(),
-                (actor, hovered) => this._onTaskbarLauncherHover(actor, hovered)
-            );
+            if (this._startingBackend === candidate)
+                this._startingBackend = null;
+            this._liquidGlassIntegration = candidate;
+            try {
+                candidate?.setBottomTaskbarLauncher?.(
+                    () => this._showAllApps(),
+                    (actor, hovered) => {
+                        if (this._liquidGlassIntegration === candidate && !this._disabled)
+                            this._onTaskbarLauncherHover(actor, hovered);
+                    });
+            } catch (error) {
+                console.warn('[VLIQ][Renderer] launcher attachment: ' + error);
+            }
+            if (!current())
+                return;
             this._publishRendererStatus(status);
-            this._syncOrbTaskbarMode();
+            try { this._syncOrbTaskbarMode(); } catch (error) {
+                console.warn('[VLIQ][Renderer] Orb layout sync: ' + error);
+            }
         };
 
-        this._rendererSwitchPromise =
-            this._rendererSwitchPromise.then(switchBackend, switchBackend);
+        const pending = this._rendererSwitchPromise ?? Promise.resolve();
+        this._rendererSwitchPromise = pending.then(switchBackend, switchBackend)
+            .catch(error => {
+                // A foreign Shell getter must not poison all later requests.
+                if (current()) {
+                    console.warn('[VLIQ][Renderer] transition: ' + error);
+                    this._publishRendererStatus('Renderer unavailable: ' + String(error));
+                }
+            });
         return this._rendererSwitchPromise;
     }
 
     disable() {
         if (this._disabled)
             return;
-
         this._disabled = true;
-        this._rendererGeneration++;
-
+        this._lifecycleGeneration = (this._lifecycleGeneration ?? 0) + 1;
+        this._rendererGeneration = (this._rendererGeneration ?? 0) + 1;
         if (globalThis[RUNTIME_SINGLETON_KEY] === this)
             delete globalThis[RUNTIME_SINGLETON_KEY];
 
-        this._cancelOpenTimer();
-        this._cancelCloseTimer();
-        this._cancelOrbAutoHideTimer();
-        this._cancelOrbAutoFadeTimer();
-        this._cancelAppPreviewHide();
-        this._hideAppPreview(true);
-        this._globalWindowPreview?.destroy?.();
+        // Independent cleanup operations must survive a disposed foreign actor.
+        const step = (name, action) => {
+            try { action(); } catch (error) {
+                logError(error, 'VLIQ: ' + name + ' cleanup failed');
+            }
+        };
+        for (const [owner, key] of [
+            [this._settings, '_settingsChangedId'],
+            [this._settings, '_rendererSettingsChangedId'],
+            [this._shellSettings, '_favoritesChangedId'],
+            [this._appSystem, '_installedChangedId'],
+            [this._appSystem, '_appStateChangedId'],
+            [Main.layoutManager, '_monitorsChangedId'],
+        ]) {
+            const id = this[key];
+            this[key] = 0;
+            if (id)
+                step(key, () => owner?.disconnect(id));
+        }
+        step('open timer', () => this._cancelOpenTimer());
+        step('close timer', () => this._cancelCloseTimer());
+        step('auto-hide timer', () => this._cancelOrbAutoHideTimer());
+        step('auto-fade timer', () => this._cancelOrbAutoFadeTimer());
+        step('preview timer', () => this._cancelAppPreviewHide());
+        step('Dock hooks', () => this._cleanupDockHoverPreviews());
+        step('app preview', () => this._hideAppPreview(true));
+        step('window preview', () => this._globalWindowPreview?.destroy?.());
         this._globalWindowPreview = null;
         this._globalPreviewAnchor = null;
-        this._quickBrightnessManager?.cleanup();
+        step('display color', () => this._displayColorManager?.cleanup());
+        this._displayColorManager = null;
+        step('brightness', () => this._quickBrightnessManager?.cleanup());
         this._quickBrightnessManager = null;
-        this._spotlightSearch?.destroy?.();
+        step('Spotlight', () => this._spotlightSearch?.destroy?.());
         this._spotlightSearch = null;
-        this._searchSurfaceManager?.cleanup?.();
+        step('search surface', () => this._searchSurfaceManager?.cleanup?.());
         this._searchSurfaceManager = null;
-        this._cleanupDockHoverPreviews();
-        this._closeMenu(true);
-        this._destroyClosingActors();
-        this._liquidGlassIntegration?.disable();
 
-        if (this._settings && this._settingsChangedId)
-            this._settings.disconnect(this._settingsChangedId);
-        if (this._shellSettings && this._favoritesChangedId)
-            this._shellSettings.disconnect(this._favoritesChangedId);
-        if (this._appSystem && this._installedChangedId)
-            this._appSystem.disconnect(this._installedChangedId);
-        if (this._appSystem && this._appStateChangedId)
-            this._appSystem.disconnect(this._appStateChangedId);
-        if (this._monitorsChangedId)
-            Main.layoutManager.disconnect(this._monitorsChangedId);
-
-        if (this._dragGrab) {
-            const dragGrab = this._dragGrab;
-            this._dragGrab = null;
-            this._dragging = false;
-            this._dragPointerOrigin = null;
-            this._liquidGlassIntegration?.setOrbDragging?.(false);
-            dragGrab.dismiss();
+        const grab = this._dragGrab;
+        this._dragGrab = null;
+        this._dragging = false;
+        this._dragPointerOrigin = null;
+        if (grab) {
+            step('drag grab', () => grab.dismiss());
+            step('drag state', () => this._liquidGlassIntegration?.setOrbDragging?.(false));
         }
+        step('Orb menu', () => this._closeMenu(true));
+        step('closing actors', () => this._destroyClosingActors());
+        // Inactive cached pages can be detached from the layer.
+        for (const buttons of this._orbPageSession?.inactiveButtons?.values() ?? [])
+            for (const actor of buttons)
+                step('cached Orb actor', () => actor.destroy?.());
+        this._orbPageSession?.inactiveButtons?.clear();
+        this._orbPageSession = null;
 
-        this._hideOrbPageIndicator(true);
-        this._destroyGeometryActors();
-        this._orbLastPageScrollUs = 0;
-        this._layer?.destroy();
+        const starting = this._startingBackend;
+        const renderer = this._liquidGlassIntegration;
+        this._startingBackend = null;
+        this._liquidGlassIntegration = null;
+        if (starting && starting !== renderer)
+            step('pending renderer', () => starting.disable());
+        step('renderer', () => renderer?.disable());
+        step('page indicator', () => this._hideOrbPageIndicator(true));
+        step('geometry actors', () => this._destroyGeometryActors());
+        step('auto-hide timer', () => this._cancelOrbAutoHideTimer());
+        step('auto-fade timer', () => this._cancelOrbAutoFadeTimer());
+        step('layer', () => this._layer?.destroy());
         this._layer = null;
         this._orb = null;
         this._orbContent = null;
@@ -509,22 +637,22 @@ export default class VLIQRuntime extends Extension {
         this._appPreviewHideTimeoutId = 0;
         this._dockPreviewHooks = new Map();
         this._dockPreviewRescanId = 0;
+        this._nativeDockIndicatorHooks?.clear();
         this._radialActors = [];
-        this._closingActors.clear();
+        this._closingActors?.clear();
         this._closingActors = null;
-        this._liquidGlassIntegration = null;
-        this._searchSurfaceManager = null;
-        this._spotlightSearch = null;
         this._orbPageIndicator = null;
         this._orbPageIndex = 0;
         this._orbPageCount = 1;
         this._orbLastPageScrollUs = 0;
-        this._orbPageSession = null;
         this._activeOrbPageIndex = null;
         this._geometryActors = [];
+        this._globalPreviewItems = null;
+        this._taskbarOrbAnchor = null;
         this._appSystem = null;
         this._shellSettings = null;
         this._settings = null;
+        this._menuOpen = false;
     }
 
     _removeStaleLayers() {
@@ -905,11 +1033,10 @@ export default class VLIQRuntime extends Extension {
 
     _connectSignals() {
         this._settingsChangedId = this._settings.connect('changed', (_settings, key) => {
-            if (key === 'renderer-backend') {
-                this._rendererFailureReason = '';
-                void this._switchRendererBackend();
+            if (this._disabled || !this._settings)
                 return;
-            }
+            if (key === 'renderer-backend')
+                return; // Dedicated early listener owns backend requests.
             if (key === 'top-header-layout' ||
                 key === 'top-header-runtime-status') {
                 // The active native layout may change one second after a
@@ -1012,6 +1139,8 @@ export default class VLIQRuntime extends Extension {
         });
 
         const refreshLaunchers = () => {
+            if (this._disabled)
+                return;
             this._orbPageIndex = 0;
             this._orbLastPageScrollUs = 0;
             this._refreshOpenMenu();
@@ -1033,6 +1162,8 @@ export default class VLIQRuntime extends Extension {
         this._monitorsChangedId = Main.layoutManager.connect(
             'monitors-changed',
             () => {
+                if (this._disabled)
+                    return;
                 this._syncLayerSize();
                 this._syncOrbFromSettings();
                 this._refreshOpenMenu();
@@ -1149,6 +1280,7 @@ export default class VLIQRuntime extends Extension {
         this._cancelOrbAutoHideTimer();
 
         if (
+            this._disabled || !this._settings ||
             !this._orb ||
             !this._settings.get_boolean('auto-hide-orb') ||
             this._dragging ||
@@ -1159,10 +1291,12 @@ export default class VLIQRuntime extends Extension {
         }
 
         const delay = this._settings.get_int('auto-hide-delay');
-        this._orbAutoHideTimeoutId = GLib.timeout_add(
+        const sourceId = this._orbAutoHideTimeoutId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT,
             delay,
             () => {
+                if (this._disabled || this._orbAutoHideTimeoutId !== sourceId)
+                    return GLib.SOURCE_REMOVE;
                 this._orbAutoHideTimeoutId = 0;
 
                 if (
@@ -1183,8 +1317,9 @@ export default class VLIQRuntime extends Extension {
 
     _cancelOrbAutoHideTimer() {
         if (this._orbAutoHideTimeoutId) {
-            GLib.source_remove(this._orbAutoHideTimeoutId);
+            const id = this._orbAutoHideTimeoutId;
             this._orbAutoHideTimeoutId = 0;
+            try { GLib.source_remove(id); } catch {}
         }
     }
 
@@ -1192,6 +1327,7 @@ export default class VLIQRuntime extends Extension {
         this._cancelOrbAutoFadeTimer();
 
         if (
+            this._disabled || !this._settings ||
             !this._orb ||
             !this._settings.get_boolean('auto-fade-orb') ||
             this._settings.get_boolean('auto-hide-orb') ||
@@ -1209,10 +1345,12 @@ export default class VLIQRuntime extends Extension {
             return;
         }
 
-        this._orbAutoFadeTimeoutId = GLib.timeout_add(
+        const sourceId = this._orbAutoFadeTimeoutId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT,
             delay,
             () => {
+                if (this._disabled || this._orbAutoFadeTimeoutId !== sourceId)
+                    return GLib.SOURCE_REMOVE;
                 this._orbAutoFadeTimeoutId = 0;
 
                 if (
@@ -1235,8 +1373,9 @@ export default class VLIQRuntime extends Extension {
 
     _cancelOrbAutoFadeTimer() {
         if (this._orbAutoFadeTimeoutId) {
-            GLib.source_remove(this._orbAutoFadeTimeoutId);
+            const id = this._orbAutoFadeTimeoutId;
             this._orbAutoFadeTimeoutId = 0;
+            try { GLib.source_remove(id); } catch {}
         }
     }
 
@@ -1485,7 +1624,7 @@ export default class VLIQRuntime extends Extension {
 
     _scheduleOpen() {
         this._cancelCloseTimer();
-        if (this._menuOpen || this._openTimeoutId)
+        if (this._disabled || !this._settings || this._menuOpen || this._openTimeoutId)
             return;
 
         const delay = this._settings.get_int('hover-delay');
@@ -1494,10 +1633,12 @@ export default class VLIQRuntime extends Extension {
             return;
         }
 
-        this._openTimeoutId = GLib.timeout_add(
+        const sourceId = this._openTimeoutId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT,
             delay,
             () => {
+                if (this._disabled || this._openTimeoutId !== sourceId)
+                    return GLib.SOURCE_REMOVE;
                 this._openTimeoutId = 0;
                 if (!this._dragging &&
                     (this._orb?.get_hover() ||
@@ -1510,13 +1651,15 @@ export default class VLIQRuntime extends Extension {
 
     _scheduleClose() {
         this._cancelOpenTimer();
-        if (!this._menuOpen || this._closeTimeoutId)
+        if (this._disabled || !this._settings || !this._menuOpen || this._closeTimeoutId)
             return;
 
-        this._closeTimeoutId = GLib.timeout_add(
+        const sourceId = this._closeTimeoutId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT,
             this._settings.get_int('close-delay'),
             () => {
+                if (this._disabled || this._closeTimeoutId !== sourceId)
+                    return GLib.SOURCE_REMOVE;
                 this._closeTimeoutId = 0;
                 this._closeMenu();
                 return GLib.SOURCE_REMOVE;
@@ -1526,19 +1669,23 @@ export default class VLIQRuntime extends Extension {
 
     _cancelOpenTimer() {
         if (this._openTimeoutId) {
-            GLib.source_remove(this._openTimeoutId);
+            const id = this._openTimeoutId;
             this._openTimeoutId = 0;
+            try { GLib.source_remove(id); } catch {}
         }
     }
 
     _cancelCloseTimer() {
         if (this._closeTimeoutId) {
-            GLib.source_remove(this._closeTimeoutId);
+            const id = this._closeTimeoutId;
             this._closeTimeoutId = 0;
+            try { GLib.source_remove(id); } catch {}
         }
     }
 
     _openMenu(reusePageSession = false, recycledButtons = null) {
+        if (this._disabled || !this._settings)
+            return;
         this._cancelOpenTimer();
         this._cancelCloseTimer();
         this._cancelOrbAutoHideTimer();
@@ -2417,10 +2564,11 @@ export default class VLIQRuntime extends Extension {
             if (!actor || actor === global.window_group)
                 return;
 
-            if (
-                actor.get_name?.() ===
-                'dashtodockDashContainer'
-            ) {
+            const name = actor.get_name?.() ?? '';
+            if (name.startsWith('vliq-') || name.startsWith('lg-'))
+                return;
+
+            if (name === 'dashtodockDashContainer') {
                 found.push(actor);
                 return;
             }
@@ -2544,6 +2692,7 @@ export default class VLIQRuntime extends Extension {
             destroyId: 0,
             label,
             labelVisibleId: 0,
+            labelIdleId: 0,
         };
 
         if (label) {
@@ -2602,10 +2751,15 @@ export default class VLIQRuntime extends Extension {
                                 label?.hide?.();
                             } catch {}
 
-                            GLib.idle_add(
+                            if (entry.labelIdleId)
+                                return;
+                            entry.labelIdleId = GLib.idle_add(
                                 GLib.PRIORITY_DEFAULT_IDLE,
                                 () => {
+                                    entry.labelIdleId = 0;
                                     if (
+                                        !this._disabled &&
+                                        this._dockPreviewHooks?.get(actor) === entry &&
                                         this._appPreviewAnchor === actor &&
                                         actor.get_hover?.()
                                     ) {
@@ -2631,13 +2785,7 @@ export default class VLIQRuntime extends Extension {
             entry.destroyId = actor.connect(
                 'destroy',
                 () => {
-                    this._dockPreviewHooks.delete(actor);
-
-                    if (
-                        this._appPreviewAnchor === actor
-                    ) {
-                        this._hideAppPreview(true);
-                    }
+                    this._releaseDockPreviewHook(actor, entry, true);
                 }
             );
         } catch {}
@@ -2645,11 +2793,116 @@ export default class VLIQRuntime extends Extension {
         this._dockPreviewHooks.set(actor, entry);
     }
 
+    _nativeDockIndicatorInk() {
+        const group = Main.layoutManager?.uiGroup;
+        if (group?.has_style_class_name?.('vliq-global-milky'))
+            return '#32343b';
+        if (group?.has_style_class_name?.('vliq-native-css'))
+            return group.has_style_class_name('vliq-native-css-dark')
+                ? '#F9F6F2' : '#32343b';
+        return Main.panel?.has_style_class_name?.('vliq-status-ink-dark')
+            ? '#32343b' : '#F9F6F2';
+    }
+
+    _restoreNativeDockIndicator(actor) {
+        const entry = this._nativeDockIndicatorHooks?.get(actor);
+        if (!entry)
+            return;
+        this._nativeDockIndicatorHooks.delete(actor);
+        for (const {indicator, original, wrapper, own} of entry.hooks) {
+            try {
+                if (indicator._computeStyle === wrapper) {
+                    if (own)
+                        indicator._computeStyle = original;
+                    else
+                        delete indicator._computeStyle;
+                    indicator._area?.queue_repaint?.();
+                }
+            } catch {}
+        }
+        try {
+            if (entry.dot?.get_style?.() === entry.applied)
+                entry.dot.set_style(entry.originalStyle);
+        } catch {}
+    }
+
+    _syncNativeDockIndicator(actor, ink) {
+        this._nativeDockIndicatorHooks ??= new Map();
+        const owner = actor._indicator;
+        const dot = actor._dot;
+        let entry = this._nativeDockIndicatorHooks.get(actor);
+        if (entry && (entry.owner !== owner || entry.dot !== dot)) {
+            this._restoreNativeDockIndicator(actor);
+            entry = null;
+        }
+        if (!entry) {
+            entry = {owner, dot, hooks: [], ink,
+                originalStyle: dot?.get_style?.() ?? null, applied: null};
+            this._nativeDockIndicatorHooks.set(actor, entry);
+            for (const indicator of owner?._indicators ?? []) {
+                if (!indicator?._area || typeof indicator._computeStyle !== 'function')
+                    continue;
+                const original = indicator._computeStyle;
+                const own = Object.prototype.hasOwnProperty.call(indicator, '_computeStyle');
+                const wrapper = function (...args) {
+                    const result = original.apply(this, args);
+                    const Color = Clutter.Color ?? Cogl.Color;
+                    const [ok, color] = Color.from_string(entry.ink);
+                    if (ok) {
+                        this._bodyColor = color;
+                        this._borderColor = color;
+                    }
+                    return result;
+                };
+                indicator._computeStyle = wrapper;
+                entry.hooks.push({indicator, original, wrapper, own});
+            }
+            entry.ink = null;
+        }
+        if (entry.ink === ink)
+            return;
+        entry.ink = ink;
+        if (dot) {
+            const base = (entry.originalStyle ?? '').replace(
+                /(?:^|;)\s*background-color\s*:[^;]*/gi, '');
+            entry.applied = base + (base && !base.endsWith(';') ? ';' : '') +
+                'background-color: ' + ink + ';';
+            dot.set_style?.(entry.applied);
+        }
+        for (const {indicator} of entry.hooks)
+            indicator._area?.queue_repaint?.();
+    }
+
+    _releaseDockPreviewHook(actor, entry, actorDestroyed = false) {
+        if (this._dockPreviewHooks?.get(actor) !== entry)
+            return;
+        this._dockPreviewHooks.delete(actor);
+        const idle = entry.labelIdleId;
+        entry.labelIdleId = 0;
+        if (idle) {
+            try { GLib.source_remove(idle); } catch {}
+        }
+        if (!actorDestroyed) {
+            try { if (entry.hoverId) actor.disconnect(entry.hoverId); } catch {}
+            try { if (entry.destroyId) actor.disconnect(entry.destroyId); } catch {}
+        }
+        try {
+            if (entry.label && entry.labelVisibleId)
+                entry.label.disconnect(entry.labelVisibleId);
+        } catch {}
+        entry.hoverId = entry.destroyId = entry.labelVisibleId = 0;
+        try { this._restoreNativeDockIndicator(actor); } catch {}
+        if (this._globalPreviewAnchor === actor || this._appPreviewAnchor === actor) {
+            try { this._hideAppPreview(true); } catch {}
+        }
+    }
+
     _scanDockHoverPreviews() {
         if (this._disabled)
             return;
 
         const live = new Set();
+        const ink = this._nativeDockIndicatorInk();
 
         for (
             const container of
@@ -2660,39 +2913,19 @@ export default class VLIQRuntime extends Extension {
                 this._findDockAppActors(container)
             ) {
                 live.add(actor);
+                this._syncNativeDockIndicator(actor, ink);
                 this._hookDockPreviewActor(actor, app);
             }
         }
 
-        for (
-            const [actor, entry] of
-            [...this._dockPreviewHooks]
-        ) {
-            if (live.has(actor))
-                continue;
+        for (const actor of this._nativeDockIndicatorHooks?.keys() ?? []) {
+            if (!live.has(actor))
+                this._restoreNativeDockIndicator(actor);
+        }
 
-            try {
-                if (entry.hoverId)
-                    actor.disconnect(entry.hoverId);
-            } catch {}
-
-            try {
-                if (entry.destroyId)
-                    actor.disconnect(entry.destroyId);
-            } catch {}
-
-            try {
-                if (
-                    entry.label &&
-                    entry.labelVisibleId
-                ) {
-                    entry.label.disconnect(
-                        entry.labelVisibleId
-                    );
-                }
-            } catch {}
-
-            this._dockPreviewHooks.delete(actor);
+        for (const [actor, entry] of this._dockPreviewHooks) {
+            if (!live.has(actor))
+                this._releaseDockPreviewHook(actor, entry);
         }
     }
 
@@ -2700,15 +2933,13 @@ export default class VLIQRuntime extends Extension {
         this._cleanupDockHoverPreviews();
         this._scanDockHoverPreviews();
 
-        this._dockPreviewRescanId =
+        const sourceId = this._dockPreviewRescanId =
             GLib.timeout_add(
                 GLib.PRIORITY_DEFAULT,
                 DOCK_PREVIEW_RESCAN_MS,
                 () => {
-                    if (this._disabled) {
-                        this._dockPreviewRescanId = 0;
+                    if (this._disabled || this._dockPreviewRescanId !== sourceId)
                         return GLib.SOURCE_REMOVE;
-                    }
 
                     this._scanDockHoverPreviews();
                     return GLib.SOURCE_CONTINUE;
@@ -2717,42 +2948,15 @@ export default class VLIQRuntime extends Extension {
     }
 
     _cleanupDockHoverPreviews() {
-        if (this._dockPreviewRescanId) {
-            try {
-                GLib.source_remove(
-                    this._dockPreviewRescanId
-                );
-            } catch {}
-            this._dockPreviewRescanId = 0;
+        const id = this._dockPreviewRescanId;
+        this._dockPreviewRescanId = 0;
+        if (id) {
+            try { GLib.source_remove(id); } catch {}
         }
-
-        for (
-            const [actor, entry] of
-            this._dockPreviewHooks ?? []
-        ) {
-            try {
-                if (entry.hoverId)
-                    actor.disconnect(entry.hoverId);
-            } catch {}
-
-            try {
-                if (entry.destroyId)
-                    actor.disconnect(entry.destroyId);
-            } catch {}
-
-            try {
-                if (
-                    entry.label &&
-                    entry.labelVisibleId
-                ) {
-                    entry.label.disconnect(
-                        entry.labelVisibleId
-                    );
-                }
-            } catch {}
-        }
-
-        this._dockPreviewHooks?.clear?.();
+        for (const [actor, entry] of this._dockPreviewHooks ?? [])
+            this._releaseDockPreviewHook(actor, entry);
+        for (const actor of this._nativeDockIndicatorHooks?.keys() ?? [])
+            this._restoreNativeDockIndicator(actor);
     }
 
     _monitorAt(x, y) {
@@ -3162,10 +3366,12 @@ export default class VLIQRuntime extends Extension {
         if (!this._appPreview)
             return;
 
-        this._appPreviewHideTimeoutId = GLib.timeout_add(
+        const sourceId = this._appPreviewHideTimeoutId = GLib.timeout_add(
             GLib.PRIORITY_DEFAULT,
             APP_PREVIEW_HIDE_DELAY,
             () => {
+                if (this._disabled || this._appPreviewHideTimeoutId !== sourceId)
+                    return GLib.SOURCE_REMOVE;
                 this._appPreviewHideTimeoutId = 0;
 
                 if (this._appPreview?.get_hover())
@@ -3178,13 +3384,12 @@ export default class VLIQRuntime extends Extension {
     }
 
     _cancelAppPreviewHide() {
-        if (this._globalWindowPreview)
-            return; // Native preview manages its own leave grace.
         if (!this._appPreviewHideTimeoutId)
             return;
 
-        GLib.source_remove(this._appPreviewHideTimeoutId);
+        const id = this._appPreviewHideTimeoutId;
         this._appPreviewHideTimeoutId = 0;
+        try { GLib.source_remove(id); } catch {}
     }
 
     _hideAppPreview(immediate = false) {

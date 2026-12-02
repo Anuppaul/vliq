@@ -75,7 +75,6 @@ for (const selector of [
     '#overviewGroup #dash .app-well-app-running-dot',
     '#overviewGroup #dash .app-grid-running-dot',
     '.vliq-running-dot',
-    '#panel.vliq-bottom-taskbar .vliq-taskbar-running-dot',
 ]) assert.ok(shared.includes(selector),
     'global native dot missing: ' + selector);
 const dot = rule('#dashtodockDashContainer .app-well-app-running-dot');
@@ -83,7 +82,7 @@ const existingDot = css.slice(css.indexOf(
     '#panel.vliq-bottom-taskbar .vliq-taskbar-running-dot {'));
 for (const token of [
     'min-width: 5px', 'min-height: 5px',
-    'rgba(235, 244, 255, 0.94)', 'border-radius: 999px',
+    '#F9F6F2', 'border-radius: 999px',
 ]) {
     assert.ok(existingDot.includes(token),
         'original Bottom Taskbar running dot changed');
@@ -106,9 +105,14 @@ const dynamic = integration.slice(
     integration.indexOf('    _applyCardAppearanceStylesheet('),
     integration.indexOf('    isBottomTaskbarActive()', integration.indexOf(
         '    _applyCardAppearanceStylesheet(')));
-assert.ok(dynamic.includes(
-    "background-color: rgba(235, 244, 255, 0.94) !important"),
-    'runtime-generated CSS must keep the white Orb dot');
+assert.doesNotMatch(dynamic, /\.vliq-running-dot \{/, 'generated CSS must not override the dot palette');
+assert.match(bottom, /_paintRunningDot\(dot, ink = this\._readRunningDotInk\(\)\)/);
+assert.match(bottom, /vliq-status-ink-dark'\)\)\s*return '#32343b'/);
+for (const selector of ['.vliq-global-milky .vliq-running-dot']) {
+    const start = css.indexOf(selector);
+    assert.ok(start >= 0);
+    assert.match(css.slice(start, css.indexOf('}', start)), /background-color: #32343b !important/);
+}
 assert.doesNotMatch(dynamic,
     /\.vliq-running-dot \{\\n' \+\s*'  background-color: ' \+ accentColor/,
     'desktop accent may never recolor native running indicators');

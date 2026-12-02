@@ -29,55 +29,70 @@ jobs:
             while IFS= read -r -d '' file; do
               node --input-type=module --check < "$file"
             done
-          node tools/test_frame_budget.mjs
-          node tools/test_orb_transitions.mjs
-          node tools/test_native_dock_autohide.mjs
-          node tools/test_glass_flicker.mjs
-          node tools/test_native_dock_settings.mjs
-          node tools/test_popup_overview_capture.mjs
-          node tools/test_calendar_overview_backdrop.mjs
-          node tools/test_calendar_flat_cards.mjs
-          node tools/test_popup_hover_card_parity.mjs
-          node tools/test_global_header_popup_parity.mjs
-          node tools/test_three_part_main_card.mjs
-          node tools/test_quick_premium_spacing.mjs
-          node tools/test_quick_expanded_milky_opacity.mjs
-          node tools/test_quick_first_click.mjs
-          node tools/test_quick_brightness.mjs
-          node tools/test_native_css_renderer.mjs
-          node tools/test_native_milky_controls.mjs
-          node tools/test_milky_actor_paint.mjs
-          node tools/test_milky_fixed_roles.mjs
-          node tools/test_milky_liquid_surface_parity.mjs
-          node tools/test_fullscreen_panel_guard.mjs
-          node tools/test_wallpaper_atmosphere.mjs
-          node tools/test_wallpaper_atmosphere_ui.mjs
-          node tools/test_wallpaper_atmosphere_visual_strength.mjs
-          node tools/test_store_bootstrap_async.mjs
-          node tools/test_preview_glass.mjs
-          node tools/test_top_bar_islands.mjs
-          node tools/test_bottom_taskbar.mjs
-          node tools/test_bottom_taskbar_preview.mjs
-          node tools/test_global_preview_router.mjs
-          node tools/test_spotlight_dark_search.mjs
-          node tools/test_global_icon_paint.mjs
-          node tools/test_bottom_taskbar_borderless.mjs
-          node tools/test_bottom_taskbar_date_contrast.mjs
-          node tools/test_desktop_layout_preferences.mjs
-          node tools/test_widgets_removed.mjs
-          node tools/test_preview_layout.mjs
-          node tools/test_liquid_optics.mjs
-          node tools/test_frosted_crystal.mjs
-          node tools/test_liquid_frosted_milky_white.mjs
-          node tools/test_milky_glass.mjs
-          node tools/test_milky_controls.mjs
-          node tools/test_milky_grain_sync.mjs
-          node tools/test_milky_white_black_toggle.mjs
-          node tools/test_milky_stylesheet_live.mjs
-          node tools/test_milky_global_integration.mjs
-          node tools/test_system_dark_bottom_taskbar.mjs
-          node tools/test_adaptive_blue_edge.mjs
-          node tools/test_hot_swap_shader_root.mjs
+          failed=0
+          for test in \
+            tools/test_single_glass_paint.mjs \
+            tools/test_wallpaper_retired.mjs \
+            tools/test_frame_budget.mjs \
+            tools/test_orb_transitions.mjs \
+            tools/test_native_dock_autohide.mjs \
+            tools/test_glass_flicker.mjs \
+            tools/test_native_dock_settings.mjs \
+            tools/test_popup_overview_capture.mjs \
+            tools/test_window_clone_lifecycle.mjs \
+            tools/test_gpu_resource_lifecycle.mjs \
+            tools/test_frame_scheduler_lifecycle.mjs \
+            tools/test_adaptive_sampling_lifecycle.mjs \
+            tools/test_runtime_teardown_lifecycle.mjs \
+            tools/test_native_api_ownership.mjs \
+            tools/test_spotlight_session_safety.mjs \
+            tools/test_background_mirror_lifecycle.mjs \
+            tools/test_calendar_overview_backdrop.mjs \
+            tools/test_calendar_flat_cards.mjs \
+            tools/test_popup_hover_card_parity.mjs \
+            tools/test_global_header_popup_parity.mjs \
+            tools/test_three_part_main_card.mjs \
+            tools/test_quick_premium_spacing.mjs \
+            tools/test_quick_expanded_milky_opacity.mjs \
+            tools/test_quick_first_click.mjs \
+            tools/test_quick_brightness.mjs \
+            tools/test_native_css_renderer.mjs \
+            tools/test_native_milky_controls.mjs \
+            tools/test_milky_actor_paint.mjs \
+            tools/test_milky_fixed_roles.mjs \
+            tools/test_milky_liquid_surface_parity.mjs \
+            tools/test_fullscreen_panel_guard.mjs \
+            tools/test_store_bootstrap_async.mjs \
+            tools/test_bootstrap_lifecycle.mjs \
+            tools/test_preview_glass.mjs \
+            tools/test_top_bar_islands.mjs \
+            tools/test_bottom_taskbar.mjs \
+            tools/test_bottom_taskbar_preview.mjs \
+            tools/test_global_preview_router.mjs \
+            tools/test_spotlight_dark_search.mjs \
+            tools/test_global_icon_paint.mjs \
+            tools/test_bottom_taskbar_borderless.mjs \
+            tools/test_bottom_taskbar_date_contrast.mjs \
+            tools/test_desktop_layout_preferences.mjs \
+            tools/test_widgets_removed.mjs \
+            tools/test_preview_layout.mjs \
+            tools/test_liquid_optics.mjs \
+            tools/test_frosted_crystal.mjs \
+            tools/test_liquid_frosted_milky_white.mjs \
+            tools/test_milky_glass.mjs \
+            tools/test_milky_controls.mjs \
+            tools/test_milky_grain_sync.mjs \
+            tools/test_milky_white_black_toggle.mjs \
+            tools/test_milky_stylesheet_live.mjs \
+            tools/test_milky_global_integration.mjs \
+            tools/test_system_dark_bottom_taskbar.mjs \
+            tools/test_adaptive_blue_edge.mjs \
+            tools/test_hot_swap_shader_root.mjs \
+          ; do
+            echo "=== $test ==="
+            node "$test" || failed=1
+          done
+          if (( failed )); then exit 1; fi
           # Validate the modified vendored modules as well as VLIQ's own JS.
           node --input-type=module --check < gnome-shell/vliq@wonderer.tech/vendor/liquid-glass/dist/liquidEffect.js
           node --input-type=module --check < gnome-shell/vliq@wonderer.tech/vendor/liquid-glass/dist/rendering/material.js

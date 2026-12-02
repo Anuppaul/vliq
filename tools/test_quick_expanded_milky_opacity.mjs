@@ -62,9 +62,9 @@ assert.doesNotMatch(css,
 assert.match(css,
     /\.vliq-global-milky \.vliq-liquid-quick-menu-root \.quick-toggle-menu StLabel/,
     'expanded list labels must use readable dark text over white');
-assert.match(css,
-    /\.vliq-global-milky \.vliq-liquid-quick-menu-root \.quick-toggle-menu \.vliq-quick-active StLabel/,
-    'selected-row text must retain GNOME accent');
+assert.match(body(css, '.vliq-global-milky .vliq-quick-foreground-dark .quick-toggle-menu .vliq-quick-active StLabel'),
+    /color:\s*#32343b\s*!important/,
+    'selected-row text uses approved dark foreground on Milky');
 assert.match(css, /\.vliq-liquid-quick-menu-root \.quick-toggle-menu \.popup-menu-item \{/,
     'GNOME option rows remain individually clickable and spaced');
 assert.equal(buildMilkyAppearanceCss({milky: false}), '',

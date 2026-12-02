@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const src=await readFile(new URL('../gnome-shell/vliq@wonderer.tech/spotlightSearch.js',import.meta.url),'utf8');
+const clean=src.replace(/^import .*;$/gm,'').replace(/^export /gm,'');
+const Shell={ActionMode:{NORMAL:1,OVERVIEW:2,ALL:-1,SYSTEM_MODAL:32,LOCK_SCREEN:4}};
+const Main={sessionMode:{isLocked:false,isGreeter:false},actionMode:1,overview:{visible:false}};
+const Controller=new Function('Main','Shell','return '+clean.slice(clean.indexOf('class SpotlightSearchController')))(Main,Shell);
+const c=Object.create(Controller.prototype);
+c._enabled=true;c._visible=false;c._pendingOpen=false;
+let opened=0;
+c._open=()=>opened++;
+c.toggle();
+assert.equal(opened,1);
+for(const mode of [4,8,16,32,64,128,-1,0]){
+    Main.actionMode=mode;c.toggle();
+}
+assert.equal(opened,1);
+Main.actionMode=1;Main.sessionMode.isLocked=true;c.toggle();
+Main.sessionMode.isLocked=false;Main.sessionMode.isGreeter=true;c.toggle();
+Main.sessionMode=null;c.toggle();
+assert.equal(opened,1);
+Main.sessionMode={isLocked:false,isGreeter:false};Main.actionMode=2;c.toggle();
+assert.equal(opened,2);
+const original=Controller.prototype._open;
+c._settings={get_boolean:()=>true};
+c._ensureUi=()=>{throw Error('locked session reached UI construction');};
+Main.sessionMode.isLocked=true;original.call(c);
+Main.sessionMode.isLocked=false;
+assert.match(src,/get_seat_state\?\.\(\) !== Clutter\.GrabState\.ALL/);
+console.log('Spotlight session guard: lock, greeter, modal and normal/overview PASS.');

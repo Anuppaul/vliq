@@ -304,6 +304,7 @@ export const LiquidEffect = GObject.registerClass({
   // ApplicationManager notice an inner re-render and repair the outer.
   declare private _recaptureSerial: number;
   // See setLiveGeometryHook().
+  declare private _cleanedUp: boolean;
   declare private _liveGeometryHook: (() => void) | null;
   declare private _inLiveGeometry: boolean;
 
@@ -337,6 +338,7 @@ export const LiquidEffect = GObject.registerClass({
     this._owner = owner ?? '?';
     this._diagOwnerLabel = '';
 
+    this._cleanedUp = false;
     this._shadersLoaded = false;
         this._shadersFailed = false;
         this._pipelineFailures = 0;
@@ -397,6 +399,8 @@ export const LiquidEffect = GObject.registerClass({
     try {
       await this._pipelines.load(this._extensionPath);
 
+      if (this._cleanedUp) return;
+
       this._shadersLoaded = true;
 
       const elapsedMs = (GLib.get_monotonic_time() - diagStart) / 1000;
@@ -411,6 +415,7 @@ export const LiquidEffect = GObject.registerClass({
       actor?.queue_redraw();
       actor?.get_parent()?.queue_redraw();
     } catch (e) {
+      if (this._cleanedUp) return;
       this._shadersFailed = true;
       this._logger?.error(`[Liquid Glass] Failed to load shaders asynchronously: ${e}`);
     }
@@ -445,6 +450,7 @@ export const LiquidEffect = GObject.registerClass({
    * @param paintContext Current paint context, holding a reference to the on-screen framebuffer
    */
   vfunc_paint_target(_paintNode: Clutter.PaintNode, paintContext: Clutter.PaintContext): void {
+    if (this._cleanedUp) return;
     this._notePaint();
     // ── Live geometry ───────────────────────────────────────────────────────
     // [FIX] The one place in the frame where an animated actor's position is
@@ -458,8 +464,8 @@ export const LiquidEffect = GObject.registerClass({
     // corrects the uniforms for this very paint.
     this._runLiveGeometryHook();
     if (!this._preparePaint()) {
-      // Fall back to OffscreenEffect's default drawing.
-      super.vfunc_paint_target(_paintNode, paintContext);
+      // Use the owner-specific fallback policy.
+      this._paintRawFallback(_paintNode, paintContext);
       return;
     }
 
@@ -493,7 +499,7 @@ export const LiquidEffect = GObject.registerClass({
     // Grab the FBO texture OffscreenEffect captured from the actor.
     const srcTex = this.get_texture() as Cogl.Texture2D | null;
     if (!srcTex) {
-      super.vfunc_paint_target(_paintNode, paintContext);
+      this._paintRawFallback(_paintNode, paintContext);
       return;
     }
     // [PERF B2] Keep "which glass owns this capture" current, so a glass
@@ -517,7 +523,7 @@ export const LiquidEffect = GObject.registerClass({
     // would cause rounding error from bit-shifting (w >> 1) an odd value to
     // accumulate across passes, misaligning the sharp and blurred layers.
     if (!this._resizeBlur(blurW, blurH, reuseBlur)) {
-      super.vfunc_paint_target(_paintNode, paintContext);
+      this._paintRawFallback(_paintNode, paintContext);
       return;
     }
     // ─────────────────────────────────────────────────────────────────────
@@ -541,6 +547,14 @@ export const LiquidEffect = GObject.registerClass({
     const paintOpacity = this._compositePaint(_paintNode, paintContext, capture, layer0UV);
     if (paintOpacity === null) return;
     this._snapshotPaint(srcTex, effectiveTex, capture, paintOpacity);
+  }
+
+  private _paintRawFallback(paintNode: Clutter.PaintNode, paintContext: Clutter.PaintContext): void {
+    // Capture-only effects must not paint the unmasked desktop on warmup.
+    // Native CSS/ready handoffs own fallback; preserve application effects.
+    if (this._owner === 'dock' || this._owner?.startsWith('vliq-'))
+      return;
+    super.vfunc_paint_target(paintNode, paintContext);
   }
 
   private _notePaint(): void {
@@ -813,6 +827,10 @@ export const LiquidEffect = GObject.registerClass({
     // arbitrary sub-rect of the capture anyway. Cropping first would mean a
     // full-resolution copy of exactly the pixels we are trying not to touch.
     let effectiveTexOut: Cogl.Texture = srcTex;
+    // Crop is independent of the blur pool. Release it when no longer
+    // needed, not after scheduling a new crop for this frame.
+    if (!this._cropPassEnabled || blurRect || (srcW === effectiveW && srcH === effectiveH))
+      this._crop.clear();
     if (this._cropPassEnabled && !blurRect && !reuseBlur &&
       (srcW !== effectiveW || srcH !== effectiveH)) {
       try {
@@ -834,7 +852,6 @@ export const LiquidEffect = GObject.registerClass({
       try {
         const ctx = this._getCoglContext();
         if (!ctx) throw new Error('Could not obtain a Cogl context');
-        this._crop.clear();
         this._blur.resize(ctx, blurW, blurH);
       } catch (e) {
         this._logger?.error(`[Liquid Glass] Failed to rebuild the texture pool: ${e}`);
@@ -1144,6 +1161,8 @@ export const LiquidEffect = GObject.registerClass({
 
   // ─── Public API (compatible with the previous ShaderEffect-based interface) ──
   cleanup(): void {
+    if (this._cleanedUp) return;
+    this._cleanedUp = true;
     // Drop the manager's closure before anything else: it captures the
     // manager, its actors and its settings, and a paint can still arrive
     // while the rest of this teardown runs.
@@ -1170,7 +1189,11 @@ export const LiquidEffect = GObject.registerClass({
    * Reachable as global._lgGlass.cropPass(bool).
    */
   setCropPassEnabled(enabled: boolean): void {
+    if (this._cropPassEnabled === enabled)
+      return;
     this._cropPassEnabled = enabled;
+    if (!enabled)
+      this._crop.clear();
     this.queue_repaint();
   }
 
@@ -1303,6 +1326,7 @@ export const LiquidEffect = GObject.registerClass({
    * immediately instead.
    */
   reloadShaders(): void {
+    this._passes.clear();
     this._pipelines.clear();
     // The buffered uniform values are intentionally left intact: they hold
     // every value currently in effect, and attach() re-applies all of them to

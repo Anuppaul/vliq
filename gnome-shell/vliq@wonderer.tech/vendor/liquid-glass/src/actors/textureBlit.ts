@@ -3,6 +3,7 @@ import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import Shell from 'gi://Shell';
 import { getAllocatedSize, computeCaptureLayout } from './geometry.js';
+import { isActorValid } from './lifecycle.js';
 /**
  * Paints a captured texture stretched to fill its own allocation, without
  * ever triggering the source actor's own paint. Used for the "read an
@@ -24,15 +25,23 @@ export const TextureBlitActor = GObject.registerClass({
     this._getTexture = null;
     this._sourceActor = null;
     this._pipeline = null;
+    this.connect('destroy', () => {
+      // The getter closes over another effect; the pipeline owns a texture.
+      this._getTexture = null;
+      this._sourceActor = null;
+      this._pipeline = null;
+    });
   }
 
   vfunc_pick(_pickContext: any): void { }
 
-  setTextureGetter(fn: () => Cogl.Texture2D | null): void {
+  setTextureGetter(fn: (() => Cogl.Texture2D | null) | null): void {
+    if (this._getTexture !== fn) this._pipeline = null;
     this._getTexture = fn;
   }
 
-  setSourceActor(actor: Clutter.Actor): void {
+  setSourceActor(actor: Clutter.Actor | null): void {
+    if (this._sourceActor !== actor) this._pipeline = null;
     this._sourceActor = actor;
   }
 
@@ -70,11 +79,20 @@ export const TextureBlitActor = GObject.registerClass({
   }
 
   vfunc_paint(paintContext: Clutter.PaintContext): void {
-    if (!this._getTexture) return;
-    const tex = this._getTexture();
-    if (!tex) return;
-
     try {
+      if (this._sourceActor && !isActorValid(this._sourceActor)) {
+        this._sourceActor = null;
+        this._getTexture = null;
+        this._pipeline = null;
+        return;
+      }
+      const tex = this._getTexture?.() ?? null;
+      if (!tex) {
+        this._pipeline = null;
+        return;
+      }
+      const [w, h] = this.get_size();
+      if (!(w > 0) || !(h > 0)) return;
       if (!this._pipeline) {
         const ctx = this._getCoglContext();
         if (!ctx) return;
@@ -89,12 +107,10 @@ export const TextureBlitActor = GObject.registerClass({
 
       this._pipeline.set_layer_texture(0, tex);
 
-      const [w, h] = this.get_size();
-      if (!(w > 0) || !(h > 0)) return;
-
       const fb = paintContext.get_framebuffer() as unknown as Cogl.Framebuffer;
       fb.draw_textured_rectangle(this._pipeline, 0, 0, w, h, uMin, vMin, uMax, vMax);
     } catch {
+      this._pipeline = null;
     }
   }
 });

@@ -1,3 +1,4 @@
+import {GLASS_TEXT_PALETTE} from './glassMaterialSystem.js';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -19,8 +20,8 @@ const SAMPLE_MARGIN_MIN = 48;
 const SAMPLE_MARGIN_MAX = 180;
 const TEXT_LIGHT_CLASS = 'vliq-notification-text-light';
 const TEXT_DARK_CLASS = 'vliq-notification-text-dark';
-const LIGHT_TEXT = '#f7f8fc';
-const DARK_TEXT = '#17191f';
+const LIGHT_TEXT = GLASS_TEXT_PALETTE.light;
+const DARK_TEXT = GLASS_TEXT_PALETTE.dark;
 const TEXT_SWITCH_ADVANTAGE = 1.18;
 const MIN_READABLE_CONTRAST = 4.5;
 
@@ -96,6 +97,7 @@ export class NotificationGlassManager {
         this._signals = [];
         this._settingsSignals = [];
         this._materials = new Map();
+        this._pendingAttaches = new Map();
         this._appearance = null;
         this._screenshot = null;
     }
@@ -116,21 +118,14 @@ export class NotificationGlassManager {
         this._signals.push({
             obj: bannerBin,
             id: bannerBin.connect('child-added', (_container, actor) => {
-                GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                    if (
-                        this._enabled &&
-                        actor?.get_parent?.() === this._bannerBin
-                    ) {
-                        this._attach(actor);
-                    }
-                    return GLib.SOURCE_REMOVE;
-                });
+                this._queueAttach(actor);
             }),
         });
 
         this._signals.push({
             obj: bannerBin,
             id: bannerBin.connect('child-removed', (_container, actor) => {
+                this._cancelPendingAttach(actor);
                 this._detach(actor);
             }),
         });
@@ -164,6 +159,36 @@ export class NotificationGlassManager {
         console.log(
             '[VLIQ][NotificationGlass] live refractive material active'
         );
+    }
+
+    _queueAttach(actor) {
+        if (!this._enabled || !actor || this._materials.has(actor) ||
+            this._pendingAttaches.has(actor))
+            return;
+        const id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._pendingAttaches.delete(actor);
+            try {
+                if (this._enabled && actor.get_parent?.() === this._bannerBin)
+                    this._attach(actor);
+            } catch (error) {
+                console.warn('[VLIQ][NotificationGlass] deferred attach: ' + error);
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+        this._pendingAttaches.set(actor, id);
+    }
+
+    _cancelPendingAttach(actor) {
+        const id = this._pendingAttaches.get(actor);
+        if (!id)
+            return;
+        this._pendingAttaches.delete(actor);
+        try { GLib.source_remove(id); } catch {}
+    }
+
+    _cancelAllPendingAttaches() {
+        for (const actor of this._pendingAttaches.keys())
+            this._cancelPendingAttach(actor);
     }
 
     updateAppearance(state = this._readAppearance()) {
@@ -250,10 +275,6 @@ export class NotificationGlassManager {
             actor.style ??
             '';
 
-        actor.add_style_class_name?.(
-            'vliq-native-notification-glass'
-        );
-
         // NotificationMessage itself is the painted GNOME/Yaru card
         // (.message + .notification-banner). Inline paint neutralization is
         // intentional here: it outranks theme specificity without changing
@@ -266,139 +287,131 @@ export class NotificationGlassManager {
         const neutralInlineStyle = originalInlineStyle
             ? originalInlineStyle + ' ' + transparentStyle
             : transparentStyle;
-        actor.set_style?.(neutralInlineStyle);
-
-        const bannerRoot = this._resolveBannerRoot(actor);
-
-        const root = new this._vendor.UnpickableActor();
-        root.set_name('vliq-notification-material-root');
-        root.set_size(1, 1);
-        root.hide();
-
-        const liquidBox = new this._vendor.UnpickableActor();
-        liquidBox.set_name('vliq-notification-liquid-box');
-        liquidBox.set_clip_to_allocation(true);
-        liquidBox.set_position(0, 0);
-        liquidBox.set_size(1, 1);
-        root.add_child(liquidBox);
-
-        // Live compositor-native scene source: wallpaper + Meta.WindowActor
-        // clones. This stays on the GPU; no screenshot or CPU readback.
-        const sceneManager =
-            new this._vendor.WindowCloneManager(
-                liquidBox,
-                null,
-                'vliq-notification-scene'
-            );
-
-        // Matches the proven LiquidEffect container pattern used by the
-        // vendored managers. It paints nothing; it only avoids a Clutter
-        // offscreen-cache optimization edge case that can produce black frames.
-        const breaker = new this._vendor.UnpickableActor();
-        breaker.set_name('vliq-notification-optimization-breaker');
-        breaker.set_size(1, 1);
-        breaker.set_opacity(0);
-        liquidBox.add_child(breaker);
-
-        const effect = new this._vendor.LiquidEffect({
-            extensionPath: this._vendor.shaderRoot ?? this._vendor.root,
-            settings: this._settings,
-            owner: 'vliq-notification-lite',
-        });
-
-        const notificationAdapter =
-            VLIQ_GLASS_ADAPTERS.notificationBanner;
-        effect.setPadding?.(
-            notificationAdapter.shaderPadding ?? 20
-        );
-        effect.setIsDock?.(false);
-        liquidBox.add_effect(effect);
-
-        const filterLayer = new St.Widget({
-            name: 'vliq-notification-white-filter',
-            style_class: 'vliq-glass-white-filter',
-            reactive: false,
-        });
-        root.add_child(filterLayer);
-
+        let root = null;
+        let sceneManager = null;
+        let paintOwned = false;
         try {
-            if (
-                bannerRoot?.get_parent?.() ===
-                Main.layoutManager.uiGroup
-            ) {
-                Main.layoutManager.uiGroup.insert_child_below(
-                    root,
-                    bannerRoot
+            const bannerRoot = this._resolveBannerRoot(actor);
+
+            root = new this._vendor.UnpickableActor();
+            root.set_name('vliq-notification-material-root');
+            root.set_size(1, 1);
+            root.hide();
+
+            const liquidBox = new this._vendor.UnpickableActor();
+            liquidBox.set_name('vliq-notification-liquid-box');
+            liquidBox.set_clip_to_allocation(true);
+            liquidBox.set_position(0, 0);
+            liquidBox.set_size(1, 1);
+            root.add_child(liquidBox);
+
+            // Live compositor-native scene source: wallpaper + Meta.WindowActor
+            // clones. This stays on the GPU; no screenshot or CPU readback.
+            sceneManager =
+                new this._vendor.WindowCloneManager(
+                    liquidBox,
+                    null,
+                    'vliq-notification-scene'
                 );
-            } else {
+
+            // Matches the proven LiquidEffect container pattern used by the
+            // vendored managers. It paints nothing; it only avoids a Clutter
+            // offscreen-cache optimization edge case that can produce black frames.
+            const breaker = new this._vendor.UnpickableActor();
+            breaker.set_name('vliq-notification-optimization-breaker');
+            breaker.set_size(1, 1);
+            breaker.set_opacity(0);
+            liquidBox.add_child(breaker);
+
+            const effect = new this._vendor.LiquidEffect({
+                extensionPath: this._vendor.shaderRoot ?? this._vendor.root,
+                settings: this._settings,
+                owner: 'vliq-notification-lite',
+            });
+
+            const notificationAdapter =
+                VLIQ_GLASS_ADAPTERS.notificationBanner;
+            effect.setPadding?.(
+                notificationAdapter.shaderPadding ?? 20
+            );
+            effect.setIsDock?.(false);
+            // Actor destruction must also release the vendor's strong effect registry.
+            liquidBox.connect?.('destroy', () => effect.cleanup?.());
+            liquidBox.add_effect(effect);
+
+            if (bannerRoot?.get_parent?.() === Main.layoutManager.uiGroup)
+                Main.layoutManager.uiGroup.insert_child_below(root, bannerRoot);
+            else
                 Main.layoutManager.uiGroup.add_child(root);
-            }
+
+            // The native card remains intact until the new material is attached.
+            paintOwned = true;
+            actor.add_style_class_name?.('vliq-native-notification-glass');
+            actor.set_style?.(neutralInlineStyle);
+
+            const material = {
+                actor,
+                bannerRoot,
+                root,
+                liquidBox,
+                sceneManager,
+                effect,
+                radius,
+                originalInlineStyle,
+                neutralInlineStyle,
+                wasMilky: false,
+                signals: [],
+                laterId: 0,
+                lastShaderX: null,
+                lastShaderY: null,
+                lastShaderW: null,
+                lastShaderH: null,
+                lastResolutionW: 0,
+                lastResolutionH: 0,
+                lastShadowMaxRadius: NaN,
+                lastSceneSyncUs: 0,
+                textSampleSourceId: 0,
+                textGeneration: 0,
+                useDarkText: null,
+            };
+
+            this._materials.set(actor, material);
+            this._connectGeometrySignals(material);
+            this._applyAppearance(
+                material,
+                this._appearance ?? this._readAppearance()
+            );
+            this._syncMilkyBannerPaint(
+                material, this._appearance ?? this._readAppearance());
+
+            effect.setLiveGeometryHook?.(() => {
+                if (
+                    this._enabled &&
+                    this._materials.get(actor) === material
+                ) {
+                    this._sync(material, true);
+                }
+            });
+
+            this._queueSync(material);
+            this._scheduleTextSample(
+                material,
+                VLIQ_GLASS_ADAPTERS.notificationBanner
+                    .adaptiveSampleDelayMs ?? 220
+            );
         } catch (error) {
-            try {
-                root.destroy?.();
-            } catch {
-                // Best-effort partial construction cleanup.
+            if (this._materials.has(actor)) {
+                try { this._detach(actor); } catch {}
+            } else {
+                try { sceneManager?.destroy?.(); } catch {}
+                try { root?.destroy?.(); } catch {}
+                if (paintOwned) {
+                    try { actor.set_style?.(originalInlineStyle); } catch {}
+                    try { actor.remove_style_class_name?.('vliq-native-notification-glass'); } catch {}
+                }
             }
-            actor.remove_style_class_name?.(
-                'vliq-native-notification-glass'
-            );
-            console.error(
-                '[VLIQ][NotificationGlass] attach failed: ' + error
-            );
-            return;
+            console.error('[VLIQ][NotificationGlass] attach failed: ' + error);
         }
-
-        const material = {
-            actor,
-            bannerRoot,
-            root,
-            liquidBox,
-            sceneManager,
-            filterLayer,
-            effect,
-            radius,
-            originalInlineStyle,
-            neutralInlineStyle,
-            wasMilky: false,
-            signals: [],
-            laterId: 0,
-            lastShaderX: null,
-            lastShaderY: null,
-            lastShaderW: null,
-            lastShaderH: null,
-            lastResolutionW: 0,
-            lastResolutionH: 0,
-            lastShadowMaxRadius: NaN,
-            lastSceneSyncUs: 0,
-            textSampleSourceId: 0,
-            textGeneration: 0,
-            useDarkText: null,
-        };
-
-        this._materials.set(actor, material);
-        this._connectGeometrySignals(material);
-        this._applyAppearance(
-            material,
-            this._appearance ?? this._readAppearance()
-        );
-        this._syncMilkyBannerPaint(
-            material, this._appearance ?? this._readAppearance());
-
-        effect.setLiveGeometryHook?.(() => {
-            if (
-                this._enabled &&
-                this._materials.get(actor) === material
-            ) {
-                this._sync(material, true);
-            }
-        });
-
-        this._queueSync(material);
-        this._scheduleTextSample(
-            material,
-            VLIQ_GLASS_ADAPTERS.notificationBanner
-                .adaptiveSampleDelayMs ?? 220
-        );
     }
 
     _resolveBannerRoot(actor) {
@@ -874,22 +887,7 @@ export class NotificationGlassManager {
 
         // No second body/filter plate. The LiquidEffect owns the complete
         // visible material, rim, refraction and depth.
-        const filterOpacity = Math.max(
-            0,
-            Math.min(
-                0.20,
-                adapter.filterOpacityOverride ??
-                    0.0
-            )
-        );
 
-        material.filterLayer?.set_style?.(
-            'background-color: rgba(255,255,255,' +
-            filterOpacity.toFixed(3) +
-            '); border-radius: ' +
-            Math.round(material.radius) +
-            'px; border: none; box-shadow: none;'
-        );
     }
 
     _refreshMaterialSettings() {
@@ -1090,16 +1088,6 @@ export class NotificationGlassManager {
             screenW,
             screenH
         );
-        this._vendor.setPositionIfChanged(
-            material.filterLayer,
-            contentX,
-            contentY
-        );
-        this._vendor.setSizeIfChanged(
-            material.filterLayer,
-            width,
-            height
-        );
 
         const sceneManager = this._ensureSceneManager(material);
         sceneManager?.setOffset?.(
@@ -1262,6 +1250,7 @@ export class NotificationGlassManager {
 
     cleanup() {
         this._enabled = false;
+        this._cancelAllPendingAttaches();
 
         for (const signal of this._signals) {
             try {

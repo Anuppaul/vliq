@@ -24,9 +24,6 @@ import {
     AppGridBackdropManager,
 } from './appGridBackdrop.js';
 import {
-    WallpaperAtmosphereManager,
-} from './wallpaperAtmosphere.js';
-import {
     OverviewCloseGlassManager,
 } from './overviewCloseGlass.js';
 import {
@@ -76,7 +73,6 @@ const DOCK_GLASS_BACKGROUND_CLASS =
     'vliq-ubuntu-dock-glass-background';
 const DOCK_PANEL_BLUR_EFFECT =
     'vliq-ubuntu-dock-panel-blur';
-const DOCK_PANEL_BLUR_RADIUS = 18;
 const DOCK_PANEL_READY_CLASS = 'vliq-native-panel-liquid-ready';
 const DOCK_PANEL_GLASS_STYLE =
     'background-color: transparent; ' +
@@ -496,7 +492,6 @@ export class LiquidGlassIntegration {
         this._shellCardGlassManager = null;
         this._previewGlassManager = null;
         this._appGridBackdropManager = null;
-        this._wallpaperAtmosphereManager = null;
         this._overviewCloseGlassManager = null;
         this._sharedAdaptiveTextManager = null;
         this._orbGlassManager = null;
@@ -569,20 +564,30 @@ export class LiquidGlassIntegration {
                     this._shaderHealthWatchId = 0;
                     return GLib.SOURCE_REMOVE;
                 }
-                const effect = this._topPanelIslands?._regions
-                    ?.map(region => region.surface?._effect)
-                    .find(Boolean) ??
-                    this._nativeDashEntries.find(
-                        entry => entry.manager?.effect
-                    )?.manager?.effect ?? null;
-
                 const panelRegions = this._topPanelIslands?._regions;
+                const candidates = [
+                    ...(panelRegions ?? []).map(region => ({
+                        effect: region.surface?._effect,
+                        actor: region.surface?._material,
+                    })),
+                    ...this._nativeDashEntries.map(entry => ({
+                        effect: entry.manager?.effect,
+                        actor: entry.manager?.bgActor,
+                    })),
+                    ...this._nativeDashEntries.map(entry => ({
+                        effect: entry.panelLiquidSurface?._effect,
+                        actor: entry.panelLiquidSurface?._material,
+                    })),
+                ].filter(candidate => candidate.effect);
+                const active = candidates.filter(({actor}) =>
+                    actor?.mapped !== false && actor?.visible !== false &&
+                    (actor?.opacity ?? 255) > 0);
                 const panelAttachFailed = Boolean(
                     panelRegions?.some(region => region.cssOnly) ||
                     (this._topPanelIslands?._layoutMode === 'bottom' &&
                         panelRegions?.length === 0)
                 );
-                if (effect?._shadersFailed || panelAttachFailed) {
+                if (candidates.some(({effect}) => effect._shadersFailed) || panelAttachFailed) {
                     this._shaderHealthWatchId = 0;
                     this._shaderHealthReported = true;
                     try {
@@ -596,9 +601,9 @@ export class LiquidGlassIntegration {
                     }
                     return GLib.SOURCE_REMOVE;
                 }
-                if (effect?._shadersLoaded &&
-                    effect?._pipelines?.composite &&
-                    (effect?._diagCompositedPaintCount ?? 0) > 0) {
+                if (active.length && active.every(({effect}) =>
+                    effect._shadersLoaded && effect._pipelines?.composite &&
+                    (effect._diagCompositedPaintCount ?? 0) > 0)) {
                     this._shaderHealthWatchId = 0;
                     return GLib.SOURCE_REMOVE;
                 }
@@ -711,30 +716,14 @@ export class LiquidGlassIntegration {
         if (this._enabled)
             return;
 
-        // Prepare the wallpaper tint before async vendor module loading.
-        // The old ordering could reveal un-tinted GNOME wallpaper while
-        // Liquid Glass modules were still loading on login/hot-swap.
-        try {
-            this._wallpaperAtmosphereManager =
-                new WallpaperAtmosphereManager(this._vliqSettings);
-            this._wallpaperAtmosphereManager.setup();
-            this._managerHealth.wallpaperAtmosphereManager = true;
-        } catch (error) {
-            try {
-                this._wallpaperAtmosphereManager?.cleanup?.();
-            } catch {}
-            this._wallpaperAtmosphereManager = null;
-            this._managerHealth.wallpaperAtmosphereManager = false;
-            console.warn(
-                '[VLIQ][Wallpaper] early native tint setup unavailable: ' +
-                error
-            );
-        }
+        const generation = this._enableGeneration = (this._enableGeneration ?? 0) + 1;
 
         try {
             const vendorModules = await loadLiquidGlassVendorModules(
                 this._vliqSettings
             );
+            if (generation !== this._enableGeneration)
+                return;
             // The reused module graph may originate from an older runtime
             // revision. Its GObject types must NOT be re-imported, but
             // shader files must always come from the canonical installation
@@ -750,11 +739,6 @@ export class LiquidGlassIntegration {
                 ' shaderRoot=' + this._vendor.shaderRoot
             );
         } catch (error) {
-            // Backend fallback must not leave a tint overlay orphaned.
-            try {
-                this._wallpaperAtmosphereManager?.cleanup?.();
-            } catch {}
-            this._wallpaperAtmosphereManager = null;
             throw error;
         }
         this._settings = createLiquidGlassSettings();
@@ -824,12 +808,7 @@ export class LiquidGlassIntegration {
 
         try {
             this._spotlightGlassManager =
-                new SpotlightGlassManager({
-                    vendor: this._vendor,
-                    settings: this._settings,
-                    readAppearance: () =>
-                        this._readSharedCardAppearance(),
-                });
+                new SpotlightGlassManager();
             this._spotlightGlassManager.setup();
             this._managerHealth.spotlightGlassManager = true;
             console.log(
@@ -874,6 +853,8 @@ export class LiquidGlassIntegration {
         // truth. Track it independently from the glass renderer so panel mode
         // can intentionally use a premium non-glass surface.
         await this._setupUbuntuDockBridge();
+        if (!this._enabled || generation !== this._enableGeneration)
+            return;
         this._setupDashToDockModeWatch();
         this._setupDockVerticalOffsetWatch();
 
@@ -944,9 +925,7 @@ export class LiquidGlassIntegration {
 
         start('appGridBackdropManager', () => {
             this._appGridBackdropManager =
-                new AppGridBackdropManager({
-                    atmosphereManager: this._wallpaperAtmosphereManager,
-                });
+                new AppGridBackdropManager();
             this._appGridBackdropManager.setup();
         });
 
@@ -1005,8 +984,7 @@ export class LiquidGlassIntegration {
                 this._shellCardGlassManager?.updateAppearance();
                 this._overviewCloseGlassManager?.updateAppearance();
                 this._orbGlassManager?.updateAppearance();
-                this._spotlightGlassManager?.refresh();
-                this._sharedAdaptiveTextManager?.refresh();
+                        this._sharedAdaptiveTextManager?.refresh();
             }
         );
 
@@ -1879,7 +1857,6 @@ export class LiquidGlassIntegration {
         this._appGridBackdropManager?.updateAppearance(state);
         this._overviewCloseGlassManager?.updateAppearance(state);
         this._orbGlassManager?.updateAppearance(state);
-        this._spotlightGlassManager?.updateAppearance(state);
         this._sharedAdaptiveTextManager?.refresh();
         this._applyCardAppearanceStylesheet(state);
         this._applyAllNativeNotificationAppearances(state);
@@ -1967,7 +1944,7 @@ export class LiquidGlassIntegration {
                 this._desktopAccentChangedId =
                     this._desktopInterfaceSettings.connect(
                         'changed::accent-color',
-                        () => this._queueSharedCardAppearanceApply()
+                        () => this._applyCardAppearanceStylesheet()
                     );
                 // GNOME Quick Settings -> Dark Style updates this key.
                 this._desktopColorSchemeChangedId =
@@ -1999,10 +1976,8 @@ export class LiquidGlassIntegration {
                             'glass-opacity',
                             'glass-tint-color',
                             'glass-blur',
-                            'glass-filter-opacity',
                             'date-menu-glass-opacity',
                             'date-menu-glass-blur',
-                            'date-menu-glass-filter-opacity',
                             'glass-live-scene-fps',
                             'glass-style',
                             'frost-density',
@@ -2026,8 +2001,8 @@ export class LiquidGlassIntegration {
     }
 
     _cleanupSharedCardAppearanceSync() {
-        this._milkyActorPainter?.clear();
-        this._syncMilkyAppearanceClass(false);
+        try { this._milkyActorPainter?.clear(); } catch {}
+        try { this._syncMilkyAppearanceClass(false); } catch {}
         if (
             this._cardAppearanceSettingId &&
             this._vliqSettings
@@ -2110,19 +2085,7 @@ export class LiquidGlassIntegration {
     _applyCardAppearanceStylesheet(
         state = this._readSharedCardAppearance()
     ) {
-        // Notifications and popup menus have dedicated filter actors. Generic
-        // Shell cards use their native card actor itself as the neutral white
-        // veil, which is paint-only and therefore does not add another blur
-        // pass or disturb layout.
-        const filterOpacity = Math.max(
-            0,
-            Math.min(0.20, state.filterOpacity ?? 0.05)
-        );
-        const barFilterOpacity = Math.min(
-            0.08,
-            filterOpacity * 0.6
-        );
-
+        // GPU surfaces own their optical tint; native wrappers stay clear.
         const dir = GLib.build_filenamev([
             GLib.get_user_cache_dir(),
             'vliq@wonderer.tech',
@@ -2131,21 +2094,69 @@ export class LiquidGlassIntegration {
         const systemAccent =
             this._readSystemAccentColor();
         const accentColor = systemAccent.color;
+        const rgb = parseHexRgb(accentColor);
+        const linear = rgb.map(value => {
+            const s = value / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+        const accentForeground = luminance > 0.179 ? '#000000' : '#ffffff';
         const css =
             '/* VLIQ semantic accent: use the actual desktop Appearance setting, not a stale Shell/Yaru token. */\n' +
-            '.vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today,\n' +
-            '.vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-light .calendar-day.calendar-today,\n' +
-            '.vliq-liquid-popup-content.datemenu-popover .vliq-date-card-text-dark .calendar-day.calendar-today {\n' +
-            '  color: ' + accentColor + ' !important;\n' +
-            '}\n' +
-            '.vliq-liquid-popup-content.quick-settings .vliq-quick-active StLabel,\n' +
-            '.vliq-liquid-popup-content.quick-settings .vliq-quick-active .quick-toggle-title,\n' +
-            '.vliq-liquid-popup-content.quick-settings .vliq-quick-active .quick-toggle-subtitle,\n' +
-            '.vliq-liquid-quick-menu-root .vliq-quick-active StLabel,\n' +
-            '.vliq-liquid-quick-menu-root .vliq-quick-active .quick-toggle-title,\n' +
-            '.vliq-liquid-quick-menu-root .vliq-quick-active .quick-toggle-subtitle {\n' +
-            '  color: ' + accentColor + ' !important;\n' +
-            '}\n' +
+            ".vliq-liquid-popup-content.datemenu-popover .datemenu-today-button:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .events-button:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .world-clocks-button:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .weather-button:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .message:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .message-list-clear-button:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar-month-label:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar-month-header .pager-button:focus {\n" +
+            "    border-color: " + accentColor + " !important;\n" +
+            "}\n" +
+            "\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:hover,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-light .calendar-day.calendar-today,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-dark .calendar-day.calendar-today,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-light .calendar-day.calendar-today:hover,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-dark .calendar-day.calendar-today:hover,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-light .calendar-day.calendar-today:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar.vliq-date-card-text-dark .calendar-day.calendar-today:focus,\n" +
+            ".vliq-global-milky .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today,\n" +
+            ".vliq-global-milky .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:hover,\n" +
+            ".vliq-global-milky .vliq-liquid-popup-content.datemenu-popover .calendar .calendar-day.calendar-today:focus {\n" +
+            "    border-radius: 999px !important;\n" +
+            "    background-image: none !important;\n" +
+            "    opacity: 1 !important;\n" +
+            "    font-weight: 700;\n" +
+            "    background-color: " + accentColor + " !important;\n" +
+            "    color: #ffffff !important;\n" +
+            "}\n" +
+            "\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar-day:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .calendar-month-header .pager-button:focus,\n" +
+            ".vliq-liquid-popup-content.datemenu-popover .datemenu-today-button:focus {\n" +
+            "    box-shadow: inset 0 0 0 2px " + accentColor + " !important;\n" +
+            "}\n" +
+            "\n" +
+            "\n" +
+            "\n" +
+            "\n" +
+            "\n" +
+            "\n" +
+            ".vliq-liquid-popup-content.quick-settings .quick-toggle:focus,\n" +
+            ".vliq-liquid-popup-content.quick-settings .quick-slider .slider:focus,\n" +
+            ".vliq-liquid-popup-content.quick-settings .quick-settings-system-item .icon-button:focus,\n" +
+            ".vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle:focus,\n" +
+            ".vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:focus,\n" +
+            ".vliq-liquid-quick-menu-root .quick-toggle-menu .popup-menu-item:focus {\n" +
+            "    box-shadow: inset 0 0 0 2px " + accentColor + " !important;\n" +
+            "}\n" +
+            "\n" +
+            "\n" +
             '#overviewGroup .workspace-thumbnail-indicator {\n' +
             '  border-color: ' + accentColor + ' !important;\n' +
             '}\n' +
@@ -2160,16 +2171,9 @@ export class LiquidGlassIntegration {
             '.vliq-liquid-popup-content.datemenu-popover .calendar-month-header .pager-button:focus {\n' +
             '  border-color: ' + accentColor + ' !important;\n' +
             '}\n' +
-            '.vliq-liquid-popup-content.quick-settings .quick-slider .slider {\n' +
-            '  -barlevel-active-background-color: ' + accentColor + ';\n' +
-            '}\n' +
             '.modal-dialog.vliq-liquid-shell-card .modal-dialog-button:default {\n' +
             '  background-color: ' + accentColor + ' !important;\n' +
-            '  color: #ffffff !important;\n' +
-            '}\n' +            // Running indicators are always the accepted Bottom Taskbar
-            // cool-white, never the desktop's changing accent color.
-            '.vliq-running-dot {\n' +
-            '  background-color: rgba(235, 244, 255, 0.94) !important;\n' +
+            '  color: ' + accentForeground + ' !important;\n' +
             '}\n' +
             '.vliq-native-notification-glass,\n' +
             '.vliq-native-notification-glass:hover,\n' +
@@ -2180,9 +2184,7 @@ export class LiquidGlassIntegration {
             '  box-shadow: none !important;\n' +
             '}\n' +
             '.vliq-liquid-shell-card {\n' +
-            '  background-color: rgba(255,255,255,' +
-            filterOpacity.toFixed(3) +
-            ') !important;\n' +
+            '  background-color: transparent !important;\n' +
             '  background-image: none !important;\n' +
             '  box-shadow: none !important;\n' +
             '}\n' +
@@ -2207,9 +2209,7 @@ export class LiquidGlassIntegration {
             '.liquid-glass-transparent #dashtodockContainer,\n' +
             '.liquid-glass-transparent .dashtodock-box,\n' +
             '.liquid-glass-transparent .dash-background {\n' +
-            '  background-color: rgba(255,255,255,' +
-            barFilterOpacity.toFixed(3) +
-            ') !important;\n' +
+            '  background-color: transparent !important;\n' +
             '  background-image: none !important;\n' +
             '  box-shadow: none !important;\n' +
             '}\n' +
@@ -2702,7 +2702,7 @@ export class LiquidGlassIntegration {
 
         // Restore the exact dock-glass preference that existed before panel
         // mode temporarily suppressed the renderer.
-        this._syncDockGlassPreferenceForPanelMode(false);
+        try { this._syncDockGlassPreferenceForPanelMode(false); } catch {}
 
         if (
             this._dashToDockSettings &&
@@ -3041,98 +3041,84 @@ export class LiquidGlassIntegration {
     async _setupUbuntuDockBridge() {
         this._ubuntuDockModule = null;
         this._ubuntuDockManager = null;
-
+        this._ubuntuDockModuleOwner = null;
+        const generation = this._enableGeneration;
         try {
-            const extension =
-                Main.extensionManager.lookup(
-                    UBUNTU_DOCK_UUID
-                );
-
-            if (
-                !extension ||
-                extension.state !== ExtensionState.ACTIVE
-            ) {
+            const extension = Main.extensionManager.lookup(UBUNTU_DOCK_UUID);
+            if (!this._enabled || extension?.state !== ExtensionState.ACTIVE)
+                return;
+            const manager = extension.stateObj?.dockManager;
+            if (manager) {
+                this._ubuntuDockManager = manager;
                 return;
             }
-
-            const stateManager =
-                extension.stateObj?.dockManager ?? null;
-            if (stateManager) {
-                this._ubuntuDockManager = stateManager;
-                return;
-            }
-
-            const root =
-                extension.path ??
-                extension.dir?.get_path?.() ??
-                null;
+            // Development-only compatibility fallback; Store profile
+            // replaces this section with active-instance lookup only.
+            const root = extension.path ?? extension.dir?.get_path?.();
             if (!root)
                 return;
-
-            const moduleFile =
-                Gio.File.new_for_path(
-                    GLib.build_filenamev([
-                        root,
-                        'extension.js',
-                    ])
-                );
-
+            const moduleFile = Gio.File.new_for_path(
+                GLib.build_filenamev([root, 'extension.js']));
             if (!moduleFile.query_exists(null))
                 return;
-
-            const module =
-                await import(moduleFile.get_uri());
-
+            const module = await this._loadUbuntuDockModule(moduleFile);
+            const live = Main.extensionManager.lookup(UBUNTU_DOCK_UUID);
+            if (!this._enabled || generation !== this._enableGeneration ||
+                live !== extension || live.state !== ExtensionState.ACTIVE)
+                return;
             this._ubuntuDockModule = module;
-            this._ubuntuDockManager =
-                module?.dockManager ?? null;
+            this._ubuntuDockModuleOwner = extension;
+            this._refreshUbuntuDockManager();
         } catch (error) {
-            this._ubuntuDockModule = null;
-            this._ubuntuDockManager = null;
-            console.warn(
-                '[VLIQ][Dock] Ubuntu Dock bridge unavailable: ' +
-                error
-            );
+            if (generation === this._enableGeneration && this._enabled) {
+                this._ubuntuDockModule = null;
+                this._ubuntuDockModuleOwner = null;
+                this._ubuntuDockManager = null;
+                console.warn('[VLIQ][Dock] Ubuntu Dock bridge unavailable: ' + error);
+            }
         }
+    }
+
+    _loadUbuntuDockModule(moduleFile) {
+        return import(moduleFile.get_uri());
     }
 
     _refreshUbuntuDockManager() {
+        this._ubuntuDockManager = null;
         try {
-            const extension =
-                Main.extensionManager.lookup(
-                    UBUNTU_DOCK_UUID
-                );
-
-            this._ubuntuDockManager =
-                this._ubuntuDockModule?.dockManager ??
-                extension?.stateObj?.dockManager ??
-                this._ubuntuDockManager ??
-                null;
-        } catch {}
+            const extension = Main.extensionManager.lookup(UBUNTU_DOCK_UUID);
+            if (!this._enabled || extension?.state !== ExtensionState.ACTIVE ||
+                (this._ubuntuDockModuleOwner && this._ubuntuDockModuleOwner !== extension)) {
+                this._ubuntuDockModule = null;
+                this._ubuntuDockModuleOwner = null;
+            }
+            if (!this._enabled || extension?.state !== ExtensionState.ACTIVE)
+                return;
+            this._ubuntuDockManager = extension.stateObj?.dockManager ??
+                this._ubuntuDockModule?.dockManager ?? null;
+        } catch {
+            this._ubuntuDockModule = null;
+            this._ubuntuDockModuleOwner = null;
+        }
     }
 
     _nativeDockForContainer(container) {
-        if (!container)
+        if (!container || !this._enabled)
             return null;
-
         this._refreshUbuntuDockManager();
-
-        const docks =
-            this._ubuntuDockManager?._allDocks ??
-            this._ubuntuDockManager?.allDocks ??
-            [];
-
-        for (const dock of docks) {
-            if (
-                dock?.dash?._dashContainer ===
-                    container ||
-                dock?.dash?._container ===
-                    container
-            ) {
-                return dock;
+        try {
+            const docks = this._ubuntuDockManager?._allDocks ??
+                this._ubuntuDockManager?.allDocks ?? [];
+            if (typeof docks[Symbol.iterator] !== 'function')
+                return null;
+            for (const dock of docks) {
+                try {
+                    if (dock?.dash?._dashContainer === container ||
+                        dock?.dash?._container === container)
+                        return dock;
+                } catch {}
             }
-        }
-
+        } catch {}
         return null;
     }
 
@@ -4511,62 +4497,6 @@ export class LiquidGlassIntegration {
         } catch {}
     }
 
-    _ensureDockPanelBlur(actor) {
-        if (!actor)
-            return;
-
-        try {
-            if (
-                actor.get_effect?.(
-                    DOCK_PANEL_BLUR_EFFECT
-                )
-            ) {
-                return;
-            }
-        } catch {}
-
-        let effect = null;
-
-        try {
-            effect = new Shell.BlurEffect({
-                mode: Shell.BlurMode.BACKGROUND,
-                radius: DOCK_PANEL_BLUR_RADIUS,
-                brightness: 1.0,
-            });
-        } catch {
-            try {
-                effect = new Shell.BlurEffect({
-                    mode: Shell.BlurMode.BACKGROUND,
-                    brightness: 1.0,
-                });
-
-                if (effect.set_radius) {
-                    effect.set_radius(
-                        DOCK_PANEL_BLUR_RADIUS
-                    );
-                } else if ('radius' in effect) {
-                    effect.radius =
-                        DOCK_PANEL_BLUR_RADIUS;
-                } else if ('sigma' in effect) {
-                    effect.sigma =
-                        DOCK_PANEL_BLUR_RADIUS / 2;
-                }
-            } catch {
-                effect = null;
-            }
-        }
-
-        if (!effect)
-            return;
-
-        try {
-            actor.add_effect_with_name?.(
-                DOCK_PANEL_BLUR_EFFECT,
-                effect
-            );
-        } catch {}
-    }
-
     // The native panel owns a bounded stage-level LiquidEffect material.
     // Do not use DashManager's full-monitor capture (PR #35 regression).
     _ensurePanelBackdrop(entry, source) {
@@ -5933,6 +5863,7 @@ export class LiquidGlassIntegration {
     }
 
     disable() {
+        this._enableGeneration = (this._enableGeneration ?? 0) + 1;
         if (!this._enabled && !this._vendor)
             return;
 
@@ -6031,19 +5962,20 @@ export class LiquidGlassIntegration {
             }
         };
 
-        this._cleanupTopPanelGlass();
-        this._cancelDockModeTransition();
-        this._cleanupDockVerticalOffsetWatch();
-
-        for (const entry of [
-            ...this._nativeDashEntries,
-        ]) {
-            this._releaseNativeDash(entry);
-        }
+        // A disposed foreign actor must not skip independent cleanup.
+        const step = (name, action) => {
+            try { action(); } catch (error) {
+                console.warn('[VLIQ][LiquidGlass] ' + name + ' cleanup failed: ' + error);
+            }
+        };
+        step('top panel', () => this._cleanupTopPanelGlass());
+        step('Dock transition', () => this._cancelDockModeTransition());
+        step('Dock offset', () => this._cleanupDockVerticalOffsetWatch());
+        for (const entry of [...this._nativeDashEntries])
+            step('native Dock', () => this._releaseNativeDash(entry));
         this._nativeDashEntries = [];
-        this._cleanupDashToDockModeWatch();
-
-        this._cleanupSharedCardAppearanceSync();
+        step('Dock settings', () => this._cleanupDashToDockModeWatch());
+        step('appearance', () => this._cleanupSharedCardAppearanceSync());
 
         cleanup('popupGlassManager', this._popupGlassManager);
         this._popupGlassManager = null;
@@ -6063,11 +5995,6 @@ export class LiquidGlassIntegration {
         );
         this._appGridBackdropManager = null;
 
-        cleanup(
-            'wallpaperAtmosphereManager',
-            this._wallpaperAtmosphereManager
-        );
-        this._wallpaperAtmosphereManager = null;
 
         cleanup(
             'overviewCloseGlassManager',
@@ -6093,7 +6020,7 @@ export class LiquidGlassIntegration {
         );
         this._spotlightGlassManager = null;
 
-        this._cleanupNativeNotificationStyler();
+        step('native notifications', () => this._cleanupNativeNotificationStyler());
         cleanup('osdManager', this._osdManager);
 
         this._notificationGlassManager = null;
@@ -6114,7 +6041,7 @@ export class LiquidGlassIntegration {
         }
 
         if (!this._externalGlobalStack)
-            this._unloadStylesheet();
+            step('stylesheet', () => this._unloadStylesheet());
 
         if (globalThis[DEBUG_STATE_KEY])
             delete globalThis[DEBUG_STATE_KEY];
@@ -6124,6 +6051,7 @@ export class LiquidGlassIntegration {
         this._vendor = null;
         this._ubuntuDockModule = null;
         this._ubuntuDockManager = null;
+        this._ubuntuDockModuleOwner = null;
         this._externalGlobalStack = false;
         this._managerHealth = {};
     }

@@ -27,7 +27,7 @@ panel.statusArea={quickSettings:{menu:{box:quick}},dateMenu:{menu:{box:date}}};
 const painter=new MilkyActorPainter(),selected={milky:true},layout={_layoutMode:'bottom'};
 const paint=state=>painter.sync(milkyCardActors(panel,layout,state),state);
 paint(selected);
-assert.match(panel.style,/rgba\(0,0,0,0\.600\)/);
+assert.match(panel.style,/rgba\(245,249,255,0\.600\)/);
 assert.match(quick.style,/rgba\(245,249,255,0\.920\)/);
 assert.match(date.style,/rgba\(245,249,255,0\.920\)/);
 assert.match(quick.style,/rgba\(255,255,255,0\.200\)/);
@@ -47,8 +47,8 @@ layout._layoutMode='full';paint(selected);
 assert.match(panel.style,/rgba\(0,0,0,0\.600\)/);
 assert.equal(left.style,'');assert.equal(right.style,'');
 layout._layoutMode='bottom';paint({...selected,systemDarkTaskbar:true});
-assert.match(panel.style,/rgba\(0,0,0,0\.600\)/,
-    'native Dark Style must not override fixed Black 60%');
+assert.match(panel.style,/rgba\(245,249,255,0\.600\)/,
+    'native Dark Style must not override fixed white Bottom material');
 assert.match(quick.style,/rgba\(245,249,255,0\.920\)/,
     'Quick/Calendar remain Milky White in Dark Style');
 painter.sync([],{milky:false});

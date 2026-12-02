@@ -212,6 +212,8 @@ export class OrbGlassManager {
         effect.setIsDock?.(false);
         effect.setMultiRegionMode?.(true);
         effect.setShadowMaxRadius?.(0);
+        // Actor destruction must also release the vendor's strong effect registry.
+        liquidBox.connect?.('destroy', () => effect.cleanup?.());
         liquidBox.add_effect(effect);
 
         this._root.add_child(liquidBox);
@@ -249,6 +251,9 @@ export class OrbGlassManager {
     }
 
     _clearBatch(batch) {
+        if (batch.cleared === true)
+            return;
+        batch.cleared = true;
         // Empty regions upload all fixed-size uniform arrays; do not repeat
         // that upload on every frame while a batch is already hidden.
         if (batch.liquidBox?.visible) {
@@ -408,6 +413,7 @@ export class OrbGlassManager {
         walk(this._desktopLayer);
 
         if (orbFace !== this._orbFace) {
+            this._glyphSampleGeneration++;
             this._orbFace = orbFace;
             this._lastOrbRectKey = '';
             this._glyphSampleDirty = true;
@@ -416,6 +422,7 @@ export class OrbGlassManager {
         }
 
         if (orbGlyph !== this._orbGlyph) {
+            this._glyphSampleGeneration++;
             if (this._orbGlyph) {
                 try {
                     this._orbGlyph.remove_style_class_name?.(
@@ -490,6 +497,11 @@ export class OrbGlassManager {
         if (!this._enabled)
             return;
 
+        // A hidden Orb with no visible app regions has no capture work.
+        // Native actors keep their original visibility/input lifecycle.
+        if (this._root?.visible === false && !this._dragActive &&
+            !this._orbFace?.mapped && this._buttons.size === 0)
+            return;
         this._syncRegions();
         this._maybeSampleGlyph();
     }
@@ -818,6 +830,7 @@ export class OrbGlassManager {
                 } catch {}
             }
 
+            batch.cleared = false;
             if (!batch.liquidBox.visible)
                 batch.liquidBox.show?.();
         }
@@ -840,7 +853,9 @@ export class OrbGlassManager {
         if (
             !adapter.adaptiveText ||
             this._dragActive ||
-            !this._orbFace ||
+            !this._orbFace?.visible ||
+            !this._orbFace?.mapped ||
+            (this._orbFace.get_paint_opacity?.() ?? this._orbFace.opacity ?? 255) <= 0 ||
             !this._orbGlyph ||
             this._samplePending
         ) {

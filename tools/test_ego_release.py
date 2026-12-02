@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -69,7 +70,7 @@ class EGOReleaseArchiveTests(unittest.TestCase):
         }
         self.assertEqual(schemas, {
             "schemas/org.gnome.shell.extensions.vliq.gschema.xml",
-            "schemas/org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com.gschema.xml",
+            "schemas/org.gnome.shell.extensions.vliq.renderer.gschema.xml",
         })
         self.assertFalse(any(p.endswith("gschemas.compiled") for p in self.package))
 
@@ -105,6 +106,87 @@ class EGOReleaseArchiveTests(unittest.TestCase):
             self.assertEqual(self.checksums["extension.js"],
                              hashlib.sha256(self.package["extension.js"]).hexdigest())
 
+    def test_store_profile_never_loads_development_or_external_code(self):
+        entry = self.package["extension.js"].decode()
+        self.assertIn("import VLIQRuntime from './runtime.js';", entry)
+        self.assertNotIn("runtime.css", self.package)
+        self.assertGreater(len(self.package["stylesheet.css"]), 1000)
+        js = {name: data.decode() for name, data in self.package.items()
+              if name.endswith(".js")}
+        for name, source in js.items():
+            for match in re.finditer(r"\bimport\s*\(", source):
+                self.assertIn(source[match.end():].lstrip()[0], "'\"", name)
+        runtime = js["liquidGlassDock.js"]
+        for forbidden in ("activeUpstreamExtensionRoot", "previousRevisionVendorRoot",
+                          "moduleUri(", "runtime-revisions", "VENDOR_CACHE_KEY",
+                          "_registerGlassDebugHooks", "_installDebugState",
+                          "_setupDiagnostics", "_toggleDumpLoop"):
+            self.assertNotIn(forbidden, runtime)
+        self.assertIn("stateObj?.dockManager", runtime)
+        self.assertNotIn("globalThis.global?._lgGlass", runtime)
+        self.assertNotIn("_registerGlassDebugHooks",
+                         js["vendor/liquid-glass/dist/diagnostics/glass.js"])
+        self.assertIn("import.meta.url", runtime)
+        for name, source in js.items():
+            if name.startswith("vendor/liquid-glass/dist/"):
+                self.assertEqual(source.count("GObject.registerClass"),
+                                 source.count("GTypeName: 'VLIQ"), name)
+
+    def test_store_runtime_and_keyboard_ownership(self):
+        runtime = self.package["orbThemeRuntime.js"].decode()
+        search = self.package["spotlightSearch.js"].decode()
+        canonical = self.package["schemas/" + module.CANONICAL_SCHEMA].decode()
+        for marker in ("RUNTIME_SINGLETON_KEY", "__vliqDesktopActiveRuntime",
+                       "_removeStaleLayers", "previousRuntime.disable"):
+            self.assertNotIn(marker, runtime)
+        for marker in ("setCustomKeybindingHandler", "_switchInputSource",
+                       "_inputSourceManager", "Shell.ActionMode.ALL"):
+            self.assertNotIn(marker, search)
+        self.assertIn("Main.wm.addKeybinding", search)
+        self.assertIn("Main.wm.removeKeybinding(KEYBINDING_NAME)", search)
+        self.assertIn("session.isLocked || session.isGreeter", search)
+        self.assertIn("Clutter.GrabState.ALL", search)
+        self.assertIn("['&lt;Super&gt;&lt;Alt&gt;space']", canonical)
+        self.assertIn("settings.get_strv('spotlight-keybinding')",
+                      self.package["prefs.js"].decode())
+
+    def test_store_schema_and_logging_are_isolated(self):
+        canonical = self.package["schemas/" + module.CANONICAL_SCHEMA].decode()
+        renderer = self.package["schemas/" + module.VENDOR_SCHEMA].decode()
+        self.assertIn('name="store-debug-logging"', canonical)
+        self.assertIn('id="org.gnome.shell.extensions.vliq.renderer"', renderer)
+        self.assertIn('path="/org/gnome/shell/extensions/vliq/renderer/"', renderer)
+        self.assertNotIn('/org/gnome/shell/extensions/liquid-glass/', renderer)
+        for name in ("prefs.js", "liquidGlassDock.js"):
+            self.assertIn("org.gnome.shell.extensions.vliq.renderer",
+                          self.package[name].decode())
+            self.assertNotIn("thinkingcoding1231.gmail.com",
+                             self.package[name].decode())
+        self.assertIn(b"let verbose = false;", self.package["storeLogging.js"])
+        self.assertIn(b"MAX_REPORTS = 128", self.package["storeLogging.js"])
+
+    def test_store_retired_recorder_is_absent(self):
+        dock = self.package["liquidGlassDock.js"].decode()
+        effect = self.package["vendor/liquid-glass/dist/liquidEffect.js"].decode()
+        registry = self.package["vendor/liquid-glass/dist/diagnostics/glass.js"].decode()
+        material = self.package["vendor/liquid-glass/dist/rendering/material.js"].decode()
+        for marker in ("startGlassRingSampler", "stopGlassRingSampler", "flushGlassRing",
+                       "_stopDumpLoop", "_dumpSettingsId", "_glassRingSamplerActive"):
+            self.assertNotIn(marker, dock)
+        for marker in ("_snapshotPaint(", "_notePaint(", "_diagEnabled",
+                       "_diagLastSnapshotAt", "noteStrandEntry", "startGlassRingSampler"):
+            self.assertNotIn(marker, effect)
+        self.assertIn("this._diagPaintCount++;", effect)
+        self.assertIn("this._diagCompositedPaintCount++;", effect)
+        self.assertIn("releaseFrameSerialHook()", registry)
+        self.assertIn("liveEffects.delete(effect)", registry)
+        self.assertNotIn("GLib.timeout_add", registry)
+        self.assertNotIn("_setDiagnostics", material)
+        self.assertNotIn("vendor/liquid-glass/dist/applicationManager.js", self.package)
+        renderer = self.package["schemas/" + module.VENDOR_SCHEMA].decode()
+        for key in ("enable-dump-shortcut", "dump-loop-keybinding", "glass-debug-diagnostics"):
+            self.assertNotIn('name="' + key + '"', renderer)
+
     def test_missing_runtime_import_is_rejected(self):
         invalid = dict(self.package)
         invalid.pop("runtime.js")
@@ -115,6 +197,56 @@ class EGOReleaseArchiveTests(unittest.TestCase):
         invalid = dict(self.package)
         invalid["vendor/liquid-glass/metadata.json"] = b"{}"
         with self.assertRaisesRegex(ValueError, "nested upstream"):
+            module.verify(invalid)
+
+    def test_unsafe_archive_entries_are_rejected(self):
+        for name in ("../outside.js", "/absolute.js", "icons/../outside.js",
+                     "icons//double.svg", "icons/./dot.svg", "C:/file.js",
+                     "icons\\escape.svg", "bad\nname.js"):
+            with self.subTest(name=name):
+                invalid = dict(self.package)
+                invalid[name] = b""
+                with self.assertRaisesRegex(ValueError, "Unsafe archive path"):
+                    module.verify(invalid)
+        for name, content in (("icons/binary.svg", b"\x00ELF"),
+                              ("extra.bin", b"text"), ("bad.js", b"\xff")):
+            invalid = dict(self.package)
+            invalid[name] = content
+            with self.assertRaises(ValueError):
+                module.verify(invalid)
+
+    def test_external_imports_and_literal_concatenation_are_rejected(self):
+        for source in (
+            "import('file:///tmp/foreign.js');",
+            "import('https://example.com/foreign.js');",
+            "import('./runtime.js' + suffix);",
+            "import(variable);",
+            "import x from 'file:///tmp/foreign.js';",
+            "import 'https://example.com/script.js';",
+            "export {x} from 'file:///tmp/foreign.js';",
+        ):
+            with self.subTest(source=source):
+                invalid = dict(self.package)
+                invalid["extension.js"] += ("\n" + source).encode()
+                with self.assertRaisesRegex(ValueError, "external|External"):
+                    module.verify(invalid)
+        module.verify_module_specifiers("extension.js",
+            "import('./runtime.js');\nimport Gio from 'gi://Gio';\n"
+            "import * as Main from 'resource:///org/gnome/shell/ui/main.js';")
+
+    def test_schema_path_and_locked_session_are_rejected(self):
+        invalid = dict(self.package)
+        name = "schemas/" + module.VENDOR_SCHEMA
+        invalid[name] = invalid[name].replace(
+            b'/org/gnome/shell/extensions/vliq/renderer/',
+            b'/org/gnome/shell/extensions/another/')
+        with self.assertRaisesRegex(ValueError, "GSettings namespace or path"):
+            module.verify(invalid)
+        invalid = dict(self.package)
+        metadata = json.loads(invalid["metadata.json"])
+        metadata["session-modes"] = ["user", "unlock-dialog"]
+        invalid["metadata.json"] = json.dumps(metadata).encode()
+        with self.assertRaisesRegex(ValueError, "privileged session mode"):
             module.verify(invalid)
 
 

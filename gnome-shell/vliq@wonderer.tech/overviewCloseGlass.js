@@ -344,6 +344,8 @@ export class OverviewCloseGlassManager {
         effect.setIsDock?.(false);
         effect.setMultiRegionMode?.(true);
         effect.setShadowMaxRadius?.(0);
+        // Actor destruction must also release the vendor's strong effect registry.
+        liquidBox.connect?.('destroy', () => effect.cleanup?.());
         liquidBox.add_effect(effect);
 
         const iconLayer = new this._vendor.UnpickableActor({
@@ -596,23 +598,7 @@ export class OverviewCloseGlassManager {
             if (found.has(actor))
                 continue;
 
-            try {
-                actor.remove_style_class_name?.(
-                    entry.kind === 'icon'
-                        ? ICON_ACTIVE_CLASS
-                        : CLOSE_ACTIVE_CLASS
-                );
-            } catch {}
-            if (entry.kind === 'icon') {
-                try {
-                    actor.opacity =
-                        entry.nativeOpacity ?? 255;
-                } catch {}
-            }
-            try {
-                entry.clone?.destroy?.();
-            } catch {}
-            this._targets.delete(actor);
+            this._releaseTarget(actor, entry);
         }
 
         for (const actor of found) {
@@ -664,45 +650,75 @@ export class OverviewCloseGlassManager {
                 } catch {}
             }
 
-            this._targets.set(actor, {
-                clone,
-                kind,
-                nativeOpacity,
-            });
+            const entry = {clone, kind, nativeOpacity, destroyId: 0};
+            this._targets.set(actor, entry);
+            try {
+                entry.destroyId = actor.connect('destroy', () =>
+                    this._releaseTarget(actor, entry, true));
+            } catch {
+                this._releaseTarget(actor, entry);
+            }
         }
 
         for (const [actor, state] of this._captions) {
             if (foundCaptions.has(actor))
                 continue;
 
-            try {
-                actor.remove_style_class_name?.(
-                    CAPTION_TEXT_LIGHT_CLASS
-                );
-                actor.remove_style_class_name?.(
-                    CAPTION_TEXT_DARK_CLASS
-                );
-            } catch {}
-            try {
-                actor.set_style?.(
-                    state.originalStyle ?? null
-                );
-            } catch {}
-            this._captions.delete(actor);
+            this._releaseCaption(actor, state);
         }
 
         for (const actor of foundCaptions) {
             if (this._captions.has(actor))
                 continue;
 
-            this._captions.set(actor, {
+            const state = {
                 useDarkText: null,
-                originalStyle:
-                    actor.get_style?.() ??
-                    actor.style ??
-                    null,
-            });
+                originalStyle: actor.get_style?.() ?? actor.style ?? null,
+                destroyId: 0,
+            };
+            this._captions.set(actor, state);
+            try {
+                state.destroyId = actor.connect('destroy', () => {
+                    if (this._captions.get(actor) === state)
+                        this._captions.delete(actor);
+                });
+            } catch {
+                this._captions.delete(actor);
+            }
         }
+    }
+
+    _releaseTarget(actor, entry, destroyed = false) {
+        if (this._targets.get(actor) !== entry)
+            return;
+        this._targets.delete(actor);
+        if (!destroyed) {
+            if (entry.destroyId) {
+                try { actor.disconnect(entry.destroyId); } catch {}
+            }
+            try {
+                actor.remove_style_class_name?.(
+                    entry.kind === 'icon' ? ICON_ACTIVE_CLASS : CLOSE_ACTIVE_CLASS);
+            } catch {}
+            if (entry.kind === 'icon') {
+                try { actor.opacity = entry.nativeOpacity ?? 255; } catch {}
+            }
+        }
+        try { entry.clone?.destroy?.(); } catch {}
+    }
+
+    _releaseCaption(actor, state) {
+        if (this._captions.get(actor) !== state)
+            return;
+        this._captions.delete(actor);
+        if (state.destroyId) {
+            try { actor.disconnect(state.destroyId); } catch {}
+        }
+        try {
+            actor.remove_style_class_name?.(CAPTION_TEXT_LIGHT_CLASS);
+            actor.remove_style_class_name?.(CAPTION_TEXT_DARK_CLASS);
+        } catch {}
+        try { actor.set_style?.(state.originalStyle ?? null); } catch {}
     }
 
     _visibleCaptions() {
@@ -1390,22 +1406,7 @@ export class OverviewCloseGlassManager {
         this._overviewSignals = [];
 
         for (const [actor, entry] of this._targets) {
-            try {
-                actor.remove_style_class_name?.(
-                    entry.kind === 'icon'
-                        ? ICON_ACTIVE_CLASS
-                        : CLOSE_ACTIVE_CLASS
-                );
-            } catch {}
-            if (entry.kind === 'icon') {
-                try {
-                    actor.opacity =
-                        entry.nativeOpacity ?? 255;
-                } catch {}
-            }
-            try {
-                entry.clone?.destroy?.();
-            } catch {}
+            this._releaseTarget(actor, entry);
         }
         this._targets.clear();
 
@@ -1413,19 +1414,7 @@ export class OverviewCloseGlassManager {
         this._captionSamplePending = false;
 
         for (const [actor, state] of this._captions) {
-            try {
-                actor.remove_style_class_name?.(
-                    CAPTION_TEXT_LIGHT_CLASS
-                );
-                actor.remove_style_class_name?.(
-                    CAPTION_TEXT_DARK_CLASS
-                );
-            } catch {}
-            try {
-                actor.set_style?.(
-                    state.originalStyle ?? null
-                );
-            } catch {}
+            this._releaseCaption(actor, state);
         }
         this._captions.clear();
         this._captionScreenshot = null;

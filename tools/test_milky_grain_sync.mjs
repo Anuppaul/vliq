@@ -41,10 +41,10 @@ const begin=dock.indexOf('    _unloadCardAppearanceStylesheet() {');
 const finish=dock.indexOf('    isBottomTaskbarActive() {',begin);
 assert.ok(begin>=0&&finish>begin);
 const methods=new Function('GLib','Gio','Main',
-    'buildMilkyAppearanceCss','console',
+    'buildMilkyAppearanceCss','console','parseHexRgb',
     'return ({'+dock.slice(begin,finish).replace(
         /}\s*(_applyCardAppearanceStylesheet\()/,'}, $1')+'});')(
-    GLib,Gio,Main,buildMilkyAppearanceCss,{warn(){}}
+    GLib,Gio,Main,buildMilkyAppearanceCss,{warn(){}}, hex => hex.slice(1).match(/../g).map(n => parseInt(n,16))
 );
 const state={milky:true,filterOpacity:.05},
     host={
@@ -71,12 +71,14 @@ state.milky=false;
 apply();
 assert.equal(loads.length,2);
 assert.ok(unloads.includes(oldPath));
-assert.ok(!host._cardCssSignature.includes('vliq-global-milky'));
+const liquidSignature = host._cardCssSignature;
+assert.ok(!liquidSignature.endsWith(buildMilkyAppearanceCss({milky:true})),
+    'Liquid mode must omit the fixed Milky material, not semantic accent selectors');
 theme.rejectNext=true;
 state.milky=true;
 apply();
 assert.equal(loads.length,2,'invalid CSS retains previously active theme');
-assert.equal(host._cardCssSignature.includes('vliq-global-milky'),false);
+assert.equal(host._cardCssSignature, liquidSignature, 'failed load retains exact previous stylesheet');
 apply();
 assert.equal(loads.length,3);
 methods._unloadCardAppearanceStylesheet.call(host);

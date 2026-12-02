@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
-// Native GNOME 50 Date/Clock is user-pinned pure white in Bottom Taskbar.
-// It must never switch to dark text, even when the background is bright.
+// Native GNOME 50 Date/Clock uses the fixed two-color material palette.
+// It must not participate in background screenshot sampling.
 // Exercise the real adaptive-text class without requiring a compositor.
 const source = (await readFile(new URL(
     '../gnome-shell/vliq@wonderer.tech/sharedAdaptiveText.js',
@@ -31,6 +31,7 @@ class Actor {
     get_parent() {return this.parent;}
     get_name() {return this.name;}
     get_style_class_name() {return [...this.classes].join(' ');}
+    has_style_class_name(name) {return this.classes.has(name);}
     add_style_class_name(name) {this.classes.add(name);}
     remove_style_class_name(name) {this.classes.delete(name);}
     get_style() {return this.style;}
@@ -72,6 +73,7 @@ uiGroup.add_child(panel);
 const Main = {
     panel,
     uiGroup,
+    layoutManager: {uiGroup},
 };
 panel.statusArea = {
     dateMenu: {
@@ -85,7 +87,7 @@ const SharedAdaptiveTextManager = new Function(
     'GLib', 'St', 'Main', 'GLASS_TEXT_PALETTE', 'console',
     source + '\nreturn SharedAdaptiveTextManager;'
 )(GLib, St, Main,
-    {light: '#f7f8fc', dark: '#17191f'}, console);
+    {light: '#F9F6F2', dark: '#19171D'}, console);
 
 const manager = new SharedAdaptiveTextManager({vendor});
 manager._enabled = true;
@@ -102,7 +104,7 @@ assert.deepEqual(manager._textActors(clock), [clock],
 assert.ok(!manager._visibleEntries('surface')
     .some(entry => entry.actor === clock),
     'clock is excluded from adaptive screenshots');
-assert.match(clock.style, /color: #ffffff;/,
+assert.match(clock.style, /color: #F9F6F2 !important;/,
     'clock is pure white immediately when Bottom Taskbar becomes active');
 
 // A thin 1920px panel should not sample every column just because the
@@ -118,18 +120,23 @@ assert.ok(panelReads <= 24 * 24 * 3,
     `panel contrast sampling exceeded its pixel budget: ${panelReads} reads`);
 
 manager._applyRootPolarity(panel, false);
-assert.match(otherLabel.style, /color: #f7f8fc;/);
-assert.match(clock.style, /color: #ffffff;/,
+assert.match(otherLabel.style, /color: #F9F6F2;/);
+assert.match(clock.style, /color: #F9F6F2 !important;/,
     'whole-panel styling must not turn the clock dark');
 
 // Simulate a different theme or an external restyle while taskbar is active.
 clock.set_style('color: #000000;');
 manager._scan(true);
-assert.match(clock.style, /color: #ffffff;/,
+assert.match(clock.style, /color: #F9F6F2 !important;/,
     'next scan restores white even when an external theme sets black');
-manager._applyRootPolarity(clock, true);
-assert.match(clock.style, /color: #ffffff;/,
-    'contrast decisions cannot turn the fixed clock black');
+uiGroup.classes.add('vliq-global-milky');
+manager._scan(true);
+assert.match(clock.style, /color: #19171D !important;/,
+    'white Milky bar uses dark clock ink');
+assert.ok(panel.classes.has('vliq-status-ink-dark'));
+uiGroup.classes.delete('vliq-global-milky');
+manager._scan(true);
+assert.match(clock.style, /color: #F9F6F2 !important;/);
 
 // Switching back to 3-Part/Full must release local ownership and restore
 // the original style; the normal panel polarity then owns the date again.
@@ -143,7 +150,7 @@ assert.equal(clock.handlers.size, 0,
 assert.ok(!clock.classes.has('vliq-shared-text-light'));
 assert.deepEqual(manager._textActors(panel), [otherLabel, clock]);
 manager._applyRootPolarity(panel, true);
-assert.match(clock.style, /color: #17191f;/,
+assert.match(clock.style, /color: #19171D;/,
     'normal header returns to full-panel adaptive text');
 assert.equal(clock.handlers.size, 1,
     'restyling the same actor owns exactly one destroy listener');
@@ -165,7 +172,7 @@ for (const state of ['', ':hover', ':focus', ':active', ':checked']) {
     assert.ok(clockPaint.includes(nativeSelector),
         'native clock label paint suppressed during ' + (state || 'idle'));
 }
-assert.ok(clockPaint.includes('color: #ffffff !important'),
+assert.ok(clockPaint.includes('color: #F9F6F2 !important'),
     'clock text stays pure white');
 assert.ok(clockPaint.includes('background-color: transparent !important'),
     'GNOME clock label cannot paint a second pill background');
@@ -200,4 +207,4 @@ assert.ok(innerClear.includes('box-shadow: none !important'),
 assert.ok(!css.includes('.panel-button.clock-display:hover'),
     'outer Date milky card must not be suppressed');
 
-console.log('Bottom Taskbar Date: pure white text on all backgrounds and native mode restoration PASS.');
+console.log('Bottom Taskbar Date: fixed material-based foreground and native mode restoration PASS.');
