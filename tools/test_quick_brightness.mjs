@@ -589,3 +589,54 @@ console.log(
     'fullscreen video unredirect inhibition (balanced), hardware hotplug, ' +
     'async add, no duplicate, cleanup, unavailable API PASS.'
 );
+
+
+// A partial attachment failure must release the owned effect and lease.
+{
+    const attach = uiGroup.add_effect_with_name;
+    uiGroup.add_effect_with_name = function(name, effect) {
+        attach.call(this, name, effect);
+        throw Error('late GPU attachment failure');
+    };
+    const config = new Settings();
+    config.data.set('quick-soft-brightness', 65);
+    const manager = new api.QuickBrightnessManager(config);
+    manager.setup();
+    flushIdle();
+    assert.equal(uiGroup.effects.size, 0);
+    assert.equal(compositor.inhibitCount, 0);
+    manager.cleanup();
+    uiGroup.add_effect_with_name = attach;
+}
+// Failed ordering cannot leave a disposed slider cached; grid swaps release ownership.
+{
+    const config = new Settings();
+    const move = grid.set_child_above_sibling;
+    grid.set_child_above_sibling = () => {throw Error('grid rearrangement failed');};
+    const manager = new api.QuickBrightnessManager(config);
+    manager.setup();
+    assert.equal(manager._softwareSlider, null);
+    grid.set_child_above_sibling = move;
+    flushIdle();
+    assert.ok(manager._softwareSlider);
+    const oldSlider = manager._softwareSlider;
+    const newGrid = new Grid();
+    const newOutput = new MockActor('new-output');
+    newGrid.add_child(newOutput);
+    const quick = Main.panel.statusArea.quickSettings;
+    quick.menu = {_grid: newGrid, addItem(item) {newGrid.add_child(item);}};
+    quick._volumeOutput = {_output: newOutput};
+    config.set_int('quick-soft-brightness', 75);
+    flushIdle();
+    assert.equal(oldSlider.destroyed, true);
+    assert.equal(grid.count, 0);
+    assert.equal(newGrid.count, 1);
+    assert.equal(manager._softwareSlider.get_parent(), newGrid);
+    manager.cleanup();
+    assert.equal(newGrid.count, 0);
+    assert.equal(uiGroup.effects.size, 0);
+    assert.equal(compositor.inhibitCount, 0);
+    quick.menu = menu;
+    quick._volumeOutput = {_output: output};
+}
+console.log('Quick Settings brightness: partial attachment and replacement grid lifecycle PASS.');

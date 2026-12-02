@@ -133,19 +133,34 @@ export class QuickBrightnessManager {
             }
         }
 
-        const {grid} = getQuickBrightnessActors(Main.panel);
-        if (!grid) {
-            this._publishStatus('Unavailable: GNOME Quick Settings grid missing');
-            return;
-        }
+        this._sync();
+    }
 
+    _bindGrid(grid) {
+        if (this._grid === grid)
+            return;
+        const previous = this._grid;
+        const id = this._gridChildId;
+        this._grid = null;
+        this._gridChildId = 0;
+        if (previous && id) {
+            try { previous.disconnect(id); } catch {}
+        }
+        this._removeEffect();
+        this._removeSoftwareSlider();
+        try { this._restoreNative(); } catch {}
+        if (!grid)
+            return;
         this._grid = grid;
         try {
             // GNOME Shell 50 populates indicators asynchronously. This event
             // covers deferred sound/brightness slider insertion without a
             // timer loop or monkey-patching QuickSettings prototypes.
             this._gridChildId = grid.connect(
-                'child-added', () => this._queueSync()
+                'child-added', () => {
+                    if (this._grid === grid)
+                        this._queueSync();
+                }
             );
         } catch (error) {
             console.warn(
@@ -153,7 +168,6 @@ export class QuickBrightnessManager {
                 error
             );
         }
-        this._sync();
     }
 
     _enabled() {
@@ -190,8 +204,10 @@ export class QuickBrightnessManager {
         if (!this._running || this._idleId)
             return;
 
-        this._idleId = GLib.idle_add(
+        const id = this._idleId = GLib.idle_add(
             GLib.PRIORITY_DEFAULT_IDLE, () => {
+                if (!this._running || this._idleId !== id)
+                    return GLib.SOURCE_REMOVE;
                 this._idleId = 0;
                 if (this._running)
                     this._sync();
@@ -286,15 +302,17 @@ export class QuickBrightnessManager {
         });
         item.add_style_class_name(SOFTWARE_SLIDER_CLASS);
         item.slider.accessible_name = 'Brightness (software dimming)';
-        this._syncingSlider = true;
-        item.slider.value = this._percent() / 100;
-        this._syncingSlider = false;
-
         try {
+            this._syncingSlider = true;
+            try {
+                item.slider.value = this._percent() / 100;
+            } finally {
+                this._syncingSlider = false;
+            }
             this._softwareSliderChangedId = item.slider.connect(
                 'notify::value', () => {
-                    if (!this._running || this._syncingSlider ||
-                        !this._enabled() || this._hardwareSupported())
+                    if (!this._running || this._softwareSlider !== item ||
+                        this._syncingSlider || !this._enabled() || this._hardwareSupported())
                         return;
 
                     const percent = clampSoftBrightness(
@@ -307,18 +325,12 @@ export class QuickBrightnessManager {
                 }
             );
 
-            menu.addItem(item, 2);
             this._softwareSlider = item;
+            menu.addItem(item, 2);
             this._moveDirectlyAfterOutput(item, output, grid);
         } catch (error) {
-            if (this._softwareSliderChangedId) {
-                try {
-                    item.slider.disconnect(this._softwareSliderChangedId);
-                } catch {}
-                this._softwareSliderChangedId = 0;
-            }
-            try { item.menu?.actor?.destroy(); } catch {}
-            try { item.destroy(); } catch {}
+            this._softwareSlider = item;
+            this._removeSoftwareSlider();
             this._publishStatus('Unavailable: cannot add native brightness slider');
             console.warn(
                 '[VLIQ][Brightness] QuickSlider insertion failed: ' + error
@@ -328,14 +340,15 @@ export class QuickBrightnessManager {
 
     _removeSoftwareSlider() {
         const item = this._softwareSlider;
+        const id = this._softwareSliderChangedId;
         this._softwareSlider = null;
+        this._softwareSliderChangedId = 0;
         if (!item)
             return;
 
-        if (this._softwareSliderChangedId) {
-            try { item.slider.disconnect(this._softwareSliderChangedId); } catch {}
+        if (id) {
+            try { item.slider.disconnect(id); } catch {}
         }
-        this._softwareSliderChangedId = 0;
 
         // QuickSlider creates a QuickToggleMenu in a separate overlay.
         // Both must be destroyed; removing only the grid widget leaks it.
@@ -472,9 +485,10 @@ export class QuickBrightnessManager {
                 }
                 const effect = new Clutter.BrightnessContrastEffect();
                 effect.set_brightness(dim);
-                host.add_effect_with_name(SOFTWARE_EFFECT_NAME, effect);
+                // Record ownership before a foreign attachment can partially succeed.
                 this._effect = effect;
                 this._effectHost = host;
+                host.add_effect_with_name(SOFTWARE_EFFECT_NAME, effect);
             } catch (error) {
                 this._removeEffect();
                 this._publishStatus('Unavailable: software dimming failed');
@@ -506,7 +520,8 @@ export class QuickBrightnessManager {
         this._effectHost = null;
         if (host && effect) {
             try {
-                host.remove_effect(effect);
+                if (host.get_effect?.(SOFTWARE_EFFECT_NAME) === effect)
+                    host.remove_effect(effect);
             } catch (error) {
                 console.warn(
                     '[VLIQ][Brightness] remove owned GPU effect failed: ' +
@@ -528,6 +543,7 @@ export class QuickBrightnessManager {
         try {
             const {menu, grid, output, brightness} =
                 getQuickBrightnessActors(Main.panel);
+            this._bindGrid(grid ?? null);
             if (!grid || !menu) {
                 this._removeEffect();
                 this._removeSoftwareSlider();
@@ -570,8 +586,11 @@ export class QuickBrightnessManager {
                 const value = percent / 100;
                 if (Math.abs(this._softwareSlider.slider.value - value) > 0.001) {
                     this._syncingSlider = true;
-                    this._softwareSlider.slider.value = value;
-                    this._syncingSlider = false;
+                    try {
+                        this._softwareSlider.slider.value = value;
+                    } finally {
+                        this._syncingSlider = false;
+                    }
                 }
                 if (this._applySoftDim(percent)) {
                     this._publishStatus(
@@ -593,13 +612,14 @@ export class QuickBrightnessManager {
             return;
         this._running = false;
 
-        if (this._idleId) {
-            GLib.source_remove(this._idleId);
-            this._idleId = 0;
+        const idleId = this._idleId;
+        this._idleId = 0;
+        if (idleId) {
+            try { GLib.source_remove(idleId); } catch {}
         }
         this._removeEffect();
         this._removeSoftwareSlider();
-        this._restoreNative();
+        try { this._restoreNative(); } catch {}
 
         if (this._grid && this._gridChildId) {
             try { this._grid.disconnect(this._gridChildId); } catch {}
