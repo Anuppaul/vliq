@@ -47,7 +47,7 @@ export class TopBarIslands {
         // VLIQ's canonical schema controls the layout. The renderer's
         // separate settings still control LiquidEffect optics.
         this._layoutSettings = layoutSettings;
-        this._layoutMode = 'split';
+        this._layoutMode = null;
         this._bottomTaskbarFactory = bottomTaskbarFactory ??
             (options => new BottomTaskbar(options));
         this._getDockEntries = getDockEntries;
@@ -121,6 +121,8 @@ export class TopBarIslands {
     }
 
     _activeStatus() {
+        if (this._layoutMode === null)
+            return 'Desktop layout unavailable — native GNOME panel retained';
         if (this._layoutMode === 'bottom')
             return this.isBottomTaskbarActive()
                 ? (!this._forceCssOnly && this._regions.length
@@ -293,7 +295,16 @@ export class TopBarIslands {
     }
 
     _disposeLayout() {
-        for (const region of this._regions) {
+        // No layout owns paint while the old actors are retired. In
+        // particular, a failed split fallback must remain retryable.
+        const regions = this._regions;
+        const taskbar = this._bottomTaskbar;
+        this._regions = [];
+        this._bottomTaskbar = null;
+        this._layoutMode = null;
+        this._hasReportedReady = false;
+        this._lastStageSyncUs = 0;
+        for (const region of regions) {
             try { region.surface.destroy(); } catch {}
             if (region.role === 'full')
                 continue;
@@ -307,19 +318,22 @@ export class TopBarIslands {
                 try { region.actor.remove_style_class_name(name); } catch {}
             }
         }
-        this._regions = [];
-        // Restore native GNOME chrome before creating the next header.
-        this._bottomTaskbar?.cleanup?.();
-        this._bottomTaskbar = null;
-        this._panel?.remove_style_class_name?.('vliq-bottom-taskbar');
-        this._panel?.remove_style_class_name?.('vliq-system-dark-taskbar');
-        this._panel?.remove_style_class_name?.('vliq-bottom-taskbar-glass-attached');
-        this._panel?.remove_style_class_name?.('vliq-bottom-taskbar-css-fallback');
-        this._panel?.remove_style_class_name?.('vliq-three-islands');
-        this._panel?.remove_style_class_name?.('vliq-full-header');
-        this._panel?.remove_style_class_name?.('vliq-top-header-ready');
-        this._hasReportedReady = false;
-        this._lastStageSyncUs = 0;
+        try { taskbar?.cleanup?.(); } catch (error) {
+            console.warn('[VLIQ][TopBar] taskbar cleanup: ' + error);
+        }
+        // Restore native paint even if both layout builds failed.
+        for (const name of [
+            'vliq-bottom-taskbar',
+            'vliq-system-dark-taskbar',
+            'vliq-bottom-taskbar-glass-attached',
+            'vliq-bottom-taskbar-css-fallback',
+            'vliq-three-islands',
+            'vliq-full-header',
+            'vliq-top-header-ready',
+            'vliq-liquid-top-panel',
+        ]) {
+            try { this._panel?.remove_style_class_name?.(name); } catch {}
+        }
     }
 
     _syncSystemDarkTaskbarStyle() {
@@ -373,6 +387,12 @@ export class TopBarIslands {
                 panel.add_style_class_name('vliq-full-header');
                 return;
             }
+            // Record ownership before native styling can fail.
+            this._regions.push({
+                role: 'full', actor: panel, surface, cssOnly: this._forceCssOnly,
+                ready: false,
+                inactive: false, lastBounds: null, notReadyFrames: 0,
+            });
             panel.add_style_class_name('vliq-full-header');
             if (mode === 'bottom' && !this._forceCssOnly) {
                 // One paint owner from the moment the GPU material is
@@ -383,11 +403,6 @@ export class TopBarIslands {
             }
             if (mode === 'bottom' && this._forceCssOnly)
                 panel.add_style_class_name('vliq-bottom-taskbar-css-fallback');
-            this._regions.push({
-                role: 'full', actor: panel, surface, cssOnly: this._forceCssOnly,
-                ready: false,
-                inactive: false, lastBounds: null, notReadyFrames: 0,
-            });
         } else {
             panel.add_style_class_name('vliq-three-islands');
             for (const [role, key] of REGIONS) {
@@ -409,18 +424,20 @@ export class TopBarIslands {
                         this._vendor, this._settings, this._readAppearance,
                         {cornerRadius: RADIUS, cssOnly: true}
                     );
-                    if (!surface.attach(this._host, this._panelRoot))
+                    if (!surface.attach(this._host, this._panelRoot)) {
+                        surface.destroy();
                         throw new Error('island fallback failed: ' + role);
+                    }
                     cssFallback = true;
                 }
-                if (cssFallback)
-                    actor.add_style_class_name('vliq-panel-island-css-fallback');
-                actor.add_style_class_name('vliq-panel-island');
-                actor.add_style_class_name('vliq-panel-island-' + role);
                 this._regions.push({
                     role, actor, surface, cssOnly: cssFallback,
                     ready: false, inactive: false, lastBounds: null,
                 });
+                if (cssFallback)
+                    actor.add_style_class_name('vliq-panel-island-css-fallback');
+                actor.add_style_class_name('vliq-panel-island');
+                actor.add_style_class_name('vliq-panel-island-' + role);
             }
         }
     }
@@ -503,7 +520,8 @@ export class TopBarIslands {
                 // That used to discard a user-selected Bottom Taskbar
                 // and re-enter the GSettings callback recursively.
             }
-            this.sync();
+            // Only final reconciliation sees a complete layout.
+            this.sync(true);
             this._publishLayoutStatus(
                 failureMessage ?? this._activeStatus()
             );
@@ -565,8 +583,9 @@ export class TopBarIslands {
         }
     }
 
-    sync() {
-        if (!this._enabled || this._syncing)
+    sync(transitionComplete = false) {
+        if (!this._enabled || this._syncing ||
+            (this._switchingLayout && !transitionComplete) || this._layoutMode === null)
             return;
         this._syncing = true;
         try {
@@ -858,7 +877,6 @@ export class TopBarIslands {
         }
         this._signals = [];
         this._disposeLayout();
-        this._panel?.remove_style_class_name?.('vliq-liquid-top-panel');
         this._visibilityGate = null;
         this._host = null;
         this._panelRoot = null;

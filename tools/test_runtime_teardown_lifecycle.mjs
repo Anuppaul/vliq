@@ -111,3 +111,45 @@ assert.equal(destroyed,1);
 assert.equal(mgr._popup,null);
 assert.equal(mgr._popupAddedAsChrome,false);
 console.log('Runtime and preview teardown: independent cleanup, stale timers, detached actors, Dock hooks and late hover PASS.');
+
+
+// Real GPU integration teardown must continue after a foreign actor throws.
+{
+    const dockSource = await readFile(new URL(
+        '../gnome-shell/vliq@wonderer.tech/liquidGlassDock.js', import.meta.url), 'utf8');
+    const start = dockSource.indexOf('    disable() {');
+    const end = dockSource.lastIndexOf('\n}');
+    const done = [];
+    const Backend = new Function('DEBUG_STATE_KEY', 'Main', 'GLib', 'console',
+        'return class Backend {\n' + dockSource.slice(start, end) + '\n}')(
+        'test-backend-debug', {}, {}, {warn() {}, error() {}});
+    const backend = new Backend();
+    Object.assign(backend, {
+        _enabled: true, _vendor: {}, _externalGlobalStack: false,
+        _stopShaderHealthWatch() {}, _stopDumpLoop() {},
+        _cleanupTopPanelGlass() {throw Error('panel gone');},
+        _cancelDockModeTransition() {done.push('transition');},
+        _cleanupDockVerticalOffsetWatch() {throw Error('dock gone');},
+        _nativeDashEntries: [{id:1},{id:2}],
+        _releaseNativeDash(entry) {
+            done.push(entry.id);
+            if (entry.id === 1) throw Error('first Dock gone');
+        },
+        _cleanupDashToDockModeWatch() {done.push('dock settings');},
+        _cleanupSharedCardAppearanceSync() {throw Error('appearance gone');},
+        _popupGlassManager: {cleanup() {done.push('popup');}},
+        _sharedAdaptiveTextManager: {cleanup() {done.push('text');}},
+        _cleanupNativeNotificationStyler() {throw Error('notifications gone');},
+        _osdManager: {cleanup() {done.push('osd');}},
+        _logger: {cleanup() {done.push('logger');}},
+        _unloadStylesheet() {done.push('stylesheet');},
+    });
+    backend.disable();
+    assert.deepEqual(done, ['transition',1,2,'dock settings','popup','text','osd','logger','stylesheet']);
+    assert.equal(backend._vendor, null);
+    assert.equal(backend._enabled, false);
+    assert.equal(backend._nativeDashEntries.length, 0);
+    backend.disable();
+    assert.equal(done.length, 9);
+}
+console.log('GPU backend isolated teardown PASS.');

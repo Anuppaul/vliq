@@ -913,3 +913,36 @@ const installer = await readFile(new URL(
 assert.match(installer, /"topBarIslands\.js"/,
     'split top bar must be included in hot-reload and Store ZIP packaging');
 console.log('Top Bar: 3 rounded native glass islands, geometry, fullscreen, input ownership and teardown PASS.');
+
+
+// Both layout builds may fail while native indicators are replaced.
+{
+    const retry = new TopBarIslands({
+        vendor: {}, settings: {}, layoutSettings,
+        readAppearance: () => ({}), panel, layout, display,
+    });
+    layoutSettings.mode = 'full';
+    assert.equal(retry.setup(), true);
+    const before = glassSurfaces.length;
+    const addClass = panel._rightBox.add_style_class_name;
+    panel._rightBox.add_style_class_name = function(name) {
+        if (name === 'vliq-panel-island-right')
+            throw Error('disposed native indicator');
+        return addClass.call(this, name);
+    };
+    layoutSettings.set_string('top-header-layout', 'split');
+    assert.equal(retry._layoutMode, null);
+    assert.equal(retry._regions.length, 0);
+    assert.equal(panel.classes.has('vliq-liquid-top-panel'), false);
+    assert.ok(glassSurfaces.slice(before).every(surface => surface.destroyed));
+    assert.match(layoutSettings.status, /split fallback failed/);
+    panel._rightBox.add_style_class_name = addClass;
+    reconcileAfter(5000000);
+    assert.equal(retry._layoutMode, 'split');
+    assert.equal(retry._regions.length, 3);
+    assert.match(layoutSettings.status, /3-Part Header active/);
+    retry.cleanup();
+    assert.equal(stageSignals.size + layoutTimers.size, 0);
+    assert.equal(panel.classes.has('vliq-liquid-top-panel'), false);
+}
+console.log('Layout double-failure recovery and native panel restoration PASS.');

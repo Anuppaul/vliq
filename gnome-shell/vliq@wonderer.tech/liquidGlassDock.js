@@ -2001,8 +2001,8 @@ export class LiquidGlassIntegration {
     }
 
     _cleanupSharedCardAppearanceSync() {
-        this._milkyActorPainter?.clear();
-        this._syncMilkyAppearanceClass(false);
+        try { this._milkyActorPainter?.clear(); } catch {}
+        try { this._syncMilkyAppearanceClass(false); } catch {}
         if (
             this._cardAppearanceSettingId &&
             this._vliqSettings
@@ -2702,7 +2702,7 @@ export class LiquidGlassIntegration {
 
         // Restore the exact dock-glass preference that existed before panel
         // mode temporarily suppressed the renderer.
-        this._syncDockGlassPreferenceForPanelMode(false);
+        try { this._syncDockGlassPreferenceForPanelMode(false); } catch {}
 
         if (
             this._dashToDockSettings &&
@@ -5962,19 +5962,20 @@ export class LiquidGlassIntegration {
             }
         };
 
-        this._cleanupTopPanelGlass();
-        this._cancelDockModeTransition();
-        this._cleanupDockVerticalOffsetWatch();
-
-        for (const entry of [
-            ...this._nativeDashEntries,
-        ]) {
-            this._releaseNativeDash(entry);
-        }
+        // A disposed foreign actor must not skip independent cleanup.
+        const step = (name, action) => {
+            try { action(); } catch (error) {
+                console.warn('[VLIQ][LiquidGlass] ' + name + ' cleanup failed: ' + error);
+            }
+        };
+        step('top panel', () => this._cleanupTopPanelGlass());
+        step('Dock transition', () => this._cancelDockModeTransition());
+        step('Dock offset', () => this._cleanupDockVerticalOffsetWatch());
+        for (const entry of [...this._nativeDashEntries])
+            step('native Dock', () => this._releaseNativeDash(entry));
         this._nativeDashEntries = [];
-        this._cleanupDashToDockModeWatch();
-
-        this._cleanupSharedCardAppearanceSync();
+        step('Dock settings', () => this._cleanupDashToDockModeWatch());
+        step('appearance', () => this._cleanupSharedCardAppearanceSync());
 
         cleanup('popupGlassManager', this._popupGlassManager);
         this._popupGlassManager = null;
@@ -6019,7 +6020,7 @@ export class LiquidGlassIntegration {
         );
         this._spotlightGlassManager = null;
 
-        this._cleanupNativeNotificationStyler();
+        step('native notifications', () => this._cleanupNativeNotificationStyler());
         cleanup('osdManager', this._osdManager);
 
         this._notificationGlassManager = null;
@@ -6040,7 +6041,7 @@ export class LiquidGlassIntegration {
         }
 
         if (!this._externalGlobalStack)
-            this._unloadStylesheet();
+            step('stylesheet', () => this._unloadStylesheet());
 
         if (globalThis[DEBUG_STATE_KEY])
             delete globalThis[DEBUG_STATE_KEY];
