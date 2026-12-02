@@ -278,8 +278,7 @@ export class SharedAdaptiveTextManager {
         for (const [actor] of this._targets) {
             if (found.has(actor))
                 continue;
-            this._restoreRoot(actor);
-            this._targets.delete(actor);
+            this._releaseTarget(actor);
         }
 
         let addedSurface = false;
@@ -293,10 +292,17 @@ export class SharedAdaptiveTextManager {
                 ? 'panel'
                 : (actor === dateClock ? 'fixed-clock' : 'surface');
 
-            this._targets.set(actor, {
-                useDarkText: null,
-                kind,
-            });
+            const state = {useDarkText: null, kind, destroyId: 0};
+            this._targets.set(actor, state);
+            try {
+                state.destroyId = actor.connect('destroy', () => {
+                    if (this._targets.get(actor) === state)
+                        this._releaseTarget(actor, true);
+                });
+            } catch {
+                this._targets.delete(actor);
+                continue;
+            }
 
             if (kind === 'panel')
                 addedPanel = true;
@@ -313,17 +319,29 @@ export class SharedAdaptiveTextManager {
             this._lastPanelSampleUs = 0;
     }
 
+    _releaseTarget(actor, destroyed = false) {
+        const state = this._targets.get(actor);
+        if (!state)
+            return;
+        this._targets.delete(actor);
+        if (!destroyed && state.destroyId) {
+            try { actor.disconnect(state.destroyId); } catch {}
+        }
+        this._restoreRoot(actor, destroyed);
+    }
+
     _rootVisible(actor) {
         if (!actor)
             return false;
-
-        return Boolean(
-            actor.visible &&
-            actor.mapped &&
-            (actor.get_paint_opacity?.() ??
-                actor.opacity ??
-                255) > 0
-        );
+        try {
+            return Boolean(
+                actor.visible &&
+                actor.mapped &&
+                (actor.get_paint_opacity?.() ?? actor.opacity ?? 255) > 0
+            );
+        } catch {
+            return false;
+        }
     }
 
     _isSemanticText(actor, root) {
@@ -562,9 +580,13 @@ export class SharedAdaptiveTextManager {
         try { actor.set_style?.(state.originalStyle ?? null); } catch {}
     }
 
-    _restoreRoot(root) {
+    _restoreRoot(root, destroyed = false) {
         for (const [actor, state] of this._styledActors) {
-            if (state.root === root)
+            if (state.root !== root)
+                continue;
+            if (destroyed && actor === root)
+                this._styledActors.delete(actor);
+            else
                 this._restoreTextActor(actor, state);
         }
     }
@@ -986,9 +1008,10 @@ export class SharedAdaptiveTextManager {
         this._surfaceGeneration++;
         this._panelGeneration++;
 
+        for (const actor of [...this._targets.keys()])
+            this._releaseTarget(actor);
         for (const [actor, state] of this._styledActors)
             this._restoreTextActor(actor, state);
-        this._targets.clear();
 
         this._screenshot = null;
         this._sampleQueue.clear();

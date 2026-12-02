@@ -278,6 +278,10 @@ export class BottomTaskbarPreview {
                 this._scheduleHide();
             }
         });
+        popup.connect('notify::mapped', () => {
+            if (this._popup === popup && popup.mapped)
+                this._placePopup(popup, item);
+        });
         popup.connect('notify::allocation', () => {
             if (this._popup === popup)
                 this._placePopup(popup, item);
@@ -297,6 +301,11 @@ export class BottomTaskbarPreview {
     }
 
     _placePopup(popup, item) {
+        // St preferred-size queries require a widget attached to a stage.
+        // Allocation signals can also arrive during removal of old chrome.
+        if (this._popup !== popup || !popup.get_parent?.() ||
+            (typeof popup.get_stage === 'function' && !popup.get_stage()))
+            return;
         const monitor = this._monitorForItem(item);
         const panelBox = this._layout?.panelBox;
         const host = this._layout?.uiGroup;

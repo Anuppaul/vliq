@@ -51,8 +51,18 @@ syncClass.call(classHost, true);
 assert.ok(classes.has('vliq-global-milky'));
 syncClass.call(classHost, false);
 assert.ok(!classes.has('vliq-global-milky'));
-assert.match(dock, /_cleanupSharedCardAppearanceSync\(\)\s*\{[\s\S]{0,190}this\._milkyActorPainter\?\.clear\(\);\s*this\._syncMilkyAppearanceClass\(false\)/,
-    'Milky inline styles must be restored before releasing the global material class');
+const cleanupStart = dock.indexOf('    _cleanupSharedCardAppearanceSync() {');
+const cleanupEnd = dock.indexOf('\n    }', cleanupStart) + 6;
+assert.ok(cleanupStart >= 0 && cleanupEnd > cleanupStart);
+const cleanupAppearance = new Function('return class {' +
+    dock.slice(cleanupStart, cleanupEnd) + '}')().prototype._cleanupSharedCardAppearanceSync;
+const cleanupOrder = [];
+cleanupAppearance.call({
+    _milkyActorPainter: {clear() {cleanupOrder.push('inline'); throw Error('disposed');}},
+    _syncMilkyAppearanceClass() {cleanupOrder.push('class');},
+    _unloadCardAppearanceStylesheet() {cleanupOrder.push('stylesheet');},
+});
+assert.deepEqual(cleanupOrder, ['inline', 'class', 'stylesheet']);
 
 // Header panels must hide their shader actor and restore the actual
 // pre-Milky paint opacity (not 255) when switching back.
