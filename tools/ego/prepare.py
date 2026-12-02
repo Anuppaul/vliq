@@ -52,7 +52,52 @@ def apply(payload, root):
     s = section(s, "        // Runtime revisions are hot-swapped",
                 "        this._shellSettings =", "        this._settings = this.getSettings();\n\n")
     s = replace_once(s, "const VLIQ_SCHEMA_ID = 'org.gnome.shell.extensions.vliq';\n", "")
+    # GNOME owns the Store instance; no development global singleton or
+    # name-based destruction of unrelated actors.
+    s = replace_once(s, "const RUNTIME_SINGLETON_KEY = '__vliqDesktopActiveRuntime';\n",
+                "")
+    s = section(s, "        const previousRuntime = globalThis[RUNTIME_SINGLETON_KEY];",
+                "        this._disabled = false;",
+                "")
+    s = replace_once(s, "        globalThis[RUNTIME_SINGLETON_KEY] = this;\n",
+                "")
+    s = replace_once(s, "        if (globalThis[RUNTIME_SINGLETON_KEY] === this)\n            delete globalThis[RUNTIME_SINGLETON_KEY];\n",
+                "")
+    s = replace_once(s, "        this._removeStaleLayers();\n",
+                "")
+    s = section(s, "    _removeStaleLayers() {",
+                "    _createLayer() {",
+                "")
     write(name, s)
+
+    # Own a dedicated Spotlight shortcut without replacing GNOME input
+    # source handlers. Keep read-only conflict detection.
+    name = "spotlightSearch.js"
+    s = read(name)
+    s = replace_once(s, "import * as Keyboard from 'resource:///org/gnome/shell/ui/status/keyboard.js';\n",
+                "")
+    s = replace_once(s, "const INPUT_SOURCE_KEYBINDING = 'switch-input-source';\n",
+                "")
+    s = section(s, "function isSuperSpace(",
+                "function safeDescription(",
+                "")
+    s = replace_once(s, "        this._inputSourceManager = null;\n        this._spotlightKeybindingInstalled = false;\n        this._inputSourceHandlerOverridden = false;",
+                "        this._spotlightKeybindingInstalled = false;")
+    s = section(s, "        try {\n            this._inputSourceManager =",
+                "        this._settingsChangedId =",
+                "")
+    s = replace_once(s, "            this._wmKeySettings.connect(\n                'changed::' +\n                    INPUT_SOURCE_KEYBINDING,\n                () => this._syncShortcut()\n            );",
+                "            this._wmKeySettings.connect('changed', () => this._syncShortcut());")
+    s = section(s, "    _syncShortcut() {",
+                "    _sessionAllowsSearch() {",
+                "    _syncShortcut() {\n        this._uninstallShortcut();\n        if (!this._enabled || !this._settings.get_boolean('spotlight-enabled')) {\n            this.close(true);\n            return;\n        }\n        try {\n            const normalize = value => String(value).replace(/\\s+/g, '').toLowerCase()\n                .replace(/^(?:<[^>]+>)+/, modifiers =>\n                    (modifiers.match(/<[^>]+>/g) ?? []).sort().join(''));\n            const reserved = new Set([\n                ...this._wmKeySettings.get_strv('switch-input-source'),\n                ...this._wmKeySettings.get_strv('switch-input-source-backward'),\n            ].map(normalize));\n            const requested = this._settings.get_strv(KEYBINDING_NAME);\n            if (!requested.length || requested.some(key => reserved.has(normalize(key)))) {\n                console.warn('[VLIQ][Spotlight] Input-source shortcut conflict; leaving GNOME unchanged');\n                return;\n            }\n            const action = Main.wm.addKeybinding(\n                KEYBINDING_NAME, this._settings, Meta.KeyBindingFlags.NONE,\n                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,\n                () => this.toggle());\n            this._spotlightKeybindingInstalled = action !== Meta.KeyBindingAction.NONE;\n        } catch {\n            this._spotlightKeybindingInstalled = false;\n        }\n        if (!this._spotlightKeybindingInstalled)\n            console.warn('[VLIQ][Spotlight] Shortcut unavailable');\n    }\n\n    _uninstallShortcut() {\n        const installed = this._spotlightKeybindingInstalled;\n        this._spotlightKeybindingInstalled = false;\n        if (installed) {\n            try { Main.wm.removeKeybinding(KEYBINDING_NAME); } catch {}\n        }\n    }\n\n")
+    s = replace_once(s, "        this._inputSourceManager = null;\n",
+                "")
+    write(name, s)
+    s = read(canonical)
+    s = replace_once(s, "['&lt;Super&gt;space']", "['&lt;Super&gt;&lt;Alt&gt;space']")
+    s = replace_once(s, "search with Super+Space.", "search with Super+Alt+Space by default.")
+    write(canonical, s)
 
     name = "liquidGlassDock.js"
     s = read(name)
@@ -144,6 +189,11 @@ export function loadLiquidGlassVendorModules() {
 }
 
 """)
+    s = replace_once(s,
+        "Super+Space opens VLIQ Search. GNOME’s input-source shortcut is restored automatically when this is disabled.",
+        "Super+Alt+Space opens VLIQ Search by default. GNOME’s input-source shortcut is never overridden.")
+    s = replace_once(s, "accelerator: '<Super>space',",
+        "accelerator: settings.get_strv('spotlight-keybinding')[0] ?? '',")
     write(name, s)
 
     # Independent GSettings storage, not just a different schema filename.

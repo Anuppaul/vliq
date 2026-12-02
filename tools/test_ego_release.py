@@ -132,6 +132,24 @@ class EGOReleaseArchiveTests(unittest.TestCase):
                 self.assertEqual(source.count("GObject.registerClass"),
                                  source.count("GTypeName: 'VLIQ"), name)
 
+    def test_store_runtime_and_keyboard_ownership(self):
+        runtime = self.package["orbThemeRuntime.js"].decode()
+        search = self.package["spotlightSearch.js"].decode()
+        canonical = self.package["schemas/" + module.CANONICAL_SCHEMA].decode()
+        for marker in ("RUNTIME_SINGLETON_KEY", "__vliqDesktopActiveRuntime",
+                       "_removeStaleLayers", "previousRuntime.disable"):
+            self.assertNotIn(marker, runtime)
+        for marker in ("setCustomKeybindingHandler", "_switchInputSource",
+                       "_inputSourceManager", "Shell.ActionMode.ALL"):
+            self.assertNotIn(marker, search)
+        self.assertIn("Main.wm.addKeybinding", search)
+        self.assertIn("Main.wm.removeKeybinding(KEYBINDING_NAME)", search)
+        self.assertIn("session.isLocked || session.isGreeter", search)
+        self.assertIn("Clutter.GrabState.ALL", search)
+        self.assertIn("['&lt;Super&gt;&lt;Alt&gt;space']", canonical)
+        self.assertIn("settings.get_strv('spotlight-keybinding')",
+                      self.package["prefs.js"].decode())
+
     def test_store_schema_and_logging_are_isolated(self):
         canonical = self.package["schemas/" + module.CANONICAL_SCHEMA].decode()
         renderer = self.package["schemas/" + module.VENDOR_SCHEMA].decode()

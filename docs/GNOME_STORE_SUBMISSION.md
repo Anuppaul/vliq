@@ -131,8 +131,15 @@ GObject names and the separate schema
 The development installer and hot-reload workflow remain available in the
 source checkout, not in the Store ZIP. Existing development renderer settings
 in the upstream-named schema are not automatically migrated into the Store's
-independent namespace. The main VLIQ preference schema remains unchanged
-apart from the Store-only logging switch. Do not run two glass extensions
+independent namespace. The Store adds a logging switch and defaults
+Spotlight to **Super+Alt+Space** (development retains Super+Space).
+Explicitly saved shortcuts are not overwritten. A conflicting GNOME input
+source accelerator is left intact; choose a free VLIQ accelerator via
+`gsettings set org.gnome.shell.extensions.vliq spotlight-keybinding "['<Super><Alt>space']"`.
+The Store does not replace GNOME's keyboard-layout handler or use a global
+development runtime singleton. Spotlight refuses locked/login sessions and
+system-modal action modes, and closes if its input grab fails.
+Do not run two glass extensions
 against the same GNOME surfaces simultaneously.
 
 Verbose logging is off by default. Warnings/errors are bounded, and all

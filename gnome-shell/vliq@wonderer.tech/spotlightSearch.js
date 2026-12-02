@@ -217,7 +217,8 @@ export class SpotlightSearchController {
             inputSourceUsesSuperSpace =
                 this._wmKeySettings
                     .get_strv(INPUT_SOURCE_KEYBINDING)
-                    .some(isSuperSpace);
+                    .some(isSuperSpace) &&
+                this._settings.get_strv(KEYBINDING_NAME).some(isSuperSpace);
         } catch {}
 
         if (
@@ -253,7 +254,8 @@ export class SpotlightSearchController {
                             );
                     } catch {}
 
-                    if (isSpotlightShortcut) {
+                    if (isSpotlightShortcut && this._enabled &&
+                        this._sessionAllowsSearch()) {
                         this.toggle();
                         return;
                     }
@@ -343,8 +345,18 @@ export class SpotlightSearchController {
             false;
     }
 
+    _sessionAllowsSearch() {
+        const session = Main.sessionMode;
+        if (!session || session.isLocked || session.isGreeter)
+            return false;
+        const mode = Main.actionMode;
+        return mode === undefined ||
+            mode === Shell.ActionMode.NORMAL || mode === Shell.ActionMode.OVERVIEW ||
+            mode === (Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
+    }
+
     toggle() {
-        if (!this._enabled)
+        if (!this._enabled || !this._sessionAllowsSearch())
             return;
 
         if (this._visible || this._pendingOpen) {
@@ -426,6 +438,7 @@ export class SpotlightSearchController {
     _open() {
         if (
             !this._enabled ||
+            !this._sessionAllowsSearch() ||
             this._visible ||
             !this._settings.get_boolean(
                 'spotlight-enabled'
@@ -464,6 +477,12 @@ export class SpotlightSearchController {
             this._modalGrab = null;
         }
 
+        // Do not expose a search surface without its owned input grab.
+        if (!this._modalGrab ||
+            this._modalGrab.get_seat_state?.() !== Clutter.GrabState.ALL) {
+            this.close(true);
+            return;
+        }
         this._entry.grab_key_focus();
         this._entry.clutter_text
             ?.set_cursor_visible?.(true);
@@ -1229,7 +1248,7 @@ export class SpotlightSearchController {
         this._cancelPrewarm();
         this._cancelSearchUpdate();
         this._cancelAdaptiveTextRefresh();
-        this.close(true);
+        try { this.close(true); } catch {}
         this._uninstallShortcut();
 
         if (
