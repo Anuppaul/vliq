@@ -43,8 +43,7 @@ jobs:
               names = z.namelist()
               assert names.count('metadata.json') == 1
               assert 'schemas/org.gnome.shell.extensions.vliq.gschema.xml' in names
-              assert any(n.startswith('schemas/org.gnome.shell.extensions.liquid-glass@')
-                         for n in names)
+              assert 'schemas/org.gnome.shell.extensions.vliq.renderer.gschema.xml' in names
               assert not any(n.endswith('gschemas.compiled') for n in names)
               assert not any('/src/' in n or n.endswith('.ts') for n in names)
               assert not any('/metadata.json' in n for n in names)
