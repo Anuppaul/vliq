@@ -116,7 +116,7 @@ export function loadLiquidGlassVendorModules() {
         this._ubuntuDockManager = null;
         try {
             const extension = Main.extensionManager.lookup(UBUNTU_DOCK_UUID);
-            if (extension?.state === ExtensionState.ACTIVE)
+            if (this._enabled && extension?.state === ExtensionState.ACTIVE)
                 this._ubuntuDockManager = extension.stateObj?.dockManager ?? null;
         } catch {}
     }

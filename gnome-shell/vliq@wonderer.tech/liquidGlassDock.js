@@ -3049,98 +3049,84 @@ export class LiquidGlassIntegration {
     async _setupUbuntuDockBridge() {
         this._ubuntuDockModule = null;
         this._ubuntuDockManager = null;
-
+        this._ubuntuDockModuleOwner = null;
+        const generation = this._enableGeneration;
         try {
-            const extension =
-                Main.extensionManager.lookup(
-                    UBUNTU_DOCK_UUID
-                );
-
-            if (
-                !extension ||
-                extension.state !== ExtensionState.ACTIVE
-            ) {
+            const extension = Main.extensionManager.lookup(UBUNTU_DOCK_UUID);
+            if (!this._enabled || extension?.state !== ExtensionState.ACTIVE)
+                return;
+            const manager = extension.stateObj?.dockManager;
+            if (manager) {
+                this._ubuntuDockManager = manager;
                 return;
             }
-
-            const stateManager =
-                extension.stateObj?.dockManager ?? null;
-            if (stateManager) {
-                this._ubuntuDockManager = stateManager;
-                return;
-            }
-
-            const root =
-                extension.path ??
-                extension.dir?.get_path?.() ??
-                null;
+            // Development-only compatibility fallback; Store profile
+            // replaces this section with active-instance lookup only.
+            const root = extension.path ?? extension.dir?.get_path?.();
             if (!root)
                 return;
-
-            const moduleFile =
-                Gio.File.new_for_path(
-                    GLib.build_filenamev([
-                        root,
-                        'extension.js',
-                    ])
-                );
-
+            const moduleFile = Gio.File.new_for_path(
+                GLib.build_filenamev([root, 'extension.js']));
             if (!moduleFile.query_exists(null))
                 return;
-
-            const module =
-                await import(moduleFile.get_uri());
-
+            const module = await this._loadUbuntuDockModule(moduleFile);
+            const live = Main.extensionManager.lookup(UBUNTU_DOCK_UUID);
+            if (!this._enabled || generation !== this._enableGeneration ||
+                live !== extension || live.state !== ExtensionState.ACTIVE)
+                return;
             this._ubuntuDockModule = module;
-            this._ubuntuDockManager =
-                module?.dockManager ?? null;
+            this._ubuntuDockModuleOwner = extension;
+            this._refreshUbuntuDockManager();
         } catch (error) {
-            this._ubuntuDockModule = null;
-            this._ubuntuDockManager = null;
-            console.warn(
-                '[VLIQ][Dock] Ubuntu Dock bridge unavailable: ' +
-                error
-            );
+            if (generation === this._enableGeneration && this._enabled) {
+                this._ubuntuDockModule = null;
+                this._ubuntuDockModuleOwner = null;
+                this._ubuntuDockManager = null;
+                console.warn('[VLIQ][Dock] Ubuntu Dock bridge unavailable: ' + error);
+            }
         }
+    }
+
+    _loadUbuntuDockModule(moduleFile) {
+        return import(moduleFile.get_uri());
     }
 
     _refreshUbuntuDockManager() {
+        this._ubuntuDockManager = null;
         try {
-            const extension =
-                Main.extensionManager.lookup(
-                    UBUNTU_DOCK_UUID
-                );
-
-            this._ubuntuDockManager =
-                this._ubuntuDockModule?.dockManager ??
-                extension?.stateObj?.dockManager ??
-                this._ubuntuDockManager ??
-                null;
-        } catch {}
+            const extension = Main.extensionManager.lookup(UBUNTU_DOCK_UUID);
+            if (!this._enabled || extension?.state !== ExtensionState.ACTIVE ||
+                (this._ubuntuDockModuleOwner && this._ubuntuDockModuleOwner !== extension)) {
+                this._ubuntuDockModule = null;
+                this._ubuntuDockModuleOwner = null;
+            }
+            if (!this._enabled || extension?.state !== ExtensionState.ACTIVE)
+                return;
+            this._ubuntuDockManager = extension.stateObj?.dockManager ??
+                this._ubuntuDockModule?.dockManager ?? null;
+        } catch {
+            this._ubuntuDockModule = null;
+            this._ubuntuDockModuleOwner = null;
+        }
     }
 
     _nativeDockForContainer(container) {
-        if (!container)
+        if (!container || !this._enabled)
             return null;
-
         this._refreshUbuntuDockManager();
-
-        const docks =
-            this._ubuntuDockManager?._allDocks ??
-            this._ubuntuDockManager?.allDocks ??
-            [];
-
-        for (const dock of docks) {
-            if (
-                dock?.dash?._dashContainer ===
-                    container ||
-                dock?.dash?._container ===
-                    container
-            ) {
-                return dock;
+        try {
+            const docks = this._ubuntuDockManager?._allDocks ??
+                this._ubuntuDockManager?.allDocks ?? [];
+            if (typeof docks[Symbol.iterator] !== 'function')
+                return null;
+            for (const dock of docks) {
+                try {
+                    if (dock?.dash?._dashContainer === container ||
+                        dock?.dash?._container === container)
+                        return dock;
+                } catch {}
             }
-        }
-
+        } catch {}
         return null;
     }
 
@@ -6128,6 +6114,7 @@ export class LiquidGlassIntegration {
         this._vendor = null;
         this._ubuntuDockModule = null;
         this._ubuntuDockManager = null;
+        this._ubuntuDockModuleOwner = null;
         this._externalGlobalStack = false;
         this._managerHealth = {};
     }

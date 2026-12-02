@@ -118,50 +118,97 @@ export class BottomTaskbar {
 
     _hookNativePanelRelayout() {
         const layout = this._layout;
-        if (!layout || typeof layout._updateBoxes !== 'function')
+        if (!layout || this._patchedUpdateBoxes ||
+            typeof layout._updateBoxes !== 'function')
             return;
-
-        // GNOME 50 LayoutManager._updateBoxes() puts panelBox at the TOP
-        // every time the monitor geometry is rebuilt. Wrap that native
-        // operation so the original logic runs and our bottom placement
-        // is restored in the SAME call, before Shell paints the top frame.
-        // Do not reparent panelBox or alter its chrome/input ownership.
         const previous = layout._updateBoxes;
-        const wasOwn = Object.prototype.hasOwnProperty.call(
-            layout, '_updateBoxes');
-        const taskbar = this;
+        const descriptor = Object.getOwnPropertyDescriptor(layout, '_updateBoxes');
+        if (descriptor && !('value' in descriptor))
+            return;
+        // A later extension may retain this wrapper. Detach its owner on
+        // cleanup so that chain cannot keep VLIQ alive or reactivate it.
+        const state = {owner: this};
         const wrapper = function (...args) {
             const result = previous.apply(this, args);
-            if (taskbar._enabled)
-                taskbar._placePanel();
+            const owner = state.owner;
+            if (owner?._enabled) {
+                try { owner._placePanel(); } catch {}
+            }
             return result;
         };
         try {
-            layout._updateBoxes = wrapper;
-            if (layout._updateBoxes !== wrapper)
+            Object.defineProperty(layout, '_updateBoxes', descriptor
+                ? {...descriptor, value: wrapper}
+                : {value: wrapper, configurable: true, writable: true});
+            if (layout._updateBoxes !== wrapper) {
+                state.owner = null;
                 return;
+            }
             this._nativeUpdateBoxes = previous;
             this._patchedUpdateBoxes = wrapper;
-            this._updateBoxesWasOwn = wasOwn;
+            this._updateBoxesWasOwn = Boolean(descriptor);
+            this._updateBoxesDescriptor = descriptor ?? null;
+            this._relayoutHookState = state;
         } catch (error) {
-            console.warn('[VLIQ][Taskbar] relayout hook unavailable: ' +
-                error);
+            state.owner = null;
+            console.warn('[VLIQ][Taskbar] relayout hook unavailable: ' + error);
         }
     }
 
     _unhookNativePanelRelayout() {
         const layout = this._layout;
-        if (layout && this._patchedUpdateBoxes &&
-            layout._updateBoxes === this._patchedUpdateBoxes) {
-            // Never overwrite a later hook installed by another extension.
-            if (this._updateBoxesWasOwn)
-                layout._updateBoxes = this._nativeUpdateBoxes;
-            else
-                delete layout._updateBoxes;
-        }
+        const wrapper = this._patchedUpdateBoxes;
+        const descriptor = this._updateBoxesDescriptor;
+        if (this._relayoutHookState)
+            this._relayoutHookState.owner = null;
+        this._relayoutHookState = null;
         this._nativeUpdateBoxes = null;
         this._patchedUpdateBoxes = null;
         this._updateBoxesWasOwn = false;
+        this._updateBoxesDescriptor = null;
+        try {
+            if (layout && wrapper && layout._updateBoxes === wrapper) {
+                if (descriptor)
+                    Object.defineProperty(layout, '_updateBoxes', descriptor);
+                else
+                    delete layout._updateBoxes;
+            }
+        } catch (error) {
+            console.warn('[VLIQ][Taskbar] relayout restore unavailable: ' + error);
+        }
+    }
+
+    _moveNativeDate(date, target, index = null) {
+        if (!date || !target)
+            return false;
+        let origin = null;
+        let originIndex = 0;
+        try {
+            origin = date.get_parent();
+            if (origin === target)
+                return true;
+            if (origin) {
+                originIndex = Math.max(0, origin.get_children().indexOf(date));
+                origin.remove_child(date);
+            }
+            if (index === null)
+                target.add_child(date);
+            else
+                target.insert_child_at_index(date, Math.max(0, index));
+            if (date.get_parent() !== target)
+                throw new Error('Native Date Menu was not attached');
+            return true;
+        } catch (error) {
+            try {
+                const parent = date.get_parent();
+                if (parent === target && origin)
+                    parent.remove_child(date);
+                if (!date.get_parent() && origin)
+                    origin.insert_child_at_index(date, originIndex);
+            } catch {}
+            console.warn('[VLIQ][Taskbar] Date Menu move failed: ' + error);
+            return false;
+        }
     }
 
     setup() {
@@ -265,12 +312,13 @@ export class BottomTaskbar {
             try {
                 const date = panel.statusArea?.dateMenu?.container ?? null;
                 if (date?.get_parent?.() === panel._centerBox) {
-                    this._date = date;
-                    this._dateParent = panel._centerBox;
-                    this._dateIndex = Math.max(0,
-                        panel._centerBox.get_children().indexOf(date));
-                    panel._centerBox.remove_child(date);
-                    panel._rightBox.add_child(date);
+                    const original = panel._centerBox;
+                    const index = Math.max(0, original.get_children().indexOf(date));
+                    if (this._moveNativeDate(date, panel._rightBox)) {
+                        this._date = date;
+                        this._dateParent = original;
+                        this._dateIndex = index;
+                    }
                 }
             } catch (error) {
                 console.warn('[VLIQ][Taskbar] native Date Menu stays in ' +
@@ -404,9 +452,11 @@ export class BottomTaskbar {
             return;
         // GNOME may rebuild the center box after a session-mode change.
         // Restore only the original Date Menu container if it moved back.
-        if (this._date?.get_parent?.() === this._dateParent) {
-            this._dateParent.remove_child(this._date);
-            this._panel._rightBox.add_child(this._date);
+        if (this._date && this._date.get_parent?.() === this._dateParent) {
+            if (!this._moveNativeDate(this._date, this._panel._rightBox)) {
+                this._date = null;
+                this._dateParent = null;
+            }
         }
         const h = Number(box.height) > 1 ? box.height :
             (Number(this._panel?.height) > 1 ? this._panel.height : 36);
@@ -1086,7 +1136,7 @@ export class BottomTaskbar {
 
     cleanup() {
         this._enabled = false;
-        this._cleanupNotificationBadges();
+        try { this._cleanupNotificationBadges(); } catch {}
         this._unhookNativePanelRelayout();
         if (this._stageId) {
             try { global.stage.disconnect(this._stageId); } catch {}
@@ -1096,7 +1146,10 @@ export class BottomTaskbar {
             safeDisconnect(actor, id);
         this._signals = [];
         for (const [pointer, side] of this._menuSides) {
-            try { pointer.updateArrowSide?.(side); } catch {}
+            try {
+                if (pointer._userArrowSide === St.Side.BOTTOM)
+                    pointer.updateArrowSide?.(side);
+            } catch {}
         }
         this._menuSides.clear();
 
@@ -1110,13 +1163,11 @@ export class BottomTaskbar {
         this._start = null;
         this._appStrip = null;
         this._centerGroup = null;
-        if (this._date?.get_parent?.() === this._panel?._rightBox) {
-            try {
-                this._panel._rightBox.remove_child(this._date);
-                this._dateParent?.insert_child_at_index?.(
-                    this._date, Math.max(0, this._dateIndex));
-            } catch {}
-        }
+        try {
+            if (this._date && this._date.get_parent?.() === this._panel?._rightBox)
+                this._moveNativeDate(this._date, this._panel?._centerBox ?? this._dateParent,
+                    this._dateIndex);
+        } catch {}
         this._date = null;
         this._dateParent = null;
         if (this._activity) {
