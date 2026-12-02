@@ -3,6 +3,7 @@ import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
 import Shell from 'gi://Shell';
 import { getAllocatedSize, computeCaptureLayout } from './geometry.js';
+import { isActorValid } from './lifecycle.js';
 /**
  * Paints a captured texture stretched to fill its own allocation, without
  * ever triggering the source actor's own paint. Used for the "read an
@@ -20,12 +21,22 @@ export const TextureBlitActor = GObject.registerClass({
         this._getTexture = null;
         this._sourceActor = null;
         this._pipeline = null;
+        this.connect('destroy', () => {
+            // The getter closes over another effect; the pipeline owns a texture.
+            this._getTexture = null;
+            this._sourceActor = null;
+            this._pipeline = null;
+        });
     }
     vfunc_pick(_pickContext) { }
     setTextureGetter(fn) {
+        if (this._getTexture !== fn)
+            this._pipeline = null;
         this._getTexture = fn;
     }
     setSourceActor(actor) {
+        if (this._sourceActor !== actor)
+            this._pipeline = null;
         this._sourceActor = actor;
     }
     _getCoglContext() {
@@ -62,12 +73,21 @@ export const TextureBlitActor = GObject.registerClass({
         return [uMin, vMin, uMax, vMax];
     }
     vfunc_paint(paintContext) {
-        if (!this._getTexture)
-            return;
-        const tex = this._getTexture();
-        if (!tex)
-            return;
         try {
+            if (this._sourceActor && !isActorValid(this._sourceActor)) {
+                this._sourceActor = null;
+                this._getTexture = null;
+                this._pipeline = null;
+                return;
+            }
+            const tex = this._getTexture?.() ?? null;
+            if (!tex) {
+                this._pipeline = null;
+                return;
+            }
+            const [w, h] = this.get_size();
+            if (!(w > 0) || !(h > 0))
+                return;
             if (!this._pipeline) {
                 const ctx = this._getCoglContext();
                 if (!ctx)
@@ -78,13 +98,11 @@ export const TextureBlitActor = GObject.registerClass({
             }
             const [uMin, vMin, uMax, vMax] = this._textureUV(tex);
             this._pipeline.set_layer_texture(0, tex);
-            const [w, h] = this.get_size();
-            if (!(w > 0) || !(h > 0))
-                return;
             const fb = paintContext.get_framebuffer();
             fb.draw_textured_rectangle(this._pipeline, 0, 0, w, h, uMin, vMin, uMax, vMax);
         }
         catch {
+            this._pipeline = null;
         }
     }
 });

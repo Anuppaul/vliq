@@ -25,13 +25,9 @@ export class CropPass {
       return true;
     }
 
-    // Just clear the old references and let the GC handle them (same
-    // reasoning as _destroyTexturePool).
-    this._cropTexture = null;
-    this._cropFbo = null;
-    this._cropPoolW = 0;
-    this._cropPoolH = 0;
-
+    this.clear();
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0)
+      return false;
     try {
       const tex = Cogl.Texture2D.new_with_size(ctx, w, h);
       const fbo = Cogl.Offscreen.new_with_texture(tex);
@@ -96,6 +92,7 @@ export class CropPass {
   }
 
   clear(): void {
+    this._passes.releasePipeline('crop');
     this._cropTexture = null;
     this._cropFbo = null;
     this._cropPoolW = 0;

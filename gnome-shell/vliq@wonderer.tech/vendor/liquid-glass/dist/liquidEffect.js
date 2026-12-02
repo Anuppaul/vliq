@@ -670,6 +670,10 @@ export const LiquidEffect = GObject.registerClass({
         // arbitrary sub-rect of the capture anyway. Cropping first would mean a
         // full-resolution copy of exactly the pixels we are trying not to touch.
         let effectiveTexOut = srcTex;
+        // Crop is independent of the blur pool. Release it when no longer
+        // needed, not after scheduling a new crop for this frame.
+        if (!this._cropPassEnabled || blurRect || (srcW === effectiveW && srcH === effectiveH))
+            this._crop.clear();
         if (this._cropPassEnabled && !blurRect && !reuseBlur &&
             (srcW !== effectiveW || srcH !== effectiveH)) {
             try {
@@ -690,7 +694,6 @@ export const LiquidEffect = GObject.registerClass({
                 const ctx = this._getCoglContext();
                 if (!ctx)
                     throw new Error('Could not obtain a Cogl context');
-                this._crop.clear();
                 this._blur.resize(ctx, blurW, blurH);
             }
             catch (e) {
@@ -1010,7 +1013,11 @@ export const LiquidEffect = GObject.registerClass({
      * Reachable as global._lgGlass.cropPass(bool).
      */
     setCropPassEnabled(enabled) {
+        if (this._cropPassEnabled === enabled)
+            return;
         this._cropPassEnabled = enabled;
+        if (!enabled)
+            this._crop.clear();
         this.queue_repaint();
     }
     get paintCount() {
@@ -1164,6 +1171,7 @@ export const LiquidEffect = GObject.registerClass({
      * immediately instead.
      */
     reloadShaders() {
+        this._passes.clear();
         this._pipelines.clear();
         // The buffered uniform values are intentionally left intact: they hold
         // every value currently in effect, and attach() re-applies all of them to

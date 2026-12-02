@@ -40,6 +40,7 @@ jobs:
             tools/test_native_dock_settings.mjs \
             tools/test_popup_overview_capture.mjs \
             tools/test_window_clone_lifecycle.mjs \
+            tools/test_gpu_resource_lifecycle.mjs \
             tools/test_calendar_overview_backdrop.mjs \
             tools/test_calendar_flat_cards.mjs \
             tools/test_popup_hover_card_parity.mjs \
