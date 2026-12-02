@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  Bring a centered, Windows-style taskbar to GNOME without replacing the desktop. Add Liquid Glass, Frosted Crystal, Milky Glass, Spotlight and a soft Milky White wallpaper tint.
+  Bring a centered, Windows-style taskbar to GNOME without replacing the desktop. Add Liquid Glass, Frosted Crystal, Milky Glass, and Spotlight.
 </p>
 
 <p align="center">
@@ -73,7 +73,6 @@ VLIQ does not place a second Dock over Ubuntu Dock, recreate Quick Settings, dup
 | | |
 | --- | --- |
 | **Three live-switchable materials** | **Liquid Glass** retains refractive optics, **Frosted Crystal** diffuses the backdrop with static grain, and **Milky Glass** uses the same GNOME card and popup surfaces as Liquid Glass, painting them milky white at 92% opacity; only Full/3-Part/Bottom Headers stay black at 60%. No Milky controls or grain. Glass modes retain the adaptive icy-blue contour. |
-| **Milky White wallpaper** | A fixed 24% whitish overlay matching VLIQ's native hover cards. Choose Milky White or Original; no filmic grading, vignette, grain, ambient effects or sliders. |
 | **VLIQ Orb** | Draggable, multi-monitor radial launcher with Dock Apps, Custom Apps and All Apps sources, paging, previews, tooltips and running indicators. |
 | **VLIQ Spotlight** | `Super+Space` opens a centered **deep-charcoal search bar and matching results list**, both with **16px rounded-rectangle corners**, white text and subtle focus/selection feedback in every VLIQ material mode. |
 | **Ubuntu Dock integration & settings** | Restyles the existing Ubuntu Dock and lets you manage its native autohide, intellihide, pressure, delays, position, panel mode, icons, application list and click actions inside VLIQ Preferences. |
@@ -96,41 +95,9 @@ Choose **GNOME Extensions → VLIQ → Preferences → Performance → Rendering
 
 The **Active backend** diagnostic row shows which mode is running. You can switch back to Auto at any time. VLIQ cannot automatically diagnose whether an iGPU is fast enough; a renderer may initialize correctly but still have low FPS. Choose Native CSS in that case. Real GNOME 50 compositor testing is required for software-renderer compatibility and performance claims.
 
-## Milky White Wallpaper
+## Wallpaper
 
-Open **GNOME Extensions → VLIQ → Preferences → Wallpaper**.
-
-The old **Atmosphere** filmic, vignette, ambient, grain and adaptive
-contrast presets have been retired. VLIQ now offers two simple styles:
-
-- **Milky White (default):** a fixed rgba(245,249,255,0.24) tint,
-  exactly matching the soft white background of VLIQ's native hover cards.
-  The original wallpaper remains visible, with no extra blur or grain.
-- **Original:** no VLIQ wallpaper tint effect is attached.
-
-The tint is applied only to real GNOME/Mutter wallpaper actors: the desktop,
-the Liquid Glass shared wallpaper mirror and App Grid's independent wallpaper
-backgrounds. It never paints over application windows, GNOME icons, menus,
-or the entire compositor scene. GNOME still owns the wallpaper image, color
-scheme, per-monitor backgrounds and crossfades.
-
-Older Natural/Cinematic/Atmosphere/Custom settings are interpreted as
-Milky White without modifying their stored values. Explicitly saved Original
-remains respected. The five old numeric GSettings keys are retained only
-for compatibility and no longer affect rendering.
-
-**Status:** The Wallpaper page reports native tint allocation, not verified
-GPU output. Wallpaper tint actors are prepared before asynchronous Liquid
-Glass vendor loading; native actor visibility is updated synchronously with
-wallpaper-style changes, without a low-priority idle queue or actor recreation.
-The 24% shade is painted by a lightweight Clutter.Actor native color
-quad (Cogl.Color, alpha 61/255) alongside each real wallpaper actor. Original
-sets that color alpha to zero, rather than hiding/unmapping the actor.
-Milky restores 24% alpha with one native property update; no St CSS
-resolution, actor re-creation, GLSL shader, or new compositor capture path.
-Wallpaper source opacity and visibility stay bound during crossfades.
-Actual first-frame paint and multi-monitor behavior still require testing
-on GNOME Shell 50; synthetic checks do not measure GPU frame latency.
+VLIQ leaves the native GNOME wallpaper unchanged. The former wallpaper tint has been removed.
 
 ### Shared Milky White tint for Liquid & Frosted
 
