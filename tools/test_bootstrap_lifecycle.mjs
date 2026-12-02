@@ -149,7 +149,7 @@ class Runtime {
     disable() { this.stops = (this.stops ?? 0) + 1; }
     getSettings() { if (this.settingsError) throw this.settingsError; return this.session; }
 }
-const Store = new Function('VLIQRuntime', 'resetStoreLogging', 'setStoreLogging', 'logError',
+const Store = new Function('VLIQRuntime', 'resetStoreLogging', 'setStoreLogging', 'storeException',
     storeSource.replace(/^import .*;$/gm, '').replace('export default class', 'return class')
 )(Runtime, () => { verbose = false; }, value => {verbose = value;}, log);
 const storeSettings = () => Object.assign(settings('base'), {get_boolean: () => true});
@@ -192,12 +192,13 @@ const storeSettings = () => Object.assign(settings('base'), {get_boolean: () => 
 }
 const logging = await read('tools/ego/storeLogging.js');
 const reports = [];
-const logger = new Function('console', logging.replace(/^export /gm, '') +
-    '\nreturn {storeWarn, storeError, resetStoreLogging, reported};')({
+let now = 10000;
+const logger = new Function('console', 'Date', logging.replace(/^export /gm, '') +
+    '\nreturn {storeWarn, storeError, storeLog, storeException, setStoreLogging, resetStoreLogging, reported};')({
         warn: (...args) => reports.push(args),
         error: (...args) => reports.push(args),
-        log() {},
-    });
+        log: (...args) => reports.push(args),
+    }, {now: () => now});
 logger.storeWarn({toString() { throw Error('bad conversion'); }});
 logger.storeWarn('x'.repeat(10000));
 logger.storeWarn('x'.repeat(10000));
@@ -208,4 +209,21 @@ assert.equal(reports.length, 128);
 logger.resetStoreLogging();
 logger.storeError('new session');
 assert.equal(reports.length, 129);
+logger.storeException(new Error('private window title'), 'sensitive context');
+assert.ok(!JSON.stringify(reports).includes('private window title'));
+assert.ok(![...logger.reported].some(key => key.includes('sensitive context')));
+logger.setStoreLogging(true);
+const beforeVerbose = reports.length;
+for (let i = 0; i < 200; i++)
+    logger.storeLog('x'.repeat(10000));
+assert.equal(reports.length - beforeVerbose, 60);
+assert.ok(reports.slice(beforeVerbose).every(args => args[0].length <= 512));
+logger.storeError('bounded warning');
+assert.equal(reports.length - beforeVerbose, 60);
+now += 10000;
+logger.storeError('new window');
+assert.equal(reports.length - beforeVerbose, 61);
+logger.resetStoreLogging();
+logger.storeLog('not enabled');
+assert.equal(reports.length - beforeVerbose, 61);
 console.log('Bootstrap epochs, reload serialization, rollback, Store startup and logging PASS.');

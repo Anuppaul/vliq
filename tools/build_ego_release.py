@@ -42,18 +42,69 @@ EXTENSIONS = {".js", ".json", ".xml", ".css", ".frag", ".svg", ".md", ".txt"}
 DANGEROUS = {".so", ".dll", ".exe", ".deb", ".pyc", ".ts", ".map", ".node"}
 
 
+def validate_archive_name(name: str) -> None:
+    path = PurePosixPath(name)
+    if (not name or path.is_absolute() or path.as_posix() != name
+            or ".." in path.parts or "\\" in name or ":" in name
+            or any(ord(c) < 32 or ord(c) == 127 for c in name)):
+        raise ValueError(f"Unsafe archive path: {name!r}")
+
+
+def read_repo_source(source: Path) -> bytes:
+    # Do not silently copy a symlink target, even when its filename has an
+    # allowed extension. This includes symlinked parent directories.
+    if (not source.is_file() or not source.is_relative_to(ROOT)
+            or source.resolve(strict=True) != source):
+        raise ValueError(f"Missing or unsafe submission source: {source}")
+    return source.read_bytes()
+
+
+def verify_text_entry(name: str, content: bytes) -> None:
+    validate_archive_name(name)
+    if PurePosixPath(name).suffix not in EXTENSIONS and PurePosixPath(name).name != "LICENSE":
+        raise ValueError(f"Unapproved Store file type: {name}")
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError(f"Non-UTF-8 Store source: {name}") from error
+    if any(ord(c) < 32 and c not in "\t\r\n" for c in text):
+        raise ValueError(f"Binary/control data in Store source: {name}")
+
+
+STATIC_SPECIFIERS = re.compile(
+    r"""(?m)^[ \t]*(?:import\s*(?:(?:[\w$]+\s*,?\s*)?(?:\{[^}]*\}|\*\s+as\s+[\w$]+)?\s*from\s*)?|export\s*(?:\{[^}]*\}|\*(?:\s+as\s+[\w$]+)?)\s*from\s*)(['"])([^'"\r\n]+)\1"""
+)
+
+
+def verify_module_specifiers(name: str, source: str) -> None:
+    # The current shipped JS style uses ordinary ESM declarations. This is
+    # a defense-in-depth source preflight, not a substitute for JS analysis.
+    for match in re.finditer(r"\bimport\s*\(", source):
+        literal = re.match(r"""\s*(['"])([^'"\\\r\n]+)\1\s*\)""",
+                           source[match.end():])
+        if not literal or not literal[2].startswith(("./", "../")):
+            raise ValueError(f"External or computed dynamic import: {name}")
+    for _, specifier in STATIC_SPECIFIERS.findall(source):
+        if specifier.startswith(("./", "../")):
+            continue
+        if re.fullmatch(r"gi://[A-Za-z][A-Za-z0-9]*(?:\?version=[0-9.]+)?", specifier):
+            continue
+        if (specifier.startswith(("resource:///org/gnome/shell/",
+                                  "resource:///org/gnome/Shell/Extensions/js/"))
+                and ".." not in specifier.split("/") and "\\" not in specifier):
+            continue
+        raise ValueError(f"Unexpected external module: {name} -> {specifier}")
+
+
 def collect() -> dict[str, bytes]:
     payload: dict[str, bytes] = {}
 
     def add(source: Path, target: str | None = None) -> None:
-        if not source.is_file():
-            raise ValueError(f"Missing required submission source: {source}")
         name = target or source.relative_to(EXT).as_posix()
+        validate_archive_name(name)
         if name in payload:
             raise ValueError(f"Duplicate archive path: {name}")
-        if name.startswith("/") or ".." in PurePosixPath(name).parts:
-            raise ValueError(f"Unsafe archive path: {name}")
-        payload[name] = source.read_bytes()
+        payload[name] = read_repo_source(source)
 
     # All top-level GJS runtime modules + their native popup/style resources.
     # This is deliberately narrower than blindly archiving the whole repo.
@@ -91,6 +142,8 @@ def collect() -> dict[str, bytes]:
     add(VENDOR / "LICENSE")
     add(VENDOR / "UPSTREAM.md")
 
+    for template in ("prepare.py", "extension.js", "storeLogging.js"):
+        read_repo_source(ROOT / "tools/ego" / template)
     profile = runpy.run_path(str(ROOT / "tools/ego/prepare.py"))
     payload = profile["apply"](payload, ROOT)
     return dict(sorted(payload.items()))
@@ -98,9 +151,12 @@ def collect() -> dict[str, bytes]:
 
 def verify(payload: dict[str, bytes]) -> dict[str, str]:
     names = set(payload)
+    for name in names:
+        validate_archive_name(name)
     required = {
         "metadata.json",
         "extension.js",
+        "storeLogging.js",
         "prefs.js",
         "stylesheet.css",
         "runtime.js",
@@ -146,20 +202,25 @@ def verify(payload: dict[str, bytes]) -> dict[str, str]:
     if meta.get("settings-schema") != "org.gnome.shell.extensions.vliq":
         raise ValueError("Canonical GSettings schema mismatch")
 
-    for key in ("schemas/" + CANONICAL_SCHEMA, "schemas/" + VENDOR_SCHEMA):
-        xml = ElementTree.fromstring(payload[key])
-        if xml.tag != "schemalist" or not xml.findall("schema"):
-            raise ValueError("Malformed packaged GSettings schema " + key)
-    schema_ids = {
-        s.get("id") for name in ("schemas/" + CANONICAL_SCHEMA,
-                               "schemas/" + VENDOR_SCHEMA)
-        for s in ElementTree.fromstring(payload[name]).findall("schema")
+    if "version" in meta or meta.get("session-modes", ["user"]) != ["user"]:
+        raise ValueError("Unexpected Store version or privileged session mode")
+    expected_schemas = {
+        "schemas/" + CANONICAL_SCHEMA: ("org.gnome.shell.extensions.vliq",
+                                       "/org/gnome/shell/extensions/vliq/"),
+        "schemas/" + VENDOR_SCHEMA: ("org.gnome.shell.extensions.vliq.renderer",
+                                    "/org/gnome/shell/extensions/vliq/renderer/"),
     }
-    if meta["settings-schema"] not in schema_ids or not any(
-        s == "org.gnome.shell.extensions.vliq.renderer"
-        for s in schema_ids
-    ):
-        raise ValueError("Both canonical and vendor GSettings schema IDs required")
+    if {name for name in names if name.endswith(".gschema.xml")} != set(expected_schemas):
+        raise ValueError("Unexpected packaged GSettings schema")
+    for name, (schema_id, schema_path) in expected_schemas.items():
+        xml = ElementTree.fromstring(payload[name])
+        schemas = xml.findall("schema")
+        if (xml.tag != "schemalist" or len(schemas) != 1
+                or schemas[0].get("id") != schema_id
+                or schemas[0].get("path") != schema_path):
+            raise ValueError(f"Unexpected GSettings namespace or path: {name}")
+    for name, content in payload.items():
+        verify_text_entry(name, content)
 
     # Catch missing local ESM dependencies before submitting the ZIP. GJS
     # built-in gi:// and resource:/// imports are intentionally exempt.
@@ -167,6 +228,7 @@ def verify(payload: dict[str, bytes]) -> dict[str, str]:
         if not name.endswith(".js"):
             continue
         text = content.decode("utf-8")
+        verify_module_specifiers(name, text)
         rels = re.findall(
             r"""(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"](\.\.?/[^'"]+)['"]""",
             text,
@@ -188,6 +250,8 @@ def verify(payload: dict[str, bytes]) -> dict[str, str]:
 
 
 def create_zip(path: Path, payload: dict[str, bytes]) -> None:
+    for name in payload:
+        validate_archive_name(name)
     path.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED,
                          compresslevel=9, strict_timestamps=True) as archive:

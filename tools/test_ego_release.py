@@ -177,6 +177,56 @@ class EGOReleaseArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nested upstream"):
             module.verify(invalid)
 
+    def test_unsafe_archive_entries_are_rejected(self):
+        for name in ("../outside.js", "/absolute.js", "icons/../outside.js",
+                     "icons//double.svg", "icons/./dot.svg", "C:/file.js",
+                     "icons\\escape.svg", "bad\nname.js"):
+            with self.subTest(name=name):
+                invalid = dict(self.package)
+                invalid[name] = b""
+                with self.assertRaisesRegex(ValueError, "Unsafe archive path"):
+                    module.verify(invalid)
+        for name, content in (("icons/binary.svg", b"\x00ELF"),
+                              ("extra.bin", b"text"), ("bad.js", b"\xff")):
+            invalid = dict(self.package)
+            invalid[name] = content
+            with self.assertRaises(ValueError):
+                module.verify(invalid)
+
+    def test_external_imports_and_literal_concatenation_are_rejected(self):
+        for source in (
+            "import('file:///tmp/foreign.js');",
+            "import('https://example.com/foreign.js');",
+            "import('./runtime.js' + suffix);",
+            "import(variable);",
+            "import x from 'file:///tmp/foreign.js';",
+            "import 'https://example.com/script.js';",
+            "export {x} from 'file:///tmp/foreign.js';",
+        ):
+            with self.subTest(source=source):
+                invalid = dict(self.package)
+                invalid["extension.js"] += ("\n" + source).encode()
+                with self.assertRaisesRegex(ValueError, "external|External"):
+                    module.verify(invalid)
+        module.verify_module_specifiers("extension.js",
+            "import('./runtime.js');\nimport Gio from 'gi://Gio';\n"
+            "import * as Main from 'resource:///org/gnome/shell/ui/main.js';")
+
+    def test_schema_path_and_locked_session_are_rejected(self):
+        invalid = dict(self.package)
+        name = "schemas/" + module.VENDOR_SCHEMA
+        invalid[name] = invalid[name].replace(
+            b'/org/gnome/shell/extensions/vliq/renderer/',
+            b'/org/gnome/shell/extensions/another/')
+        with self.assertRaisesRegex(ValueError, "GSettings namespace or path"):
+            module.verify(invalid)
+        invalid = dict(self.package)
+        metadata = json.loads(invalid["metadata.json"])
+        metadata["session-modes"] = ["user", "unlock-dialog"]
+        invalid["metadata.json"] = json.dumps(metadata).encode()
+        with self.assertRaisesRegex(ValueError, "privileged session mode"):
+            module.verify(invalid)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 // Store entry point: no revision discovery, code updates or dynamic paths.
 // GNOME loads stylesheet.css and owns the Extension lifecycle.
 import VLIQRuntime from './runtime.js';
-import {resetStoreLogging, setStoreLogging} from './storeLogging.js';
+import {resetStoreLogging, setStoreLogging, storeException} from './storeLogging.js';
 
 export default class VLIQStoreExtension extends VLIQRuntime {
     enable() {
@@ -25,7 +25,7 @@ export default class VLIQStoreExtension extends VLIQRuntime {
                 if (epoch !== this._storeEpoch)
                     return;
                 this._cleanupFailedStartup();
-                logError(error, 'VLIQ Store runtime startup failed');
+                storeException(error, 'VLIQ Store runtime startup failed');
             });
         } catch (error) {
             this._cleanupFailedStartup();
@@ -35,7 +35,7 @@ export default class VLIQStoreExtension extends VLIQRuntime {
 
     _cleanupFailedStartup() {
         try { this.disable(); } catch (error) {
-            logError(error, 'VLIQ Store startup cleanup failed');
+            storeException(error, 'VLIQ Store startup cleanup failed');
         }
     }
 

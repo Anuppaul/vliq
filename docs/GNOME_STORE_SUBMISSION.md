@@ -135,16 +135,26 @@ independent namespace. The Store adds a logging switch and defaults
 Spotlight to **Super+Alt+Space** (development retains Super+Space).
 Explicitly saved shortcuts are not overwritten. A conflicting GNOME input
 source accelerator is left intact; choose a free VLIQ accelerator via
-`gsettings set org.gnome.shell.extensions.vliq spotlight-keybinding "['<Super><Alt>space']"`.
+`gsettings --schemadir "$HOME/.local/share/gnome-shell/extensions/vliq@wonderer.tech/schemas" set org.gnome.shell.extensions.vliq spotlight-keybinding "['<Super><Alt>space']"` (adjust the schema directory for system-wide installations).
 The Store does not replace GNOME's keyboard-layout handler or use a global
 development runtime singleton. Spotlight refuses locked/login sessions and
 system-modal action modes, and closes if its input grab fails.
 Do not run two glass extensions
 against the same GNOME surfaces simultaneously.
 
-Verbose logging is off by default. Warnings/errors are bounded, and all
+Verbose logging is off by default. Normal Store warnings/errors contain
+bounded event fingerprints rather than raw messages. Explicit opt-in
+diagnostics can include local runtime details; review journal contents before
+sharing them. Both routine and error diagnostics in verbose mode are capped
+at 60 messages per ten-second window and 512 characters per message. All
 logging is local. The Store-only `store-debug-logging` GSettings key permits
 opt-in diagnostics without global debug objects.
+
+Package preflight rejects noncanonical ZIP paths, symlinked source files,
+unapproved file types, binary/control data in text resources, external or
+computed dynamic module imports, unexpected static imports and non-VLIQ
+GSettings namespaces. These checks are defense-in-depth, not a security
+sandbox or a substitute for reviewer inspection.
 
 The older computed-import build reported EGO-P-007. The isolated build at
 commit `317b86a` reported **0 findings, 0 errors and 0 warnings** in Shexli.

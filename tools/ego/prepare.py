@@ -224,6 +224,9 @@ export function loadLiquidGlassVendorModules() {
         if name.endswith("/capture/uiLayerSampler.js"):
             s = replace_once(s, "gtypeName.startsWith('LiquidGlass')",
                              "gtypeName.startsWith('VLIQLiquidGlass') || gtypeName.startsWith('LiquidGlass')")
+        if name.endswith("/liquidEffect.js"):
+            s = replace_once(s, "return a?.get_meta_window?.()?.get_title?.() ?? a?.get_name?.() ?? '?';",
+                             "return a?.constructor?.name ?? '?';")
         if name.endswith("/capture/windowCulling.js"):
             s = replace_once(s, "'lg-cull-opt-out'", "'vliq-lg-cull-opt-out'")
         if name.endswith("/diagnostics/glass.js"):
@@ -238,14 +241,15 @@ export function loadLiquidGlassVendorModules() {
         if not name.endswith('.js') or name in ('storeLogging.js', 'extension.js'):
             continue
         s = read(name)
+        s, exceptions = re.subn(r'\blogError\s*\(', 'storeException(', s)
         s, count = re.subn(r'\bconsole\.(log|debug|warn|error)\s*\(',
                            lambda m: {'log': 'storeLog', 'debug': 'storeLog',
                                       'warn': 'storeWarn', 'error': 'storeError'}[m[1]] + '(', s)
-        if count:
+        if count or exceptions:
             relative = posixpath.relpath('storeLogging.js', posixpath.dirname(name) or '.')
             if not relative.startswith('.'):
                 relative = './' + relative
-            s = 'import {storeLog, storeWarn, storeError} from ' + repr(relative) + ';\n' + s
+            s = 'import {storeLog, storeWarn, storeError, storeException} from ' + repr(relative) + ';\n' + s
             write(name, s)
 
     # Drop unreachable JS only after following actual package-local import
