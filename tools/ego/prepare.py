@@ -35,6 +35,14 @@ def apply(payload, root):
     # revision markers, GSettings-driven imports, or runtime update loader.
     payload["extension.js"] = (root / "tools/ego/extension.js").read_bytes()
     payload["stylesheet.css"] = payload.pop("runtime.css")
+    payload["storeLogging.js"] = (root / "tools/ego/storeLogging.js").read_bytes()
+    canonical = "schemas/org.gnome.shell.extensions.vliq.gschema.xml"
+    write(canonical, replace_once(read(canonical), "  </schema>", """    <key name="store-debug-logging" type="b">
+      <default>false</default>
+      <summary>Verbose local diagnostic logging</summary>
+      <description>Off by default. Writes only to the local GNOME Shell journal.</description>
+    </key>
+  </schema>"""))
 
     # Package-relative paths also work for distro/system installations.
     name = "orbThemeRuntime.js"
@@ -173,6 +181,22 @@ export function loadLiquidGlassVendorModules() {
                         "export function isLiveGlassEffect", "")
             s = replace_once(s, "    _registerGlassDebugHooks();\n", "")
         write(name, s)
+
+    # Suppress routine success logs by default; deduplicate warnings/errors.
+    # The logging helper is real runtime behavior, not a scanner suppression.
+    for name in list(payload):
+        if not name.endswith('.js') or name in ('storeLogging.js', 'extension.js'):
+            continue
+        s = read(name)
+        s, count = re.subn(r'\bconsole\.(log|debug|warn|error)\s*\(',
+                           lambda m: {'log': 'storeLog', 'debug': 'storeLog',
+                                      'warn': 'storeWarn', 'error': 'storeError'}[m[1]] + '(', s)
+        if count:
+            relative = posixpath.relpath('storeLogging.js', posixpath.dirname(name) or '.')
+            if not relative.startswith('.'):
+                relative = './' + relative
+            s = 'import {storeLog, storeWarn, storeError} from ' + repr(relative) + ';\n' + s
+            write(name, s)
 
     # Drop unreachable JS only after following actual package-local import
     # and re-export edges. Any computed dynamic import fails the build.
