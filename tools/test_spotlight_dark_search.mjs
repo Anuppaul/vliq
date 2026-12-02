@@ -5,13 +5,8 @@ const root = '../gnome-shell/vliq@wonderer.tech/';
 const [glass, css, spotlight] = await Promise.all([
     'spotlightGlass.js', 'runtime.css', 'spotlightSearch.js',
 ].map(f => readFile(new URL(root + f, import.meta.url), 'utf8')));
-assert.match(glass, /const SHARED_RADIUS = 18;/);
-assert.match(glass, /_regions\(\) \{[\s\S]*?return \[\];/);
-assert.doesNotMatch(
-    glass.slice(glass.indexOf('    _regions() {'),
-        glass.indexOf('    _syncEffectRegion() {')),
-    /_regionFor\(\s*this\._target/,
-    'the dark search input must never be sampled by LiquidEffect');
+assert.doesNotMatch(glass, /LiquidEffect|WindowCloneManager|before-update|_createLayer\(|_syncScene\(/,
+    'native Spotlight must contain no dormant optical scene or frame loop');
 
 const cssBegin = css.indexOf('/* VLIQ Spotlight — GLOBAL dark rounded-rectangle');
 assert.ok(cssBegin > 0);
@@ -29,52 +24,57 @@ assert.doesNotMatch(dark, /#overviewGroup|\.vliq-search-surface/,
 assert.match(spotlight, /style_class: 'search-entry vliq-spotlight-glass-entry'/);
 assert.match(spotlight, /this\._onEntryKeyPress\(event\)/);
 
-function method(start, end, name, injected = {}) {
-    const a = glass.indexOf('    ' + start);
-    const b = glass.indexOf('    ' + end, a + start.length);
-    assert.ok(a >= 0 && b > a, name + ' source boundaries');
-    return new Function(...Object.keys(injected),
-        'return ({' + glass.slice(a, b) + '}).' + name + ';')(
-        ...Object.values(injected));
+const Manager = new Function(glass.replace(/^export /gm, '') +
+    '\nreturn SpotlightGlassManager;')();
+class Actor {
+    constructor(classes = []) {
+        this.classes = new Set(classes);
+        this.signals = new Map();
+        this.nextId = 0;
+    }
+    has_style_class_name(name) { return this.classes.has(name); }
+    add_style_class_name(name) { this.classes.add(name); }
+    remove_style_class_name(name) { this.classes.delete(name); }
+    connect(name, callback) {
+        assert.equal(name, 'destroy', 'no visibility or frame signal');
+        const id = ++this.nextId;
+        this.signals.set(id, callback);
+        return id;
+    }
+    disconnect(id) { this.signals.delete(id); }
+    destroy() {
+        for (const callback of [...this.signals.values()]) callback();
+        this.signals.clear();
+    }
 }
-const regions = method('_regions() {', '_syncEffectRegion() {', '_regions');
-const input = {id: 'search-input'}, results = {id: 'results'};
-const host = {
-    _target: input, _resultsTarget: results,
-    _regionFor(target) {
-        return target === results && this._hasResults ? {id: 'results'} : null;
-    }, _hasResults: false,
-};
-assert.deepEqual(regions.call(host), []);
-host._hasResults = true;
-assert.deepEqual(regions.call(host), [],
-    'dark results must not enable the old GPU glass renderer');
-host._hasResults = false;
-assert.deepEqual(regions.call(host), [],
-    'cleared queries cannot leave an old entry shader region');
+const input = new Actor(['vliq-spotlight-glass-entry']);
+const results = new Actor();
+const host = new Actor();
+const manager = new Manager();
+assert.equal(manager.attach(input, results, host), false);
+manager.setup();
+assert.equal(manager.attach(input, results, host), true);
+assert.ok(results.classes.has('vliq-spotlight-glass-results'));
+assert.equal(input.signals.size + results.signals.size + host.signals.size, 3);
+assert.equal(manager.attach(input, results, host), true);
+assert.equal(input.signals.size + results.signals.size + host.signals.size, 3);
+const stale = input.signals.values().next().value;
+const next = new Actor();
+assert.equal(manager.attach(next, results, host), true);
+stale();
+assert.equal(manager._attachment.target, next);
+assert.ok(input.classes.has('vliq-spotlight-glass-entry'),
+    'pre-existing native CSS class belongs to the controller');
+assert.equal(input.signals.size, 0);
+host.destroy();
+assert.equal(manager._attachment, null);
+assert.equal(next.classes.size, 0);
+assert.equal(results.classes.size, 0);
+assert.equal(next.signals.size + results.signals.size, 0);
+manager.cleanup();
+manager.cleanup();
+assert.equal(manager.attach(next, results, host), false);
 
-const sync = method('_syncLoopState() {', '_syncActors() {',
-    '_syncLoopState');
-let hides = 0, stops = 0, stages = 0;
-const runtime = {
-    _appearance: {milky: false}, _isActive: () => true,
-    _regions: () => [], _root: {hide() {hides++;}, visible: false},
-    _stopStageLoop() {stops++;},
-    _placeBelowHost() {stages++;},
-    _lastRegionKey: 'stale',
-    _lastSceneSyncUs: 22, _lastCullKey: 'old',
-};
-sync.call(runtime);
-assert.equal(hides, 1);
-assert.equal(stops, 1);
-assert.equal(stages, 0);
-assert.equal(runtime._lastRegionKey, '');
-assert.equal(runtime._lastSceneSyncUs, 0);
-assert.equal(runtime._lastCullKey, '');
-runtime._regions = regions.bind(host);
-sync.call(runtime);
-assert.equal(stages, 0, 'result rows must not restart the GPU glass loop');
-assert.equal(runtime._root.visible, false);
 const list = dark.slice(dark.indexOf('/* VLIQ Spotlight: the RESULTS list'));
 assert.ok(list.startsWith('/* VLIQ Spotlight: the RESULTS list'));
 assert.match(list, /rgba\(28, 30, 35, 0\.98\)/);

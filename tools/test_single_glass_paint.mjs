@@ -14,19 +14,8 @@ assert.doesNotMatch(notification, /\bfilterLayer\b|vliq-notification-white-filte
 console.log('Single glass material regression PASS');
 
 const spotlight = await readFile(new URL('spotlightGlass.js', root), 'utf8');
-const start = spotlight.indexOf('    attach(target, resultsTarget, hostLayer) {');
-const end = spotlight.indexOf('    _createLayer() {', start);
-assert.ok(start >= 0 && end > start);
-const SpotlightAttach = new Function('SPOTLIGHT_GLASS_ENTRY_CLASS',
-    'SPOTLIGHT_GLASS_RESULTS_CLASS', 'return class {' + spotlight.slice(start, end) + '}')('entry', 'results');
-const nativeSpotlight = Object.assign(new SpotlightAttach(), {
-    _enabled: true, _root: null, _signals: [], allocations: 0,
-    _detachTarget() {}, _createLayer() { this.allocations++; },
-    _regions() { return []; }, _applyAppearance() {}, _syncLoopState() {},
-});
-const widget = {visible: true, mapped: true, connect() { return 1; }, add_style_class_name() {}};
-assert.equal(nativeSpotlight.attach(widget, widget, widget), true);
-assert.equal(nativeSpotlight.allocations, 0, 'native-only Spotlight must allocate zero shader scenes');
+assert.doesNotMatch(spotlight, /LiquidEffect|WindowCloneManager|before-update|_createLayer\(/,
+    'native-only Spotlight must not have any shader scene allocation path');
 console.log('Native Spotlight allocation regression PASS');
 
 const orb = await readFile(new URL('orbGlass.js', root), 'utf8');
@@ -172,7 +161,7 @@ assert.equal(notificationManager._materials.size, 0);
 console.log('Notification allocation rollback regression PASS');
 
 for (const name of ['panelGlass.js','popupGlass.js','notificationGlass.js','orbGlass.js',
-    'overviewCloseGlass.js','spotlightGlass.js','shellCards.js','overviewSearchGlass.js']) {
+    'overviewCloseGlass.js','shellCards.js','overviewSearchGlass.js']) {
     const code = await readFile(new URL(name, root), 'utf8');
     assert.match(code, /(material|liquidBox)\.connect\?\.\('destroy', \(\) => effect\.cleanup\?\.\(\)\);\s*\1\.add_effect\(effect\)/,
         name + ' must release effect registration and GPU resources on actor teardown');

@@ -1495,41 +1495,6 @@ class PopupGlassSurface {
             this._quickRegionDirty = false;
     }
 
-    _syncDateInnerShaderGeometry() {
-        if (
-            this._isQuickSettings ||
-            this._destroyed ||
-            !this._dateInnerEffect ||
-            !this._dateInnerRoot?.mapped
-        ) {
-            return;
-        }
-
-        const measured = this._measure();
-        if (!measured)
-            return;
-
-        const monitor = measured.monitor;
-        const monitorX = monitor.x ?? 0;
-        const monitorY = monitor.y ?? 0;
-        const screenW = Math.max(
-            1,
-            monitor.width ?? global.stage.width
-        );
-        const screenH = Math.max(
-            1,
-            monitor.height ?? global.stage.height
-        );
-
-        this._syncDateInnerRegions(
-            monitorX,
-            monitorY,
-            screenW,
-            screenH,
-            false
-        );
-    }
-
     _captureDateMenuFrame(rect) {
         if (!rect || rect.length < 4)
             return Promise.resolve(null);

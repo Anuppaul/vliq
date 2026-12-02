@@ -73,7 +73,6 @@ const DOCK_GLASS_BACKGROUND_CLASS =
     'vliq-ubuntu-dock-glass-background';
 const DOCK_PANEL_BLUR_EFFECT =
     'vliq-ubuntu-dock-panel-blur';
-const DOCK_PANEL_BLUR_RADIUS = 18;
 const DOCK_PANEL_READY_CLASS = 'vliq-native-panel-liquid-ready';
 const DOCK_PANEL_GLASS_STYLE =
     'background-color: transparent; ' +
@@ -809,12 +808,7 @@ export class LiquidGlassIntegration {
 
         try {
             this._spotlightGlassManager =
-                new SpotlightGlassManager({
-                    vendor: this._vendor,
-                    settings: this._settings,
-                    readAppearance: () =>
-                        this._readSharedCardAppearance(),
-                });
+                new SpotlightGlassManager();
             this._spotlightGlassManager.setup();
             this._managerHealth.spotlightGlassManager = true;
             console.log(
@@ -990,8 +984,7 @@ export class LiquidGlassIntegration {
                 this._shellCardGlassManager?.updateAppearance();
                 this._overviewCloseGlassManager?.updateAppearance();
                 this._orbGlassManager?.updateAppearance();
-                this._spotlightGlassManager?.refresh();
-                this._sharedAdaptiveTextManager?.refresh();
+                        this._sharedAdaptiveTextManager?.refresh();
             }
         );
 
@@ -1864,7 +1857,6 @@ export class LiquidGlassIntegration {
         this._appGridBackdropManager?.updateAppearance(state);
         this._overviewCloseGlassManager?.updateAppearance(state);
         this._orbGlassManager?.updateAppearance(state);
-        this._spotlightGlassManager?.updateAppearance(state);
         this._sharedAdaptiveTextManager?.refresh();
         this._applyCardAppearanceStylesheet(state);
         this._applyAllNativeNotificationAppearances(state);
@@ -4501,62 +4493,6 @@ export class LiquidGlassIntegration {
         try {
             actor.remove_effect_by_name?.(
                 DOCK_PANEL_BLUR_EFFECT
-            );
-        } catch {}
-    }
-
-    _ensureDockPanelBlur(actor) {
-        if (!actor)
-            return;
-
-        try {
-            if (
-                actor.get_effect?.(
-                    DOCK_PANEL_BLUR_EFFECT
-                )
-            ) {
-                return;
-            }
-        } catch {}
-
-        let effect = null;
-
-        try {
-            effect = new Shell.BlurEffect({
-                mode: Shell.BlurMode.BACKGROUND,
-                radius: DOCK_PANEL_BLUR_RADIUS,
-                brightness: 1.0,
-            });
-        } catch {
-            try {
-                effect = new Shell.BlurEffect({
-                    mode: Shell.BlurMode.BACKGROUND,
-                    brightness: 1.0,
-                });
-
-                if (effect.set_radius) {
-                    effect.set_radius(
-                        DOCK_PANEL_BLUR_RADIUS
-                    );
-                } else if ('radius' in effect) {
-                    effect.radius =
-                        DOCK_PANEL_BLUR_RADIUS;
-                } else if ('sigma' in effect) {
-                    effect.sigma =
-                        DOCK_PANEL_BLUR_RADIUS / 2;
-                }
-            } catch {
-                effect = null;
-            }
-        }
-
-        if (!effect)
-            return;
-
-        try {
-            actor.add_effect_with_name?.(
-                DOCK_PANEL_BLUR_EFFECT,
-                effect
             );
         } catch {}
     }

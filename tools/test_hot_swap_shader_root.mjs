@@ -8,7 +8,7 @@ import {readFile} from 'node:fs/promises';
 const root=new URL('../gnome-shell/vliq@wonderer.tech/',import.meta.url);
 const read=name=>readFile(new URL(name,root),'utf8');
 const modules=[
-    'panelGlass.js','orbGlass.js','shellCards.js','spotlightGlass.js',
+    'panelGlass.js','orbGlass.js','shellCards.js',
     'popupGlass.js','overviewSearchGlass.js','notificationGlass.js',
     'overviewCloseGlass.js',
 ];

@@ -109,15 +109,8 @@ const syncOrb = method(orb, '_syncRegions() {',
 syncOrb.call({_appearance: {milky: true},
     _root: {hide() {hidden++;}}});
 assert.equal(hidden, 6);
-const syncSpotlight = method(spotlight, '_syncLoopState() {',
-    '_syncActors() {', '_syncLoopState');
-let stopped = 0;
-syncSpotlight.call({_isActive: () => true,
-    _appearance: {milky: true},
-    _root: {hide() {hidden++;}},
-    _stopStageLoop() {stopped++;}});
-assert.equal(hidden, 7);
-assert.equal(stopped, 1);
+assert.doesNotMatch(spotlight, /LiquidEffect|WindowCloneManager|before-update|_syncLoopState\(/,
+    'native-only Spotlight remains CSS-owned for all material modes');
 
 // All Liquid Glass surfaces now have Milky counterparts; GNOME headers
 // still stay black at 60%.
