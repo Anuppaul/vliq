@@ -55,8 +55,8 @@ GNOME reviews readable JavaScript, native schemas and the resources needed
 to run the extension. The release package intentionally includes:
 
 - Top-level `metadata.json`, `extension.js`, `prefs.js`, `runtime.js`,
-  other VLIQ runtime JS, `stylesheet.css` and `runtime.css`.
-- **Both** canonical VLIQ and vendored Liquid Glass GSettings XML files
+  other reachable VLIQ runtime JS, and the GNOME-managed `stylesheet.css`.
+- **Both** canonical VLIQ and isolated VLIQ renderer GSettings XML files
   together inside **top-level `schemas/`**. GNOME's normal extension schema
   compilation can therefore provide both schemas; **a Store installation
   must not require running VLIQ's developer `install.sh`**.
@@ -81,7 +81,7 @@ unnecessary files.
 
 Before uploading a version:
 
-- [ ] **Repository checks PASS**: GJS JavaScript syntax, wallpaper/material,
+- [ ] **Repository checks PASS**: GJS JavaScript syntax, material,
       Dock and popup tests, schema/XML checks, release-manifest preflight.
 - [ ] **CodeQL PASS**: no outstanding actionable security finding.
 - [ ] **GNOME Store package PASS**: ZIP generated and unpacks with both schemas;
@@ -94,8 +94,8 @@ Before uploading a version:
 - [ ] **GNOME 50 physical test PASS** on a regular user session: install the
       Store-built inner ZIP, verify that the extension loads and Preferences
       opens **without** running `gnome-shell/install.sh`.
-- [ ] On GNOME 50, verify Liquid Glass, Frosted Crystal, Wallpaper
-      Milky White/Original, Orb, Spotlight, Calendar, Quick Settings, Dock
+- [ ] On GNOME 50, verify Liquid Glass, Frosted Crystal, Milky Glass, original wallpaper,
+      Orb, Spotlight, Calendar, Quick Settings, Dock
       autohide, GNOME Overview and clean **disable/re-enable**.
 - [ ] Test wallpaper change, multi-monitor, app windows behind native
       popups, and rapid open/close transitions with no persistent black
@@ -118,36 +118,31 @@ Shexli is a static analyzer, not a GNOME Shell/GPU compositor test. The
 dependency pin avoids an incompatible Tree-sitter parser combination.
 Neither venv nor Shexli is shipped in VLIQ's extension ZIP.
 
-### Shexli review findings observed during PR #64 preflight
+### Production profile and review evidence
 
-The current upload ZIP successfully passes the structural/schema checks and
-Shexli reports **0 errors, 1 warning**:
+The builder selects a static Store entry point and the package's own renderer.
+It excludes the development revision loader, computed external module imports,
+unreachable JavaScript, global debug hooks and diagnostic shortcuts. GNOME
+loads the submitted stylesheet directly. The renderer uses VLIQ-specific
+GObject names and the separate schema
+`org.gnome.shell.extensions.vliq.renderer` at
+`/org/gnome/shell/extensions/vliq/renderer/`.
 
-- **`EGO-P-007` — dynamically loaded JavaScript modules appear unreachable.**
-  VLIQ's bootstrap loads its installed `runtime.js` using
-  `import(target.moduleFile.get_uri())` and the Liquid Glass bridge loads
-  vendored GJS modules using `import(moduleUri(root, ...))`. This is not a
-  runtime download: all modules reside in the review ZIP, and the packaging
-  preflight verifies ordinary relative import dependencies. The static
-  reachability analyzer does not follow file-URI imports whose paths are
-  computed at runtime.
+The development installer and hot-reload workflow remain available in the
+source checkout, not in the Store ZIP. Existing development renderer settings
+in the upstream-named schema are not automatically migrated into the Store's
+independent namespace. The main VLIQ preference schema remains unchanged
+apart from the Store-only logging switch. Do not run two glass extensions
+against the same GNOME surfaces simultaneously.
 
-This finding **requires honest reviewer scrutiny**. It is not appropriate
-to silence Shexli by adding fake static imports or claiming every vendored
-module has been dynamically exercised by CI. The maintainer should be able
-to show the runtime module-loading code, justify the necessary bundled
-renderer modules and describe cleanup for each manager if questioned.
+Verbose logging is off by default. Warnings/errors are bounded, and all
+logging is local. The Store-only `store-debug-logging` GSettings key permits
+opt-in diagnostics without global debug objects.
 
-An earlier warning `EGO-X-004` identified a blocking
-`Gio.File.load_contents()` call in the development bootstrap marker
-reader. This was addressed using an asynchronous Gio read with safe
-fallback for Store installs that have no marker. The CI regression
-`tools/test_store_bootstrap_async.mjs` prevents accidentally restoring
-a synchronous Shell read.
-
-`GNOME Store package` workflow success means the ZIP is **built** and
-schema checks pass; Shexli warnings are preserved as review evidence and
-do not imply official approval or guarantee the runtime is bug-free.
+The older computed-import build reported EGO-P-007. The isolated build at
+commit `317b86a` reported **0 findings, 0 errors and 0 warnings** in Shexli.
+Always inspect the latest report for the actual ZIP under review; this result
+does not replace actual GNOME compositor testing or reviewer approval.
 
 ## 4. Upload to GNOME Extensions
 
