@@ -717,10 +717,14 @@ export class LiquidGlassIntegration {
         if (this._enabled)
             return;
 
+        const generation = this._enableGeneration = (this._enableGeneration ?? 0) + 1;
+
         try {
             const vendorModules = await loadLiquidGlassVendorModules(
                 this._vliqSettings
             );
+            if (generation !== this._enableGeneration)
+                return;
             // The reused module graph may originate from an older runtime
             // revision. Its GObject types must NOT be re-imported, but
             // shader files must always come from the canonical installation
@@ -855,6 +859,8 @@ export class LiquidGlassIntegration {
         // truth. Track it independently from the glass renderer so panel mode
         // can intentionally use a premium non-glass surface.
         await this._setupUbuntuDockBridge();
+        if (!this._enabled || generation !== this._enableGeneration)
+            return;
         this._setupDashToDockModeWatch();
         this._setupDockVerticalOffsetWatch();
 
@@ -5935,6 +5941,7 @@ export class LiquidGlassIntegration {
     }
 
     disable() {
+        this._enableGeneration = (this._enableGeneration ?? 0) + 1;
         if (!this._enabled && !this._vendor)
             return;
 
