@@ -144,8 +144,9 @@ export class SharedAdaptiveTextManager {
         this._lastTickUs = 0;
         this._lastScanUs = 0;
 
-        this._surfaceSamplePending = false;
-        this._panelSamplePending = false;
+        // A single screenshot operation at a time for both sampling lanes.
+        this._sampleFlight = null;
+        this._sampleQueue = new Set();
         this._lastSurfaceSampleUs = 0;
         this._lastPanelSampleUs = 0;
 
@@ -226,6 +227,8 @@ export class SharedAdaptiveTextManager {
         const nowUs = GLib.get_monotonic_time();
         if (
             !force &&
+            this._lastScanUs > 0 &&
+            nowUs >= this._lastScanUs &&
             nowUs - this._lastScanUs < SCAN_INTERVAL_US
         ) {
             return;
@@ -566,7 +569,7 @@ export class SharedAdaptiveTextManager {
         }
     }
 
-    _captureFrame(rect) {
+    _captureFrame(rect, isCurrent = () => true) {
         if (!finiteRect(rect))
             return Promise.resolve(null);
 
@@ -613,18 +616,21 @@ export class SharedAdaptiveTextManager {
                                 );
                             stream.close(null);
 
-                            if (!ok) {
+                            // Always finish the native request and close its
+                            // output stream, but don't decode obsolete PNGs.
+                            if (!ok || !isCurrent()) {
                                 resolve(null);
                                 return;
                             }
 
                             const bytes = stream.steal_as_bytes();
-                            const pixbuf =
-                                GdkPixbuf.Pixbuf.new_from_stream(
-                                    Gio.MemoryInputStream
-                                        .new_from_bytes(bytes),
-                                    null
-                                );
+                            const input = Gio.MemoryInputStream.new_from_bytes(bytes);
+                            let pixbuf;
+                            try {
+                                pixbuf = GdkPixbuf.Pixbuf.new_from_stream(input, null);
+                            } finally {
+                                try { input.close(null); } catch {}
+                            }
 
                             if (!pixbuf) {
                                 resolve(null);
@@ -807,7 +813,7 @@ export class SharedAdaptiveTextManager {
             if (!finiteRect(rect))
                 continue;
 
-            entries.push({actor, rect});
+            entries.push({actor, rect, state});
         }
 
         return entries;
@@ -833,27 +839,24 @@ export class SharedAdaptiveTextManager {
             maxY = Math.max(maxY, rect[1] + rect[3]);
         }
 
+        const isCurrent = () => this._enabled && generation === (
+            kind === 'panel' ? this._panelGeneration : this._surfaceGeneration
+        );
         const frame = await this._captureFrame([
             minX,
             minY,
             maxX - minX,
             maxY - minY,
-        ]);
+        ], isCurrent);
 
-        const liveGeneration =
-            kind === 'panel'
-                ? this._panelGeneration
-                : this._surfaceGeneration;
-
-        if (
-            !frame ||
-            !this._enabled ||
-            generation !== liveGeneration
-        ) {
+        if (!frame || !isCurrent())
             return;
-        }
 
-        for (const {actor, rect} of entries) {
+        for (const {actor, rect, state} of entries) {
+            // A popup can disappear or be replaced while the GPU capture
+            // is pending. Never recolor an actor no longer in this scan.
+            if (this._targets.get(actor) !== state || !this._rootVisible(actor))
+                continue;
             const luminance =
                 this._luminance(frame, rect);
             const useDarkText =
@@ -865,9 +868,7 @@ export class SharedAdaptiveTextManager {
             if (useDarkText === null)
                 continue;
 
-            const state = this._targets.get(actor);
-            if (state)
-                state.useDarkText = useDarkText;
+            state.useDarkText = useDarkText;
 
             this._applyRootPolarity(
                 actor,
@@ -876,72 +877,56 @@ export class SharedAdaptiveTextManager {
         }
     }
 
-    _maybeSample(kind) {
-        const panel = kind === 'panel';
-        const nowUs = GLib.get_monotonic_time();
-        const pending = panel
-            ? this._panelSamplePending
-            : this._surfaceSamplePending;
-        const last = panel
-            ? this._lastPanelSampleUs
-            : this._lastSurfaceSampleUs;
-        const interval = panel
-            ? PANEL_SAMPLE_INTERVAL_US
-            : SURFACE_SAMPLE_INTERVAL_US;
-
-        // Cadence/pending checks must happen before _visibleEntries().
-        // That method reads transformed geometry for every registered target;
-        // doing it on every compositor frame defeated the sampling interval.
-        if (
-            pending ||
-            (
-                last > 0 &&
-                nowUs - last < interval
-            )
-        ) {
+    _maybeSample(kind, nowUs = GLib.get_monotonic_time()) {
+        if (!this._enabled)
             return;
-        }
+        const panel = kind === 'panel';
+        const last = panel ? this._lastPanelSampleUs : this._lastSurfaceSampleUs;
+        const interval = panel ? PANEL_SAMPLE_INTERVAL_US : SURFACE_SAMPLE_INTERVAL_US;
+        if (last > 0 && nowUs >= last && nowUs - last < interval)
+            return;
+        // Set deduplicates repeated refreshes without retaining stale actor
+        // arrays or screenshot closures. Geometry is read at dispatch time.
+        this._sampleQueue.add(kind);
+        this._drainSamples();
+    }
 
-        const entries = this._visibleEntries(kind);
-        if (!entries.length) {
-            // Avoid re-walking an empty/invisible target set every frame.
-            // _scan() resets this timestamp to zero as soon as it discovers a
-            // new target, so newly-visible surfaces still get sampled quickly.
+    _drainSamples() {
+        if (!this._enabled || this._sampleFlight)
+            return;
+        while (this._sampleQueue.size) {
+            const kind = this._sampleQueue.values().next().value;
+            this._sampleQueue.delete(kind);
+            const panel = kind === 'panel';
+            const nowUs = GLib.get_monotonic_time();
+            const last = panel ? this._lastPanelSampleUs : this._lastSurfaceSampleUs;
+            const interval = panel ? PANEL_SAMPLE_INTERVAL_US : SURFACE_SAMPLE_INTERVAL_US;
+            if (last > 0 && nowUs >= last && nowUs - last < interval)
+                continue;
+            // Only scan transformed geometry for a lane that can really run.
+            let entries;
+            try { entries = this._visibleEntries(kind); } catch { continue; }
             if (panel)
                 this._lastPanelSampleUs = nowUs;
             else
                 this._lastSurfaceSampleUs = nowUs;
+            if (!entries.length)
+                continue;
+            const generation = panel ? ++this._panelGeneration : ++this._surfaceGeneration;
+            const flight = {kind, generation};
+            this._sampleFlight = flight;
+            this._sampleEntries(entries, generation, kind)
+                .catch(() => {})
+                .finally(() => {
+                    if (this._sampleFlight !== flight)
+                        return;
+                    this._sampleFlight = null;
+                    // A refresh may have invalidated the result but it cannot
+                    // release the native screenshot slot before completion.
+                    this._drainSamples();
+                });
             return;
         }
-
-        let generation;
-
-        if (panel) {
-            this._panelSamplePending = true;
-            this._lastPanelSampleUs = nowUs;
-            generation = ++this._panelGeneration;
-        } else {
-            this._surfaceSamplePending = true;
-            this._lastSurfaceSampleUs = nowUs;
-            generation = ++this._surfaceGeneration;
-        }
-
-        this._sampleEntries(
-            entries,
-            generation,
-            kind
-        )
-            .catch(() => {})
-            .finally(() => {
-                if (panel) {
-                    if (generation === this._panelGeneration)
-                        this._panelSamplePending = false;
-                } else if (
-                    generation === this._surfaceGeneration
-                ) {
-                    this._surfaceSamplePending = false;
-                }
-            });
     }
 
     _tick() {
@@ -951,6 +936,7 @@ export class SharedAdaptiveTextManager {
         const nowUs = GLib.get_monotonic_time();
         if (
             this._lastTickUs > 0 &&
+            nowUs >= this._lastTickUs &&
             nowUs - this._lastTickUs <
                 FRAME_TICK_GATE_US
         ) {
@@ -959,22 +945,24 @@ export class SharedAdaptiveTextManager {
         this._lastTickUs = nowUs;
 
         this._scan(false);
-        this._maybeSample('surface');
-        this._maybeSample('panel');
+        this._maybeSample('surface', nowUs);
+        this._maybeSample('panel', nowUs);
     }
 
     refresh() {
+        if (!this._enabled)
+            return;
         this._surfaceGeneration++;
         this._panelGeneration++;
-        this._surfaceSamplePending = false;
-        this._panelSamplePending = false;
+        // Leave the in-flight native request owned until its callback finishes.
+        this._sampleQueue.clear();
         this._lastTickUs = 0;
         this._lastSurfaceSampleUs = 0;
         this._lastPanelSampleUs = 0;
         this._scan(true);
 
-        // Preserve the old "next compositor frame" responsiveness for explicit
-        // appearance/monitor refreshes without keeping a permanent frame hook.
+        // Explicit appearance refreshes enqueue both lanes immediately;
+        // the shared slot serializes their native screenshot requests.
         this._maybeSample('surface');
         this._maybeSample('panel');
     }
@@ -1003,8 +991,10 @@ export class SharedAdaptiveTextManager {
         this._targets.clear();
 
         this._screenshot = null;
-        this._surfaceSamplePending = false;
-        this._panelSamplePending = false;
+        this._sampleQueue.clear();
+        // Do not clear _sampleFlight: the old native callback owns it until
+        // completion, including across cleanup/setup of this manager.
+        this._lastScanUs = 0;
         this._lastTickUs = 0;
         this._lastSurfaceSampleUs = 0;
         this._lastPanelSampleUs = 0;
