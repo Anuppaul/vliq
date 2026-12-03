@@ -225,6 +225,7 @@ export const LiquidEffect = GObject.registerClass({
   declare private _shadersLoaded: boolean;
   declare _shadersFailed: boolean;
   declare private _pipelineFailures: number;
+  declare private _skipCapturePass: boolean;
 
   // ── [DIAG] Black-background investigation ──
   // Tracks whether/how often vfunc_paint_target actually gets invoked by
@@ -422,17 +423,62 @@ export const LiquidEffect = GObject.registerClass({
   }
 
   /**
-   * Overrides Clutter.Effect's paint hook purely to observe the dirty flag.
-   *
-   * ACTOR_DIRTY is the only place the "the offscreen is about to be
-   * re-rendered" fact is visible from JS: vfunc_paint_target() runs on every
-   * paint, cached or not, so it cannot tell the two apart. Everything else is
-   * left to the base class.
+   * Guard clone-backed surfaces before native capture. ACTOR_DIRTY also
+   * controls the blur cache because the paint-target hook runs for both
+   * cached and newly rendered captures.
    */
   vfunc_paint(node: Clutter.PaintNode, paintContext: Clutter.PaintContext,
     flags: Clutter.EffectPaintFlags): void {
+    if (this._usesCaptureSurface() && (this._cleanedUp ||
+      (flags & Clutter.EffectPaintFlags.BYPASS_EFFECT) || !this._captureAllocated())) {
+      // BYPASS_EFFECT would draw the raw actor. The next valid frame
+      // must also recapture after an unallocated or transparent frame.
+      this._skipCapturePass = true;
+      return;
+    }
+    // A rejected volume can leave an older native FBO cached. Recapture
+    // once geometry returns, even when only the effect queued this paint.
+    if (this._skipCapturePass)
+      flags |= Clutter.EffectPaintFlags.ACTOR_DIRTY;
     if (flags & Clutter.EffectPaintFlags.ACTOR_DIRTY) this._recaptureSerial++;
     super.vfunc_paint(node, paintContext, flags);
+  }
+
+  vfunc_pre_paint(node: Clutter.PaintNode, paintContext: Clutter.PaintContext): boolean {
+    this._skipCapturePass = false;
+    if (!this._usesCaptureSurface())
+      return super.vfunc_pre_paint(node, paintContext);
+
+    // Mutter sizes the native viewport from the paint volume, even if the
+    // actor already has a valid allocation. A newly mapped clone can still
+    // have empty contents. A null volume uses the allocation in Mutter.
+    const volume = this.get_actor()?.get_paint_volume();
+    if (volume) {
+      const origin = volume.get_origin();
+      const width = volume.get_width();
+      const height = volume.get_height();
+      if (!Number.isFinite(origin.x) || !Number.isFinite(origin.y) ||
+        !Number.isFinite(width) || !Number.isFinite(height) ||
+        width <= 0 || height <= 0) {
+        this._skipCapturePass = true;
+        return true;
+      }
+    }
+    // Returning false here makes ClutterEffect paint the original actor,
+    // bypassing vfunc_paint_target. For a clone-only surface that can
+    // display the unmasked desktop. Produce an empty pass on FBO failure.
+    this._skipCapturePass = !super.vfunc_pre_paint(node, paintContext);
+    return true;
+  }
+
+  vfunc_paint_node(node: Clutter.PaintNode, paintContext: Clutter.PaintContext, flags: Clutter.EffectPaintFlags): void {
+    if (!this._skipCapturePass)
+      super.vfunc_paint_node(node, paintContext, flags);
+  }
+
+  vfunc_post_paint(node: Clutter.PaintNode, paintContext: Clutter.PaintContext): void {
+    if (!this._skipCapturePass)
+      super.vfunc_post_paint(node, paintContext);
   }
 
   /**
@@ -498,7 +544,7 @@ export const LiquidEffect = GObject.registerClass({
 
     // Grab the FBO texture OffscreenEffect captured from the actor.
     const srcTex = this.get_texture() as Cogl.Texture2D | null;
-    if (!srcTex) {
+    if (!srcTex || ![srcTex.get_width(), srcTex.get_height()].every(v => Number.isFinite(v) && v >= 1)) {
       this._paintRawFallback(_paintNode, paintContext);
       return;
     }
@@ -507,6 +553,9 @@ export const LiquidEffect = GObject.registerClass({
     if (isLiveGlassEffect(this))
       this._registeredCaptureTex = registerCaptureOwner(this, srcTex, this._registeredCaptureTex);
     const capture = this._captureLayout(srcTex);
+    if (![capture.effectiveW, capture.effectiveH, capture.blurW, capture.blurH].every(v => Number.isFinite(v) && v >= 1) ||
+        !capture.layout.dest.every(Number.isFinite) || !capture.srcUV.every(Number.isFinite) ||
+        !capture.blurSrcUV.every(Number.isFinite)) return;
     const { blurRect, blurW, blurH, blurSrcUV, srcUV } = capture;
     const { reuseBlur, reuseCrossFrame, blurInputKey } = this._blurReuse(srcTex, capture, firstPaintThisFrame);
     const effectiveTex = this._cropSource(_paintNode, srcTex, capture, reuseBlur);
@@ -552,11 +601,27 @@ export const LiquidEffect = GObject.registerClass({
   private _paintRawFallback(paintNode: Clutter.PaintNode, paintContext: Clutter.PaintContext): void {
     // Capture-only effects must not paint the unmasked desktop on warmup.
     // Native CSS/ready handoffs own fallback; preserve application effects.
-    if (this._owner === 'dock' || this._owner?.startsWith('vliq-'))
+    if (this._usesCaptureSurface())
       return;
     super.vfunc_paint_target(paintNode, paintContext);
   }
 
+  private _captureAllocated(): boolean {
+    const actor = this.get_actor();
+    const stage = actor?.get_stage();
+    if (!stage || stage !== global.stage || !actor?.has_allocation() ||
+      actor.get_paint_opacity() <= 0)
+      return false;
+    const box = actor.get_allocation_box();
+    return [box.get_width(), box.get_height(), stage.width, stage.height]
+      .every(size => Number.isFinite(size) && size >= 1);
+  }
+  private _usesCaptureSurface(): boolean {
+    const owner = this._owner;
+    return owner.startsWith('vliq-') || owner.startsWith('menu:') ||
+      owner === 'dock' || owner === 'osd' || owner === 'notification' ||
+      owner === 'menu' || owner === 'quick-settings' || owner === 'quick-settings-toggles';
+  }
   private _notePaint(): void {
     // ── [DIAG] Black-background investigation ──────────────────────────────
     // If Clutter culls/skips this actor entirely (e.g. because it decides

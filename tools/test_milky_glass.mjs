@@ -25,10 +25,10 @@ assert.match(vendorSchema, /<key name="vliq-milky-mode" type="d">/);
 
 // Execute the actual canonical-to-vendor bridge, not a restatement.
 const begin = integration.indexOf('    _applyFrostedCrystalSettings() {');
-const end = integration.indexOf('\n    async enable() {', begin);
+const end = integration.indexOf('\n    }\n', begin);
 assert.ok(begin >= 0 && end > begin);
 const method = new Function('clampNumber',
-    'return ({' + integration.slice(begin, end) + '});')(
+    'return ({' + integration.slice(begin, end + '\n    }'.length) + '});')(
     (n, lo, hi) => Math.max(lo, Math.min(hi, n))
 )._applyFrostedCrystalSettings;
 const vendor = new Map([

@@ -479,6 +479,13 @@ export async function loadLiquidGlassVendorModules(vliqSettings) {
 export class LiquidGlassIntegration {
     constructor(params) {
         this._vliqSettings = params.vliqSettings;
+        // Diagnostic branch only: -1 preserves the complete original path.
+        this._isolationStage = -1;
+        try {
+            const stage = this._vliqSettings.get_int('gpu-isolation-stage');
+            if (Number.isInteger(stage) && stage >= 0 && stage <= 14)
+                this._isolationStage = stage;
+        } catch {}
         this._onRendererFailure = params.onRendererFailure ?? null;
         this._shaderHealthWatchId = 0;
         this._shaderHealthChecks = 0;
@@ -549,6 +556,9 @@ export class LiquidGlassIntegration {
     }
 
     _watchShaderHealth() {
+        // Partial diagnostic stages must not silently switch backends.
+        if (this._isolationStage >= 0 && this._isolationStage < 14)
+            return;
         if (!this._enabled || this._shaderHealthWatchId ||
             this._shaderHealthReported || !this._onRendererFailure)
             return;
@@ -712,34 +722,42 @@ export class LiquidGlassIntegration {
         }
     }
 
+    _isolationAllows(index, name) {
+        const stage = this._isolationStage ?? -1;
+        if (stage < 0)
+            return true;
+        const allowed = index <= stage;
+        console.log('[VLIQ][GPU-Isolation] stage=' + stage +
+            ' component=' + name + ' ' + (allowed ? 'ENABLE' : 'SKIP'));
+        return allowed;
+    }
+
     async enable() {
         if (this._enabled)
             return;
 
         const generation = this._enableGeneration = (this._enableGeneration ?? 0) + 1;
 
-        try {
-            const vendorModules = await loadLiquidGlassVendorModules(
-                this._vliqSettings
-            );
-            if (generation !== this._enableGeneration)
-                return;
-            // The reused module graph may originate from an older runtime
-            // revision. Its GObject types must NOT be re-imported, but
-            // shader files must always come from the canonical installation
-            // updated by install.sh before every live runtime swap.
-            // Make a per-integration view: vendorModules.root stays stable.
-            this._vendor = {
-                ...vendorModules,
-                shaderRoot: canonicalVendorRoot(),
-            };
-            validateVendorApi(this._vendor);
-            console.log(
-                '[VLIQ][GlassShader] moduleRoot=' + this._vendor.root +
-                ' shaderRoot=' + this._vendor.shaderRoot
-            );
-        } catch (error) {
-            throw error;
+        const vendorModules = await loadLiquidGlassVendorModules(
+            this._vliqSettings
+        );
+        if (generation !== this._enableGeneration)
+            return;
+        // Reuse registered GObject types but read shaders from the installed
+        // revision. Merely importing or validating this graph owns no scene.
+        const vendor = {
+            ...vendorModules,
+            shaderRoot: canonicalVendorRoot(),
+        };
+        validateVendorApi(vendor);
+        console.log(
+            '[VLIQ][GlassShader] moduleRoot=' + vendor.root +
+            ' shaderRoot=' + vendor.shaderRoot
+        );
+        if (!this._isolationAllows(1, 'vendor-settings-and-stylesheet')) {
+            this._enabled = true;
+            console.log('[VLIQ][GPU-Isolation] vendor import only complete');
+            return;
         }
         this._settings = createLiquidGlassSettings();
         this._ensureFullGlassOpticsProfile();
@@ -747,13 +765,16 @@ export class LiquidGlassIntegration {
         // login never flashes Liquid material before Frosted is ready.
         this._applyFrostedCrystalSettings();
 
+        // Publish the integration only after its first resource is acquired.
+        // A probe, rejected API, missing schema or failed logger owns nothing.
+        this._logger = new vendor.Logger(this._settings);
+        this._vendor = vendor;
         const externalRoot = activeUpstreamExtensionRoot();
         this._externalGlobalStack = Boolean(
             externalRoot &&
             externalRoot === this._vendor.root
         );
 
-        this._logger = new this._vendor.Logger(this._settings);
         if (!this._externalGlobalStack)
             this._vendor.setUtilsLogger(this._logger);
 
@@ -777,12 +798,13 @@ export class LiquidGlassIntegration {
         // The upstream extension styles panel dropdowns, not the actual
         // GNOME top bar. Attach the same upstream DashManager rendering
         // pipeline to Main.panel so the top panel itself receives glass.
-        this._setupTopPanelGlass();
+        if (this._isolationAllows(2, 'native-panel-glass'))
+            this._setupTopPanelGlass();
 
         // Orb is a VLIQ-owned surface. The upstream Liquid Glass extension
         // never knows about vliq-layer, so it must be attached even
         // when we reuse an already-active upstream renderer stack.
-        try {
+        if (this._isolationAllows(3, 'orb-glass')) try {
             this._orbGlassManager =
                 new OrbGlassManager({
                     vendor: this._vendor,
@@ -806,7 +828,7 @@ export class LiquidGlassIntegration {
             );
         }
 
-        try {
+        if (this._isolationAllows(4, 'spotlight-css')) try {
             this._spotlightGlassManager =
                 new SpotlightGlassManager();
             this._spotlightGlassManager.setup();
@@ -827,7 +849,7 @@ export class LiquidGlassIntegration {
         // Reuse the tested ShellCardSurface pipeline on demand, even when an
         // independently active upstream glass stack owns normal shell cards.
         // No preview is allocated until there is a real running window.
-        try {
+        if (this._isolationAllows(4, 'preview-glass')) try {
             this._previewGlassManager =
                 new ShellCardGlassManager({
                     vendor: this._vendor,
@@ -847,21 +869,22 @@ export class LiquidGlassIntegration {
 
         // Keep VLIQ-owned materials live-bound to the same shared appearance
         // controls in both standalone and upstream-stack modes.
-        this._setupSharedCardAppearanceSync();
+        if (this._isolationAllows(5, 'shared-appearance'))
+            this._setupSharedCardAppearanceSync();
 
         // Dash-to-Dock's extend-height setting is its panel-mode source of
         // truth. Track it independently from the glass renderer so panel mode
         // can intentionally use a premium non-glass surface.
-        await this._setupUbuntuDockBridge();
-        if (!this._enabled || generation !== this._enableGeneration)
-            return;
-        this._setupDashToDockModeWatch();
-        this._setupDockVerticalOffsetWatch();
-
-        if (this._dockIsPanelMode())
-            this._syncDockGlassPreferenceForPanelMode(true);
-
-        this._findNativeDashToDock();
+        if (this._isolationAllows(6, 'ubuntu-dock')) {
+            await this._setupUbuntuDockBridge();
+            if (!this._enabled || generation !== this._enableGeneration)
+                return;
+            this._setupDashToDockModeWatch();
+            this._setupDockVerticalOffsetWatch();
+            if (this._dockIsPanelMode())
+                this._syncDockGlassPreferenceForPanelMode(true);
+            this._findNativeDashToDock();
+        }
 
         if (this._externalGlobalStack) {
             console.warn(
@@ -873,9 +896,19 @@ export class LiquidGlassIntegration {
             return;
         }
 
-        this._setupDiagnostics();
+        if (this._isolationAllows(14, 'diagnostics')) {
+            this._setupDiagnostics();
+        }
 
+        const isolationStages = {
+            popupGlassManager: 7, shellCardGlassManager: 8,
+            appGridBackdropManager: 9, overviewCloseGlassManager: 10,
+            sharedAdaptiveTextManager: 11, nativeNotificationStyler: 12,
+            osdManager: 13,
+        };
         const start = (name, fn) => {
+            if (!this._isolationAllows(isolationStages[name] ?? 14, name))
+                return false;
             try {
                 fn();
                 this._managerHealth[name] = true;
@@ -969,7 +1002,8 @@ export class LiquidGlassIntegration {
         // nested cards also share PopupGlass' one clone-of-parent pipeline;
         // do not stack the legacy QuickSettingsManager renderer on top.
 
-        this._monitorsChangedId = Main.layoutManager.connect(
+        if (this._isolationAllows(14, 'monitor-watch'))
+            this._monitorsChangedId = Main.layoutManager.connect(
             'monitors-changed',
             () => {
                 this._scheduleNativeDashRescan();
@@ -988,7 +1022,8 @@ export class LiquidGlassIntegration {
             }
         );
 
-        if (this._nativeDashEntries.length === 0) {
+        if (this._isolationAllows(6, 'dock-retry') &&
+            this._nativeDashEntries.length === 0) {
             this._dashTimeoutId = GLib.timeout_add(
                 GLib.PRIORITY_DEFAULT,
                 2000,
@@ -1011,6 +1046,9 @@ export class LiquidGlassIntegration {
 
         this._installDebugState();
         this._watchShaderHealth();
+        if (this._isolationStage >= 0)
+            console.log('[VLIQ][GPU-Isolation] activation complete stage=' +
+                this._isolationStage);
     }
 
     _ensureFullGlassOpticsProfile() {
@@ -4461,29 +4499,20 @@ export class LiquidGlassIntegration {
                 walk(child);
         };
 
-        // Ubuntu Dock inherits Dash-to-Dock's actor structure: the real
-        // .dash-background is a sibling of #dashtodockDashContainer, not a
-        // child of it. Walk upward through the local dock subtree and search
-        // each common ancestor, rather than scanning the whole Shell.
-        let cursor = container;
-        let depth = 0;
-
-        while (cursor && depth++ < 6 && !found) {
-            walk(cursor);
-
-            const name = cursor.get_name?.() ?? '';
-            if (
-                found ||
-                name === 'dash' ||
-                name === 'dashtodockContainer'
-            ) {
-                break;
-            }
-
-            cursor = cursor.get_parent?.() ?? null;
-        }
-
+        // The Overview also contains a "dash" with a .dash-background.
+        // Only the dedicated Dock chrome proves these actors belong together.
+        const root = this._dockChromeForContainer(container);
+        if (root)
+            walk(root);
         return found;
+    }
+
+    _dockChromeForContainer(container) {
+        const host = Main.layoutManager.uiGroup;
+        let root = container;
+        while (root && root !== host && root.get_parent?.() !== host)
+            root = root.get_parent?.();
+        return root?.get_name?.() === 'dashtodockContainer' ? root : null;
     }
 
     _removeDockPanelBlur(actor) {
@@ -4504,11 +4533,11 @@ export class LiquidGlassIntegration {
         if (!entry || !source || !uiGroup || !this._vendor)
             return false;
 
-        let root = entry.container;
-        while (root && root.get_parent?.() !== uiGroup)
-            root = root.get_parent?.() ?? null;
-        if (!root)
+        const root = this._dockChromeForContainer(entry.container);
+        if (!root?.contains(source)) {
+            this._removePanelBackdrop(entry);
             return false;
+        }
 
         if (
             entry.panelBackdropActor &&
@@ -4560,10 +4589,16 @@ export class LiquidGlassIntegration {
     _syncPanelBackdropGeometry(entry) {
         const surface = entry?.panelLiquidSurface;
         const source = entry?.panelBackdropSource;
-        if (!surface || !source || !this._dockIsPanelMode())
+        if (!surface || !source)
             return;
 
         try {
+            const root = entry.panelBackdropRoot;
+            if (!this._dockIsPanelMode() || root?.get_parent() !== Main.layoutManager.uiGroup ||
+                !root.contains(source) || !root.contains(entry.container)) {
+                this._removePanelBackdrop(entry);
+                return;
+            }
             // Bottom Taskbar owns the only visible strip in Bottom mode.
             // A detached or hidden Dock also has no geometry to capture.
             if (this.ownsBottomTaskbarChrome() ||
@@ -4720,20 +4755,37 @@ export class LiquidGlassIntegration {
     }
 
     _disconnectDockPanelBackgroundWatcher(entry) {
-        if (
-            entry?.panelBackgroundActor &&
-            entry.panelBackgroundStyleId
-        ) {
-            try {
-                entry.panelBackgroundActor.disconnect(
-                    entry.panelBackgroundStyleId
-                );
-            } catch {}
+        if (!entry)
+            return;
+        const actor = entry.panelBackgroundActor;
+        for (const id of [entry.panelBackgroundStyleId, entry.panelBackgroundDestroyId]) {
+            if (actor && id) {
+                try { actor.disconnect(id); } catch {}
+            }
         }
+        entry.panelBackgroundStyleId = 0;
+        entry.panelBackgroundDestroyId = 0;
+        entry.panelBackgroundStyleGuard = false;
+    }
 
-        if (entry) {
-            entry.panelBackgroundStyleId = 0;
-            entry.panelBackgroundStyleGuard = false;
+    _releaseDockPanelBackground(entry) {
+        const actor = entry.panelBackgroundActor;
+        const paintActive = entry.panelPaintActive;
+        const originalStyle = entry.panelBackgroundOriginalStyle;
+        this._disconnectDockPanelBackgroundWatcher(entry);
+        entry.panelBackgroundActor = null;
+        entry.panelBackgroundOriginalStyle = null;
+        entry.panelPaintActive = false;
+        this._removePanelBackdrop(entry);
+        if (!actor)
+            return;
+        this._removeDockPanelBlur(actor);
+        for (const marker of [DOCK_PANEL_READY_CLASS, DOCK_PANEL_BACKGROUND_CLASS,
+            DOCK_GLASS_BACKGROUND_CLASS]) {
+            try { actor.remove_style_class_name?.(marker); } catch {}
+        }
+        if (paintActive) {
+            try { actor.set_style?.(originalStyle ?? null); } catch {}
         }
     }
 
@@ -4779,51 +4831,13 @@ export class LiquidGlassIntegration {
             this._findDockPanelBackground(
                 entry.container
             );
-        if (!actor)
-            return null;
-
         if (actor === entry.panelBackgroundActor)
             return actor;
 
-        const previous =
-            entry.panelBackgroundActor;
-
-        if (previous) {
-            this._removePanelBackdrop(entry);
-            this._removeDockPanelBlur(previous);
-            this._disconnectDockPanelBackgroundWatcher(
-                entry
-            );
-
-            // A Dash-to-Dock theme/mode rebuild can replace the real
-            // .dash-background actor while the old actor is still paintable
-            // for a frame. Remove every VLIQ-owned paint marker from the old
-            // actor and restore its captured inline style before following the
-            // replacement. Otherwise rapid panel/dock switching can leave a
-            // stale translucent or fully transparent strip behind.
-            try {
-                previous.remove_style_class_name?.(
-                    DOCK_PANEL_BACKGROUND_CLASS
-                );
-            } catch {}
-            try {
-                previous.remove_style_class_name?.(
-                    DOCK_GLASS_BACKGROUND_CLASS
-                );
-            } catch {}
-
-            if (entry.panelPaintActive) {
-                entry.panelBackgroundStyleGuard = true;
-                try {
-                    previous.set_style?.(
-                        entry.panelBackgroundOriginalStyle ?? null
-                    );
-                } catch {}
-                finally {
-                    entry.panelBackgroundStyleGuard = false;
-                }
-            }
-        }
+        if (entry.panelBackgroundActor)
+            this._releaseDockPanelBackground(entry);
+        if (!actor)
+            return null;
 
         entry.panelBackgroundActor = actor;
         entry.panelBackgroundOriginalStyle =
@@ -4834,6 +4848,18 @@ export class LiquidGlassIntegration {
         entry.panelBackgroundStyleGuard = false;
 
         try {
+            entry.panelBackgroundDestroyId = actor.connect('destroy', () => {
+                // The actor's signals die with it. Drop the reference before
+                // removing the surface so readiness updates cannot restyle it.
+                if (entry.panelBackgroundActor !== actor)
+                    return;
+                entry.panelBackgroundActor = null;
+                entry.panelBackgroundStyleId = 0;
+                entry.panelBackgroundDestroyId = 0;
+                entry.panelBackgroundOriginalStyle = null;
+                entry.panelPaintActive = false;
+                this._removePanelBackdrop(entry);
+            });
             entry.panelBackgroundStyleId =
                 actor.connect(
                     'notify::style',
@@ -5486,6 +5512,7 @@ export class LiquidGlassIntegration {
                     panelBackgroundActor: null,
                     panelBackgroundOriginalStyle: null,
                     panelBackgroundStyleId: 0,
+                    panelBackgroundDestroyId: 0,
                     panelBackgroundStyleGuard: false,
                     panelPaintActive: false,
                     panelBackdropActor: null,
@@ -5580,20 +5607,8 @@ export class LiquidGlassIntegration {
         entry.nativeFixedSettleKey = '';
         entry.nativeFixedSettleFrames = 0;
 
-        this._removePanelBackdrop(entry);
-        this._disconnectDockPanelBackgroundWatcher(
-            entry
-        );
-
+        this._releaseDockPanelBackground(entry);
         this._cleanupNativeDashManager(entry);
-        this._syncDockGlassBackgroundClass(
-            entry,
-            false
-        );
-        this._applyDockPanelPaint(
-            entry,
-            false
-        );
         this._setDockPanelModeClass(
             entry.container,
             false
@@ -5864,10 +5879,11 @@ export class LiquidGlassIntegration {
 
     disable() {
         this._enableGeneration = (this._enableGeneration ?? 0) + 1;
-        if (!this._enabled && !this._vendor)
-            return;
-
         this._enabled = false;
+        if (!this._vendor) {
+            this._settings = null;
+            return;
+        }
         this._stopShaderHealthWatch();
 
         if (this._monitorsChangedId) {

@@ -1002,7 +1002,8 @@ export class BottomTaskbar {
         const cached = this._dockRootCache.get(container);
         if (cached &&
             cached.parent === directParent &&
-            cached.root.get_parent?.() === host)
+            cached.root.get_parent?.() === host &&
+            cached.root.contains(container))
             return cached.root;
         this._dockRootCache.delete(container);
 
@@ -1015,7 +1016,10 @@ export class BottomTaskbar {
         while (root && root.get_parent?.() !== host && depth++ < 12)
             root = root.get_parent?.() ?? null;
 
-        if (!root || root.get_parent?.() !== host)
+        // A temporary Shell/Overview parent can contain windows as well as
+        // the Dock. Only Dash-to-Dock's own chrome actor can be concealed.
+        if (root?.get_name?.() !== 'dashtodockContainer' ||
+            root.get_parent?.() !== host)
             return null;
         const panelBox = this._layout?.panelBox;
         if (root === panelBox || root === this._panel ||

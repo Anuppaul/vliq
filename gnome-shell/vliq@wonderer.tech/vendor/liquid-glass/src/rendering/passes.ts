@@ -82,6 +82,8 @@ export class RenderPasses {
     parentNode: any, targetFbo: any, pipeline: Cogl.Pipeline,
     destW: number, destH: number, uv: number[]
   ): void {
+    if (![destW, destH].every(v => Number.isFinite(v) && v >= 1) ||
+        uv.length !== 4 || !uv.every(Number.isFinite)) return;
     (targetFbo as unknown as Cogl.Framebuffer).orthographic(0, 0, destW, destH, -1, 1);
 
     const layerNode = Clutter.LayerNode.new_to_framebuffer(targetFbo, pipeline);
@@ -113,6 +115,10 @@ export class RenderPasses {
   composite(
     parentNode: any, pipeline: Cogl.Pipeline, dest: number[], layer0UV: number[], layer1UV: number[]
   ): void {
+    if (dest.length !== 4 || !dest.every(Number.isFinite) ||
+        dest[2] <= dest[0] || dest[3] <= dest[1] ||
+        layer0UV.length !== 4 || layer1UV.length !== 4 ||
+        !layer0UV.every(Number.isFinite) || !layer1UV.every(Number.isFinite)) return;
     if (layer0UV[0] !== layer1UV[0] || layer0UV[1] !== layer1UV[1] ||
       layer0UV[2] !== layer1UV[2] || layer0UV[3] !== layer1UV[3]) {
       // Should be unreachable: the crop pass exists precisely so the two
