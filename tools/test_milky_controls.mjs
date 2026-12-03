@@ -39,10 +39,10 @@ assert.equal(funcs.buildMilkyAppearanceCss({milky:false}),'');
 // Old optional upstream vendor uniforms stay neutral. No Liquid or Frosted
 // tuning may be altered by selecting the native fixed Milky card.
 const a=dock.indexOf('    _applyFrostedCrystalSettings() {');
-const b=dock.indexOf('\n    async enable() {',a);
+const b=dock.indexOf('\n    }\n',a);
 assert.ok(a>=0&&b>a);
 const bridge=new Function('clampNumber',
-    'return ({'+dock.slice(a,b)+'})._applyFrostedCrystalSettings;')(
+    'return ({'+dock.slice(a,b + '\n    }'.length)+'})._applyFrostedCrystalSettings;')(
     (v,lo,hi)=>Math.max(lo,Math.min(hi,v)));
 const values=new Map([
     ['vliq-frost-amount',.8],['vliq-frost-grain',.62],

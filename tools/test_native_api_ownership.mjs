@@ -105,4 +105,71 @@ resolve({dockManager:{allDocks:[native]}});
 await stale;
 assert.equal(manager._ubuntuDockModule,null);
 assert.equal(manager._nativeDockForContainer(container),null);
-console.log('Native API ownership: detachable relayout, descriptor restore, Date Menu rollback and stale Dock manager PASS.');
+
+// Dock rebuilds can temporarily leave the icon container outside the named
+// Dock. Searching the surrounding Shell tree can select another monitor or
+// the Overview's background, which must never be styled as the native Dock.
+const Background = new Function('Main', 'DOCK_PANEL_READY_CLASS', 'DOCK_PANEL_BACKGROUND_CLASS',
+    'DOCK_GLASS_BACKGROUND_CLASS', 'return class Background {\n' +
+    section(dock, '_findDockPanelBackground(container)', '_removeDockPanelBlur(actor)') +
+    '\n' + section(dock, '_disconnectDockPanelBackgroundWatcher(entry)', '_applyDockPanelPaint(entry, enabled)') +
+    '\n}')(Main, 'ready', 'panel', 'glass');
+function actor(name, parent = null, styleClass = '') {
+    const node = {children: [], get_name: () => name, get_parent: () => parent,
+        get_style_class_name: () => styleClass, get_children() { return this.children; }};
+    parent?.children.push(node);
+    return node;
+}
+const shellGroup = actor('uiGroup');
+Main.layoutManager = {uiGroup: shellGroup};
+actor('other-dock-background', shellGroup, 'dash-background');
+const movingContainer = actor('dashtodockDashContainer', shellGroup);
+const backgrounds = new Background();
+assert.equal(backgrounds._findDockPanelBackground(movingContainer), null,
+    'a transitional Dock container must not select a foreign background');
+const overviewDash = actor('dash', shellGroup);
+actor('overview-background', overviewDash, 'dash-background');
+assert.equal(backgrounds._findDockPanelBackground(actor('dashtodockDashContainer', overviewDash)), null,
+    'the Overview dash does not own a native Dock background');
+const dockRoot = actor('dashtodockContainer', shellGroup);
+const dash = actor('dash', dockRoot);
+const bg = actor('background', dash, 'dash-background');
+const icons = actor('dashtodockDashContainer', dash);
+assert.equal(backgrounds._findDockPanelBackground(icons), bg);
+const handlers = new Map();
+let sequence = 0;
+bg.connect = (name, fn) => { handlers.set(++sequence, {name, fn}); return sequence; };
+bg.disconnect = id => { assert.ok(handlers.delete(id)); };
+const entry = {container: icons};
+let removed = 0;
+backgrounds._removePanelBackdrop = () => removed++;
+assert.equal(backgrounds._watchDockPanelBackground(entry), bg);
+const destroyed = [...handlers.values()].find(signal => signal.name === 'destroy');
+assert.ok(destroyed, 'release observers and capture when the Dock background is destroyed');
+destroyed.fn();
+assert.equal(entry.panelBackgroundActor, null);
+assert.equal(removed, 1);
+bg.disconnect = () => assert.fail('attempted to disconnect from a disposed widget');
+backgrounds._disconnectDockPanelBackgroundWatcher(entry);
+
+// Release a live widget on subtree loss. This restores its original style
+// and removes both observers while the actor is still valid.
+const liveBg = actor('replacement', dash, 'dash-background');
+dash.children = [liveBg, icons];
+const liveHandlers = new Set();
+liveBg.connect = () => { liveHandlers.add(++sequence); return sequence; };
+liveBg.disconnect = id => assert.ok(liveHandlers.delete(id));
+liveBg.get_style = () => 'native';
+liveBg.set_style = style => { liveBg.style = style; };
+const markers = new Set(['panel', 'glass', 'ready']);
+liveBg.remove_style_class_name = marker => markers.delete(marker);
+backgrounds._removeDockPanelBlur = () => {};
+assert.equal(backgrounds._watchDockPanelBackground(entry), liveBg);
+entry.panelPaintActive = true;
+entry.container = movingContainer;
+assert.equal(backgrounds._watchDockPanelBackground(entry), null);
+assert.equal(entry.panelBackgroundActor, null);
+assert.equal(liveHandlers.size, 0);
+assert.equal(liveBg.style, 'native');
+assert.equal(markers.size, 0);
+console.log('Native API ownership: panel relayout, Date Menu rollback, Dock lifetime and background restoration PASS.');

@@ -193,14 +193,18 @@ export class OverviewCloseGlassManager {
             this._stopTreeWatch();
         };
 
+        let watchedButton = null;
         const sync = () => {
-            const appGridActive =
-                Boolean(
-                    Main.overview
-                        ?.dash
-                        ?.showAppsButton
-                        ?.checked
-                );
+            const button = Main.overview?.dash?.showAppsButton ?? null;
+            if (button !== watchedButton) {
+                watchedButton?.disconnectObject?.(this._root);
+                watchedButton = button;
+                // Ubuntu Dock can replace this native actor while the
+                // manager stays enabled. Shell tracks both actor lifetimes.
+                button?.connectObject?.('notify::checked', sync,
+                    'destroy', () => { watchedButton = null; }, this._root);
+            }
+            const appGridActive = Boolean(button?.checked);
             const searchActive =
                 Boolean(
                     Main.overview
@@ -243,22 +247,6 @@ export class OverviewCloseGlassManager {
         } catch {
             // Overview lifecycle signals vary slightly across Shell builds.
         }
-
-        try {
-            const showAppsButton =
-                Main.overview
-                    ?.dash
-                    ?.showAppsButton;
-            if (showAppsButton) {
-                this._overviewSignals.push({
-                    object: showAppsButton,
-                    id: showAppsButton.connect(
-                        'notify::checked',
-                        sync
-                    ),
-                });
-            }
-        } catch {}
 
         try {
             const searchController =

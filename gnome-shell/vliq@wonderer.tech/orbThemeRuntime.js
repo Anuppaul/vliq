@@ -496,7 +496,12 @@ export default class VLIQRuntime extends Extension {
             snapshot('before-handoff');
             // Control 15: test the exact vendor import path without retiring
             // the known-good native renderer or changing any scene actors.
-            if (isolation === 15 && old instanceof NativeCssIntegration) {
+            if (isolation === 15) {
+                if (!(old instanceof NativeCssIntegration)) {
+                    this._publishRendererStatus(
+                        'GPU control skipped: select Native CSS before the import-only test');
+                    return;
+                }
                 try {
                     await loadLiquidGlassVendorModules(this._settings);
                     if (current()) {
@@ -590,6 +595,10 @@ export default class VLIQRuntime extends Extension {
                     }
                     if (startupFailure)
                         throw new Error(startupFailure);
+                    if (isolation === 0)
+                        status = 'GPU diagnostic stage 0: vendor import only';
+                    else if (isolation > 0 && isolation <= 14)
+                        status = 'GPU diagnostic stage ' + isolation + ': cumulative activation';
                 }
             } catch (error) {
                 releaseCandidate();

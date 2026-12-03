@@ -51,6 +51,12 @@ class Actor {
     }
     get_children() {return this.children;}
     get_parent() {return this.parent;}
+    get_name() {return this.name ?? null;}
+    contains(actor) {
+        for (let cursor = actor; cursor; cursor = cursor.get_parent?.())
+            if (cursor === this) return true;
+        return false;
+    }
     get_position() {return [this.x ?? 0, this.y ?? 0];}
     set_position(x, y) {this.x = x; this.y = y;}
     hide() {
@@ -178,7 +184,7 @@ const dockGlass = new Actor();
 const uiGroup = new Actor();
 layout.uiGroup = uiGroup;
 uiGroup.add_child(panelBox);
-const nativeDockRoot = new Actor();
+const nativeDockRoot = new Actor({name: 'dashtodockContainer'});
 uiGroup.add_child(nativeDockRoot);
 nativeDockRoot.add_child(dock);
 const nativeBlackPill = new Actor({style_class: 'dash-background'});
@@ -244,6 +250,20 @@ assert.equal(taskbar.ownsChrome(), true,
     'single-paint owner remains active independently of geometry');
 assert.equal(taskbar._dockRootCache.get(dock)?.root, nativeDockRoot,
     'native Dock root is cached for stage-frame concealment');
+// During a Shell reparent a matching icon container can be under a
+// shared chrome group. Concealing that ancestor would hide all its siblings.
+const desktopGroup = new Actor();
+const unrelatedWindow = new Actor();
+const movingIcons = new Actor({name: 'dashtodockDashContainer'});
+uiGroup.add_child(desktopGroup);
+desktopGroup.add_child(unrelatedWindow);
+desktopGroup.add_child(movingIcons);
+dockEntries.push({container: movingIcons});
+stage.tick();
+assert.equal(desktopGroup.visible, true, 'shared desktop group stays mapped');
+assert.equal(desktopGroup.opacity, 255);
+assert.equal(taskbar._dockVisibilityWatchers.has(desktopGroup), false);
+dockEntries.pop();
 // The normal paint-frame path must not re-walk every Dock ancestor or
 // rescan every menu. These are source-level work counters, not FPS claims.
 let arrowScans = 0;
@@ -957,6 +977,10 @@ const oldDockGlass = {
 };
 const nativeBackdropEntry = {
     panelLiquidSurface: oldDockGlass,
+    panelBackdropRoot: {
+        get_parent: () => nativeLayout.uiGroup,
+        contains: () => true,
+    },
     panelBackdropSource: {
         get_transformed_position() {
             panelTransformReads++;
@@ -1026,6 +1050,14 @@ nativeBackdropEntry.panelBackdropSource.mapped = true;
 drawNativeBackdrop.call(nativeDockContext, nativeBackdropEntry);
 assert.equal(oldGlassDraws, 5,
     'the remapped Dock restores glass on the first frame');
+
+// A native Dock subtree may move while both its background and container
+// still report the same stage and valid screen-space bounds.
+nativeBackdropEntry.panelBackdropRoot.contains = () => false;
+nativeDockContext._removePanelBackdrop = entry => { entry.panelLiquidSurface = null; };
+drawNativeBackdrop.call(nativeDockContext, nativeBackdropEntry);
+assert.equal(nativeBackdropEntry.panelLiquidSurface, null,
+    'release the independent stage surface on loss of source ownership');
 
 // The Ubuntu Dock panel-background style watcher must NOT resurrect
 // native paint while Bottom owns the panel, even if Ubuntu Panel Mode

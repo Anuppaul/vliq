@@ -16,9 +16,9 @@ const vendorSchema = await file(
 );
 const prefs = await file('prefs.js');
 const begin = integration.indexOf('    _applyFrostedCrystalSettings() {');
-const end = integration.indexOf('\n    async enable() {', begin);
+const end = integration.indexOf('\n    }\n', begin);
 assert.ok(begin >= 0 && end > begin);
-const method = integration.slice(begin, end);
+const method = integration.slice(begin, end + '\n    }'.length);
 const bridge = new Function('clampNumber',
     'return ({' + method + '});')(
         (value, min, max) => Math.max(min, Math.min(max, value))
