@@ -469,7 +469,13 @@ export default class VLIQRuntime extends Extension {
                     const state = actor => actor ? {
                         visible: actor.visible, mapped: actor.mapped,
                         opacity: actor.opacity,
-                        effects: actor.get_effects?.().length ?? null,
+                        effects: (actor.get_effects?.() ?? []).map(effect => ({
+                            name: effect.get_name?.() ?? null,
+                            type: effect.constructor?.name ?? null,
+                            enabled: effect.get_enabled?.() ?? null,
+                            brightnessOwned: effect === this._quickBrightnessManager?._effect,
+                            grayscaleOwned: effect === this._displayColorManager?._effect,
+                        })),
                     } : null;
                     console.log('[VLIQ][GPU-Control] stage=' + isolation +
                         ' phase=' + phase + ' ' + JSON.stringify({
@@ -515,6 +521,14 @@ export default class VLIQRuntime extends Extension {
             if (!current())
                 return;
             snapshot('after-retire');
+            if (isolation === 17) {
+                await loadLiquidGlassVendorModules(this._settings);
+                if (!current()) return;
+                this._syncOrbTaskbarMode();
+                snapshot('combined-control');
+                this._publishRendererStatus('GPU control: combined complete');
+                return;
+            }
             // Control 16: reproduce the stage-0 teardown and Orb layout
             // update without constructing or importing the optical backend.
             if (isolation === 16) {
@@ -619,9 +633,11 @@ export default class VLIQRuntime extends Extension {
             if (!current())
                 return;
             this._publishRendererStatus(status);
+            snapshot('before-orb-sync');
             try { this._syncOrbTaskbarMode(); } catch (error) {
                 console.warn('[VLIQ][Renderer] Orb layout sync: ' + error);
             }
+            snapshot('after-orb-sync');
         };
 
         const pending = this._rendererSwitchPromise ?? Promise.resolve();

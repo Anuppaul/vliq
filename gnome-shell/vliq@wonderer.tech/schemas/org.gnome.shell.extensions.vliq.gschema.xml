@@ -229,7 +229,7 @@
          material when automatic fallback becomes necessary. -->
     <key name="gpu-isolation-stage" type="i">
       <default>-1</default>
-      <range min="-1" max="16"/>
+      <range min="-1" max="17"/>
       <summary>Experimental GPU diagnostic activation boundary</summary>
       <description>-1 enables the complete renderer; 0 through 14 are cumulative diagnostic stages; 15 imports with native layout retained; 16 tears down without vendor import. Changes take effect at the next backend activation.</description>
     </key>

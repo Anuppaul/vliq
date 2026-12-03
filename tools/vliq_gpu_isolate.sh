@@ -7,9 +7,9 @@ gs() { gsettings --schemadir "$schema_dir" "$@" ; }
 [[ -f "$schema_dir/gschemas.compiled" ]] || { echo "Install the diagnostic branch first." >&2; exit 1; }
 gs get "$schema" gpu-isolation-stage >/dev/null
 stages=("$@")
-if (( ${#stages[@]} == 0 )); then stages=(15 16); fi
+if (( ${#stages[@]} == 0 )); then stages=(17 0); fi
 for stage in "${stages[@]}"; do
-    [[ "$stage" =~ ^([0-9]|1[0-6])$ ]] || { echo "Invalid stage: $stage" >&2; exit 2; }
+    [[ "$stage" =~ ^([0-9]|1[0-7])$ ]] || { echo "Invalid stage: $stage" >&2; exit 2; }
 done
 log="$HOME/vliq-gpu-isolation-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$log"
@@ -35,7 +35,7 @@ for stage in "${stages[@]}"; do
     read -r -p "Stage $stage: did the entire desktop become one colour? [y/n/u] " answer
     printf '%s\t%s\n' "$stage" "$answer" | tee -a "$log/results.tsv"
     case "$answer" in
-        y|Y|yes|YES) [[ "$stage" == 15 || "$stage" == 16 ]] || break;;
+        y|Y|yes|YES) [[ "$stage" == 15 || "$stage" == 16 || "$stage" == 17 ]] || break;;
         n|N|no|NO) ;;
         *) break;;
     esac
