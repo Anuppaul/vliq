@@ -96,6 +96,9 @@ class ShellCardSurface {
         });
         material.set_no_layout?.(true);
         material.set_clip_to_allocation(true);
+        material.set_size(1, 1);
+        material.set_opacity(0);
+        material.hide();
 
         const sceneRoot = new this._vendor.UnpickableActor({
             name: 'vliq-shell-card-live-scene',
@@ -365,7 +368,7 @@ class ShellCardSurface {
         }
 
         const transientAllocation =
-            !Number.isFinite(w) || !Number.isFinite(h) ||
+            ![w, h, x, y, opacity].every(Number.isFinite) ||
             w <= 1 || h <= 1;
         if (transientAllocation || opacity <= 0) {
             // Mutter may temporarily publish an empty allocation between
@@ -411,6 +414,13 @@ class ShellCardSurface {
             const scaleY = this._target.scale_y ?? 1;
             const [pivotX, pivotY] =
                 this._target.get_pivot_point?.() ?? [0.5, 0.5];
+            const tx = this._target.translation_x ?? 0;
+            const ty = this._target.translation_y ?? 0;
+            if (![scaleX, scaleY, pivotX, pivotY, tx, ty].every(Number.isFinite) ||
+                scaleX <= 0 || scaleY <= 0) {
+                this._material.opacity = 0;
+                return;
+            }
             const materialW =
                 w + this._opticalMargin * 2;
             const materialH =
@@ -440,8 +450,8 @@ class ShellCardSurface {
             }
             this._vendor.setTranslationIfChanged(
                 this._material,
-                this._target.translation_x ?? 0,
-                this._target.translation_y ?? 0
+                tx,
+                ty
             );
             if (this._material.opacity !== opacity)
                 this._material.opacity = opacity;
@@ -471,7 +481,6 @@ class ShellCardSurface {
     _syncSceneLayers() {
         const material = this._material;
         const sceneRoot = this._sceneRoot;
-        const sceneManager = this._ensureSceneManager();
         if (
             this._destroyed ||
             !material ||
@@ -481,24 +490,29 @@ class ShellCardSurface {
             return;
         }
 
+        const [w, h] = material.get_size?.() ?? [0, 0];
+        const [absX, absY] =
+            material.get_transformed_position?.() ?? [NaN, NaN];
+        const [tw, th] =
+            material.get_transformed_size?.() ?? [NaN, NaN];
+        const stageW = global.stage.width;
+        const stageH = global.stage.height;
+        if (![w, h, absX, absY, tw, th, stageW, stageH].every(Number.isFinite) ||
+            w <= 1 || h <= 1 || tw <= 1 || th <= 1 ||
+            stageW <= 1 || stageH <= 1) {
+            material.opacity = 0;
+            return;
+        }
+        const sceneManager = this._ensureSceneManager();
         if (!sceneManager)
             return;
-
-        const [w, h] = material.get_size?.() ?? [0, 0];
-        if (w <= 1 || h <= 1)
-            return;
-
-        const [absX, absY] =
-            material.get_transformed_position?.() ?? [0, 0];
-        const [tw, th] =
-            material.get_transformed_size?.() ?? [w, h];
         const sx = Math.max(tw / w, .001);
         const sy = Math.max(th / h, .001);
 
         this._vendor.setSizeIfChanged(
             sceneRoot,
-            global.stage.width,
-            global.stage.height
+            stageW,
+            stageH
         );
         const invScaleX = 1 / sx;
         const invScaleY = 1 / sy;
@@ -575,7 +589,7 @@ class ShellCardSurface {
         }
 
         const [w, h] = material.get_size?.() ?? [0, 0];
-        if (w <= 1 || h <= 1)
+        if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 1 || h <= 1)
             return;
 
         // Geometry uniforms are local to the card's own capture, so a
