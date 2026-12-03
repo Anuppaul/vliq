@@ -11,7 +11,6 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 
 import {collectOrbApps} from './apps.js';
 import {BottomTaskbarPreview} from './bottomTaskbarPreview.js';
-import {LiquidGlassIntegration} from './liquidGlassDock.js';
 import {NativeCssIntegration} from './nativeCssIntegration.js';
 import {SearchSurfaceManager} from './searchSurface.js';
 import {SpotlightSearchController} from './spotlightSearch.js';
@@ -468,24 +467,14 @@ export default class VLIQRuntime extends Extension {
             if (!current())
                 return;
 
+            // Experimental Native Material V2: both choices use native
+            // actors only. Old saved "auto" now selects GNOME's own blur.
             const requested = this._settings?.get_string?.('renderer-backend') ?? 'auto';
-            const cssOnly = requested === 'native-css' ||
-                Boolean(this._rendererFailureReason);
+            const nativeBlur = requested !== 'native-css';
             let candidate = null;
-            let gpu = null;
-            let startupFailure = '';
-            let status = cssOnly
-                ? (requested === 'native-css'
-                    ? 'Native CSS (selected; no VLIQ shaders)'
-                    : 'Native CSS (shader unavailable: ' +
-                        this._rendererFailureReason + ')')
-                : 'Auto: Liquid/Frosted GPU renderer';
-            const start = async backend => {
-                candidate = backend;
-                this._startingBackend = backend;
-                await backend.enable();
-                return current() && this._startingBackend === backend;
-            };
+            let status = nativeBlur
+                ? 'Native Material V2 (GNOME blur; no custom shaders)'
+                : 'Native CSS (selected; no VLIQ shaders)';
             const releaseCandidate = () => {
                 const owned = candidate;
                 candidate = null;
@@ -493,55 +482,19 @@ export default class VLIQRuntime extends Extension {
                     this._startingBackend = null;
                     retire(owned);
                 }
-                // Otherwise the superseding request or disable() already
-                // retired it. Never clean another generation's resources.
             };
             try {
-                if (cssOnly) {
-                    if (!await start(new NativeCssIntegration({vliqSettings: this._settings}))) {
-                        releaseCandidate();
-                        return;
-                    }
-                } else {
-                    gpu = new LiquidGlassIntegration({
-                        vliqSettings: this._settings,
-                        onRendererFailure: error => {
-                            if (!current() || !gpu)
-                                return;
-                            if (this._startingBackend === gpu)
-                                startupFailure = String(error);
-                            else if (this._liquidGlassIntegration === gpu)
-                                void this._switchRendererBackend(String(error));
-                        },
-                    });
-                    if (!await start(gpu)) {
-                        releaseCandidate();
-                        return;
-                    }
-                    if (startupFailure)
-                        throw new Error(startupFailure);
-                }
+                candidate = new NativeCssIntegration({
+                    vliqSettings: this._settings, nativeBlur,
+                });
+                this._startingBackend = candidate;
+                await candidate.enable();
             } catch (error) {
                 releaseCandidate();
                 if (!current())
                     return;
-                console.warn('[VLIQ][Renderer] startup: ' + error);
-                if (cssOnly) {
-                    status = 'Native CSS unavailable: ' + String(error);
-                } else {
-                    try {
-                        if (!await start(new NativeCssIntegration({vliqSettings: this._settings}))) {
-                            releaseCandidate();
-                            return;
-                        }
-                        status = startupFailure
-                            ? 'Native CSS (shader unavailable: ' + startupFailure + ')'
-                            : 'Native CSS (GPU renderer startup failed)';
-                    } catch (fallbackError) {
-                        releaseCandidate();
-                        status = 'Renderer unavailable: ' + String(fallbackError);
-                    }
-                }
+                console.warn('[VLIQ][Renderer] native startup: ' + error);
+                status = 'Native renderer unavailable: ' + String(error);
             }
             if (!current()) {
                 releaseCandidate();

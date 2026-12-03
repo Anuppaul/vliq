@@ -59,6 +59,7 @@ jobs:
             tools/test_quick_first_click.mjs \
             tools/test_quick_brightness.mjs \
             tools/test_native_css_renderer.mjs \
+            tools/test_native_material_v2.mjs \
             tools/test_native_milky_controls.mjs \
             tools/test_milky_actor_paint.mjs \
             tools/test_milky_fixed_roles.mjs \

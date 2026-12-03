@@ -3086,3 +3086,191 @@
 .vliq-global-milky .vliq-running-dot {
     background-color: #32343b !important;
 }
+
+/* Native Material V2: bounded paint owners only; no stage or fullscreen fills. */
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-three-islands #panelLeft.vliq-panel-island,
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-three-islands #panelCenter.vliq-panel-island,
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-three-islands #panelRight.vliq-panel-island,
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-liquid-top-panel.vliq-full-header,
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-liquid-top-panel.vliq-bottom-taskbar,
+.vliq-native-css.vliq-native-material-liquid .popup-menu-content,
+.vliq-native-css.vliq-native-material-liquid .quick-toggle-menu,
+.vliq-native-css.vliq-native-material-liquid .modal-dialog,
+.vliq-native-css.vliq-native-material-liquid .notification-banner,
+.vliq-native-css.vliq-native-material-liquid .message-banner,
+.vliq-native-css.vliq-native-material-liquid .switcher-list,
+.vliq-native-css.vliq-native-material-liquid .workspace-switcher,
+.vliq-native-css.vliq-native-material-liquid .osd-window,
+.vliq-native-css.vliq-native-material-liquid .dash-background,
+.vliq-native-css.vliq-native-material-liquid .vliq-orb-face-v2,
+.vliq-native-css.vliq-native-material-liquid .vliq-app-preview-card,
+.vliq-native-css.vliq-native-material-liquid .vliq-taskbar-window-previews,
+.vliq-native-css.vliq-native-material-liquid .vliq-spotlight-card .search-entry,
+.vliq-native-css.vliq-native-material-liquid .vliq-spotlight-results {
+    background-color: rgba(236,244,255,0.84) !important;
+    background-image: none !important;
+    border-color: rgba(255,255,255,0.66) !important;
+    color: #32343b !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.66), 0 4px 12px rgba(0,0,0,0.18) !important;
+}
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark #panel.vliq-three-islands #panelLeft.vliq-panel-island,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark #panel.vliq-three-islands #panelCenter.vliq-panel-island,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark #panel.vliq-three-islands #panelRight.vliq-panel-island,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-full-header,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .popup-menu-content,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .quick-toggle-menu,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .modal-dialog,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .notification-banner,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .message-banner,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .switcher-list,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .workspace-switcher,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .osd-window,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .dash-background,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .vliq-orb-face-v2,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .vliq-app-preview-card,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .vliq-taskbar-window-previews,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .vliq-spotlight-card .search-entry,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .vliq-spotlight-results {
+    background-color: rgba(25,32,45,0.86) !important;
+    border-color: rgba(255,255,255,0.18) !important;
+    color: #F9F6F2 !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.20), 0 4px 12px rgba(0,0,0,0.24) !important;
+}
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-three-islands #panelLeft.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-three-islands #panelCenter.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-three-islands #panelRight.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-liquid-top-panel.vliq-full-header.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .popup-menu-content.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .quick-toggle-menu.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .modal-dialog.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .notification-banner.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .message-banner.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .switcher-list.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .workspace-switcher.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .osd-window.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .dash-background.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .vliq-app-preview-card.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .vliq-taskbar-window-previews.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .vliq-spotlight-results.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid .vliq-spotlight-card .search-entry.vliq-native-blur-ready {
+    background-color: rgba(228,240,255,0.42) !important;
+}
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark #panel.vliq-three-islands #panelLeft.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark #panel.vliq-three-islands #panelCenter.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark #panel.vliq-three-islands #panelRight.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-full-header.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .popup-menu-content.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .quick-toggle-menu.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .modal-dialog.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .notification-banner.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .message-banner.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .switcher-list.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .workspace-switcher.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .osd-window.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .dash-background.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .vliq-app-preview-card.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .vliq-taskbar-window-previews.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .vliq-spotlight-results.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-liquid.vliq-native-css-dark .vliq-spotlight-card .search-entry.vliq-native-blur-ready {
+    background-color: rgba(22,30,42,0.48) !important;
+}
+.vliq-native-css.vliq-native-material-liquid #panel.vliq-three-islands .vliq-panel-island.vliq-panel-island-inactive {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-three-islands #panelLeft.vliq-panel-island,
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-three-islands #panelCenter.vliq-panel-island,
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-three-islands #panelRight.vliq-panel-island,
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-liquid-top-panel.vliq-full-header,
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-liquid-top-panel.vliq-bottom-taskbar,
+.vliq-native-css.vliq-native-material-frosted .popup-menu-content,
+.vliq-native-css.vliq-native-material-frosted .quick-toggle-menu,
+.vliq-native-css.vliq-native-material-frosted .modal-dialog,
+.vliq-native-css.vliq-native-material-frosted .notification-banner,
+.vliq-native-css.vliq-native-material-frosted .message-banner,
+.vliq-native-css.vliq-native-material-frosted .switcher-list,
+.vliq-native-css.vliq-native-material-frosted .workspace-switcher,
+.vliq-native-css.vliq-native-material-frosted .osd-window,
+.vliq-native-css.vliq-native-material-frosted .dash-background,
+.vliq-native-css.vliq-native-material-frosted .vliq-orb-face-v2,
+.vliq-native-css.vliq-native-material-frosted .vliq-app-preview-card,
+.vliq-native-css.vliq-native-material-frosted .vliq-taskbar-window-previews,
+.vliq-native-css.vliq-native-material-frosted .vliq-spotlight-card .search-entry,
+.vliq-native-css.vliq-native-material-frosted .vliq-spotlight-results {
+    background-color: rgba(235,239,245,0.94) !important;
+    background-image: none !important;
+    border-color: rgba(255,255,255,0.30) !important;
+    color: #32343b !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.30), 0 4px 12px rgba(0,0,0,0.12) !important;
+}
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark #panel.vliq-three-islands #panelLeft.vliq-panel-island,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark #panel.vliq-three-islands #panelCenter.vliq-panel-island,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark #panel.vliq-three-islands #panelRight.vliq-panel-island,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-full-header,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .popup-menu-content,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .quick-toggle-menu,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .modal-dialog,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .notification-banner,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .message-banner,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .switcher-list,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .workspace-switcher,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .osd-window,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .dash-background,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .vliq-orb-face-v2,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .vliq-app-preview-card,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .vliq-taskbar-window-previews,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .vliq-spotlight-card .search-entry,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .vliq-spotlight-results {
+    background-color: rgba(37,41,49,0.94) !important;
+    border-color: rgba(255,255,255,0.18) !important;
+    color: #F9F6F2 !important;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.20), 0 4px 12px rgba(0,0,0,0.24) !important;
+}
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-three-islands #panelLeft.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-three-islands #panelCenter.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-three-islands #panelRight.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-liquid-top-panel.vliq-full-header.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .popup-menu-content.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .quick-toggle-menu.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .modal-dialog.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .notification-banner.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .message-banner.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .switcher-list.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .workspace-switcher.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .osd-window.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .dash-background.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .vliq-app-preview-card.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .vliq-taskbar-window-previews.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .vliq-spotlight-results.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted .vliq-spotlight-card .search-entry.vliq-native-blur-ready {
+    background-color: rgba(233,239,247,0.70) !important;
+}
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark #panel.vliq-three-islands #panelLeft.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark #panel.vliq-three-islands #panelCenter.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark #panel.vliq-three-islands #panelRight.vliq-panel-island.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-full-header.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .popup-menu-content.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .quick-toggle-menu.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .modal-dialog.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .notification-banner.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .message-banner.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .switcher-list.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .workspace-switcher.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .osd-window.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .dash-background.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .vliq-app-preview-card.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .vliq-taskbar-window-previews.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .vliq-spotlight-results.vliq-native-blur-ready,
+.vliq-native-css.vliq-native-material-frosted.vliq-native-css-dark .vliq-spotlight-card .search-entry.vliq-native-blur-ready {
+    background-color: rgba(35,40,49,0.76) !important;
+}
+.vliq-native-css.vliq-native-material-frosted #panel.vliq-three-islands .vliq-panel-island.vliq-panel-island-inactive {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}

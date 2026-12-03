@@ -26,14 +26,14 @@ assert.match(schema, /name="renderer-backend" type="s"/);
 assert.match(schema, /choice value="native-css"/);
 assert.match(schema, /<default>'auto'<\/default>/);
 assert.match(schema, /name="renderer-runtime-status" type="s"/);
-assert.match(prefs, /'Auto \(GPU with fallback\)'/);
+assert.match(prefs, /'Native Glass \(GNOME blur\)'/);
 assert.match(prefs, /'Native CSS \(no VLIQ shaders\)'/);
 assert.match(installer, /"nativeCssIntegration\.js"/);
 assert.match(release, /"nativeCssIntegration\.js"/);
 assert.match(distEffect, /this\._shadersFailed = true/);
 assert.match(sourceEffect, /this\._shadersFailed = true/);
 assert.match(distEffect, /this\._pipelineFailures >= 3/);
-assert.match(runtime, /onRendererFailure: error =>/);
+assert.doesNotMatch(runtime, /new LiquidGlassIntegration\(/);
 assert.match(css, /\.vliq-native-css \.popup-menu-content/);
 assert.match(css, /\.vliq-native-css\.vliq-native-css-dark/);
 
@@ -132,194 +132,53 @@ assert.equal(listeners.size, 0);
 nativeBackend.disable();
 assert.equal(cleanupCalls, 1, 'cleanup is idempotent');
 
-// Run the actual async runtime routing methods with controlled backends.
+// Both persisted choices route only to the native backend.
 const begin = runtime.indexOf('    _publishRendererStatus(value) {');
 const end = runtime.indexOf('\n    disable() {', begin);
-assert.ok(begin >= 0 && end > begin);
-const backendInstances = [];
-let gpuFails = false;
-let gpuConstructorFails = false;
-let gpuGate = null;
-let failDuringStartup = false;
-let nativeGate = null;
-let nativeFails = false;
-class FakeGpu {
-    constructor(opts) {
-        if (gpuConstructorFails) throw Error('GPU constructor failed');
-        this.opts = opts; this.disabled = false; this.disables = 0;
-        backendInstances.push(this);
-    }
-    async enable() {
-        if (failDuringStartup) this.opts.onRendererFailure('startup shader failure');
-        if (gpuFails) throw Error('shader import failed');
-        if (gpuGate) await gpuGate.promise;
-    }
-    disable() {this.disabled = true; this.disables++;}
-    setBottomTaskbarLauncher(callback) {this.launcher = callback;}
-}
 class FakeNative {
-    constructor() {this.disabled = false; this.disables = 0; backendInstances.push(this);}
-    async enable() {
-        if (nativeGate) await nativeGate.promise;
-        if (nativeFails) throw Error('native startup failed');
-    }
-    disable() {this.disabled = true; this.disables++;}
-    setBottomTaskbarLauncher(callback) {this.launcher = callback;}
+    constructor(opts){this.opts=opts;this.disables=0;}
+    async enable(){if (gate) await gate; if (fails) throw Error('native failed');}
+    disable(){this.disables++;}
 }
-const methods = new Function('LiquidGlassIntegration', 'NativeCssIntegration',
-    'console', 'return ({' + runtime.slice(begin, end).replace(
-        /}\s*(_switchRendererBackend\()/, '}, $1') + '});')(
-    FakeGpu, FakeNative, {warn() {}}
-);
-function makeRuntime(selected = 'auto') {
-    const stored = {'renderer-backend': selected, 'glass-style': 'frosted',
-        'renderer-runtime-status': ''};
-    const obj = {
-        _disabled: false, _rendererGeneration: 0,
-        _rendererSwitchPromise: Promise.resolve(),
-        _rendererFailureReason: '', _liquidGlassIntegration: null,
-        _settings: {
-            get_string: key => stored[key],
-            set_string: (key, value) => {stored[key] = value;},
-        },
-        _showAllApps() {},
-        _syncOrbTaskbarMode() {},
-    };
-    obj._publishRendererStatus = methods._publishRendererStatus;
-    obj._switchRendererBackend = methods._switchRendererBackend;
-    return {obj, stored};
+let gate=null, fails=false;
+const Runtime = new Function('NativeCssIntegration','console',
+    'return class Runtime {\n'+runtime.slice(begin,end)+'\n}')(FakeNative,{warn(){}});
+function makeRuntime(selected='auto'){
+    const stored={'renderer-backend':selected,'glass-style':'frosted'};
+    const obj=new Runtime();
+    Object.assign(obj,{_rendererGeneration:0,_rendererSwitchPromise:Promise.resolve(),
+        _settings:{get_string:k=>stored[k],set_string:(k,v)=>stored[k]=v},
+        _syncOrbTaskbarMode(){}});
+    return {obj,stored};
 }
-{
-    const {obj, stored} = makeRuntime('native-css');
-    const before = backendInstances.length;
-    await obj._switchRendererBackend();
-    assert.equal(backendInstances.length, before + 1);
-    assert.ok(obj._liquidGlassIntegration instanceof FakeNative);
-    assert.equal(stored['glass-style'], 'frosted',
-        'CSS fallback MUST NOT overwrite Liquid/Frosted/Milky preference');
-    assert.match(stored['renderer-runtime-status'], /Native CSS \(selected/);
-}
-{
-    const {obj, stored} = makeRuntime();
-    gpuFails = false;
-    await obj._switchRendererBackend();
-    const gpu = obj._liquidGlassIntegration;
-    assert.ok(gpu instanceof FakeGpu);
-    assert.match(stored['renderer-runtime-status'], /^Auto:/);
-    // A late GLSL/Cogl compilation failure must replace the live GPU
-    // backend after disabling it, never destroy actors inside shader paint.
-    gpu.opts.onRendererFailure('Cogl unavailable');
-    await obj._rendererSwitchPromise;
-    assert.equal(gpu.disabled, true);
-    assert.ok(obj._liquidGlassIntegration instanceof FakeNative);
-    assert.match(stored['renderer-runtime-status'], /shader unavailable/);
-    assert.equal(stored['renderer-backend'], 'auto');
-    assert.equal(stored['glass-style'], 'frosted');
-    obj._rendererFailureReason = '';
-    await obj._switchRendererBackend();
-    assert.ok(obj._liquidGlassIntegration instanceof FakeGpu,
-        'auto mode can retry GPU after a failure without schema rewrites');
-}
-{
-    const {obj, stored} = makeRuntime();
-    gpuFails = true;
-    await obj._switchRendererBackend();
-    assert.ok(obj._liquidGlassIntegration instanceof FakeNative,
-        'vendor startup exception must not remove native layout features');
-    assert.match(stored['renderer-runtime-status'], /startup failed/);
-    gpuFails = false;
-    obj._disabled = true;
-    obj._rendererGeneration++;
-    const previous = obj._liquidGlassIntegration;
-    await obj._switchRendererBackend();
-    assert.equal(obj._liquidGlassIntegration, previous,
-        'disable must prevent new async renderer initialization');
-}
-// Controlled startup races: test the actual routing code under overlapping
-// requests, not independent happy-path backends.
-const deferred = () => {
-    let resolve;
-    const promise = new Promise(r => {resolve = r;});
-    return {promise, resolve};
-};
-const flush = async () => {
-    for (let i = 0; i < 12; i++) await Promise.resolve();
-};
-{
-    const {obj, stored} = makeRuntime();
-    gpuGate = deferred();
-    const first = obj._switchRendererBackend();
-    await flush();
-    const gpu = obj._startingBackend;
-    assert.ok(gpu instanceof FakeGpu);
-    stored['renderer-backend'] = 'native-css';
-    const second = obj._switchRendererBackend();
-    assert.equal(gpu.disables, 1, 'superseded startup is cancelled immediately');
-    assert.equal(obj._startingBackend, null);
-    const before = backendInstances.length;
-    await flush();
-    assert.equal(backendInstances.length, before, 'new backend waits for prior startup settlement');
-    gpu.opts.onRendererFailure('stale failure');
-    gpuGate.resolve();
-    gpuGate = null;
-    await Promise.all([first, second]);
-    assert.equal(gpu.disables, 1);
-    assert.ok(obj._liquidGlassIntegration instanceof FakeNative);
-    assert.match(stored['renderer-runtime-status'], /selected/);
-    assert.equal(obj._rendererFailureReason, '');
-}
-{
-    const {obj, stored} = makeRuntime();
-    failDuringStartup = true;
-    await obj._switchRendererBackend();
-    failDuringStartup = false;
-    assert.ok(obj._liquidGlassIntegration instanceof FakeNative);
-    assert.match(stored['renderer-runtime-status'], /startup shader failure/);
-    const failed = backendInstances.at(-2);
-    const previous = obj._liquidGlassIntegration;
-    failed.opts.onRendererFailure('obsolete GPU after fallback');
-    await obj._rendererSwitchPromise;
-    assert.equal(obj._liquidGlassIntegration, previous,
-        'failed GPU callback cannot retire its CSS replacement');
-}
-{
-    const {obj, stored} = makeRuntime();
-    gpuConstructorFails = true;
-    await obj._switchRendererBackend();
-    gpuConstructorFails = false;
-    assert.ok(obj._liquidGlassIntegration instanceof FakeNative);
-    assert.match(stored['renderer-runtime-status'], /startup failed/);
-}
-{
-    const {obj, stored} = makeRuntime();
-    gpuFails = true;
-    nativeGate = deferred();
-    const first = obj._switchRendererBackend();
-    await flush();
-    const fallback = obj._startingBackend;
-    assert.ok(fallback instanceof FakeNative);
-    stored['renderer-backend'] = 'native-css';
-    const second = obj._switchRendererBackend();
-    assert.equal(fallback.disables, 1);
-    nativeGate.resolve();
-    nativeGate = null;
-    gpuFails = false;
-    await Promise.all([first, second]);
-    assert.equal(fallback.disables, 1);
-    assert.ok(obj._liquidGlassIntegration instanceof FakeNative);
-    assert.notEqual(obj._liquidGlassIntegration, fallback);
-    assert.match(stored['renderer-runtime-status'], /selected/);
-}
-{
-    const {obj, stored} = makeRuntime('native-css');
-    nativeFails = true;
-    await obj._switchRendererBackend();
-    assert.equal(obj._liquidGlassIntegration, null);
-    assert.equal(obj._startingBackend, null);
-    assert.match(stored['renderer-runtime-status'], /unavailable/);
-    nativeFails = false;
+for (const selected of ['auto','native-css']) {
+    const {obj,stored}=makeRuntime(selected);
     await obj._switchRendererBackend();
     assert.ok(obj._liquidGlassIntegration instanceof FakeNative);
+    assert.equal(obj._liquidGlassIntegration.opts.nativeBlur,selected==='auto');
+    assert.equal(stored['glass-style'],'frosted');
+    assert.equal(stored['renderer-backend'],selected);
+}
+{
+    const {obj,stored}=makeRuntime();
+    let resolve;gate=new Promise(r=>resolve=r);
+    const first=obj._switchRendererBackend();
+    for(let i=0;i<8;i++)await Promise.resolve();
+    const old=obj._startingBackend;
+    assert.ok(old instanceof FakeNative);
+    stored['renderer-backend']='native-css';
+    const second=obj._switchRendererBackend();
+    assert.equal(old.disables,1);
+    gate=null;resolve();
+    await Promise.all([first,second]);
+    assert.equal(old.disables,1);
+    assert.equal(obj._liquidGlassIntegration.opts.nativeBlur,false);
+}
+{
+    const {obj,stored}=makeRuntime();fails=true;
+    await obj._switchRendererBackend();fails=false;
+    assert.equal(obj._liquidGlassIntegration,null);
+    assert.match(stored['renderer-runtime-status'],/unavailable/);
 }
 assert.match(runtime, /this\._rendererSwitchPromise \?\?= Promise\.resolve\(\)/,
     'Store re-enable must retain the previous queue');

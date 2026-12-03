@@ -4,6 +4,7 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
+import Shell from 'gi://Shell';
 import {
     milkyPaintTokens, buildMilkyAppearanceCss,
     MilkyActorPainter, milkyCardActors,
@@ -19,8 +20,11 @@ const DOCK_UUIDS = [
 ];
 
 export class NativeCssIntegration {
-    constructor({vliqSettings}) {
+    constructor({vliqSettings, nativeBlur = false}) {
         this._settings = vliqSettings;
+        this._nativeBlur = nativeBlur;
+        this._blurEntries = new Map();
+        this._blurIdle = 0;
         this._topPanelIslands = null;
         this._fullscreenGuard = null;
         this._interfaceSettings = null;
@@ -69,12 +73,15 @@ export class NativeCssIntegration {
     }
 
     _readMilkyAppearance() {
-        let milky = false;
+        let material = 'liquid';
         try {
-            milky = this._settings?.get_string?.('glass-style') === 'milky';
+            const requested = this._settings?.get_string?.('glass-style');
+            if (['liquid', 'frosted', 'milky'].includes(requested))
+                material = requested;
         } catch {}
         return {
-            milky,
+            material,
+            milky: material === 'milky',
             systemDarkTaskbar:
                 this._interfaceSettings?.get_string?.('color-scheme') ===
                 'prefer-dark',
@@ -158,6 +165,14 @@ export class NativeCssIntegration {
             return;
         const state = this._readMilkyAppearance();
         this._isMilky = state.milky;
+        for (const mode of ['liquid', 'frosted', 'milky']) {
+            const cls = 'vliq-native-material-' + mode;
+            if (mode === state.material)
+                this._host?.add_style_class_name?.(cls);
+            else
+                this._host?.remove_style_class_name?.(cls);
+        }
+        this._queueNativeBlur();
         if (state.milky)
             this._host?.add_style_class_name?.('vliq-global-milky');
         else
@@ -253,8 +268,10 @@ export class NativeCssIntegration {
                 onLauncherClick: this._launcher,
                 onLauncherHover: this._launcherHover,
                 readAppearance: () => this._readMilkyAppearance(),
-                onLayoutChanged: () => this._syncMilkyNativeActors(
-                    this._readMilkyAppearance()),
+                onLayoutChanged: () => {
+                    this._syncMilkyNativeActors(this._readMilkyAppearance());
+                    this._refreshNativeBlurTargets();
+                },
             });
             if (!panel.setup()) {
                 panel.cleanup();
@@ -269,6 +286,7 @@ export class NativeCssIntegration {
                 panelManager: panel,
             });
             this._fullscreenGuard.setup();
+            this._refreshNativeBlurTargets();
         } catch (error) {
             this.disable();
             throw error;
@@ -292,13 +310,157 @@ export class NativeCssIntegration {
         return this._topPanelIslands?.ownsBottomTaskbarChrome?.() === true;
     }
 
-    attachSpotlightGlass() {
-        // Spotlight retains its lightweight native CSS search UI.
+    // One native background effect per explicitly known paint owner.
+    // No new actor, no full-desktop effect, no capture clones, no polling.
+    _refreshNativeBlurTargets() {
+        if (!this._nativeBlur || !this._enabled)
+            return;
+        const targets = new Map();
+        const panel = Main.panel;
+        const mode = this._topPanelIslands?._layoutMode;
+        if (mode === 'bottom' || mode === 'full')
+            targets.set(panel, 'panel');
+        else if (mode === 'split') {
+            for (const actor of [panel?._leftBox, panel?._centerBox, panel?._rightBox])
+                targets.set(actor, 'panel');
+        }
+        targets.set(panel?.statusArea?.quickSettings?.menu?.box, 'card');
+        targets.set(panel?.statusArea?.dateMenu?.menu?.box, 'card');
+        for (const [actor, entry] of this._blurEntries) {
+            if (!entry.dynamic && !targets.has(actor))
+                this._releaseNativeBlur(actor);
+        }
+        for (const [actor, role] of targets)
+            this._trackNativeBlur(actor, role);
+        this._queueNativeBlur();
+    }
+
+    _trackNativeBlur(actor, role, dynamic = false) {
+        if (!this._nativeBlur || !actor || this._blurEntries.has(actor))
+            return;
+        const entry = {role, dynamic, ids: [], effect: null, radius: 0};
+        this._blurEntries.set(actor, entry);
+        try {
+            for (const signal of ['notify::mapped', 'notify::allocation', 'notify::visible']) {
+                entry.ids.push(actor.connect(signal, () => {
+                    if (this._blurEntries.get(actor) !== entry)
+                        return;
+                    if (!actor.mapped || !actor.visible)
+                        this._detachNativeBlur(actor, entry);
+                    else
+                        this._queueNativeBlur();
+                }));
+            }
+            entry.ids.push(actor.connect('destroy', () => {
+                if (this._blurEntries.get(actor) === entry)
+                    this._blurEntries.delete(actor);
+                // Native destruction owns the effect and signal teardown.
+            }));
+        } catch {
+            this._releaseNativeBlur(actor);
+        }
+    }
+
+    _queueNativeBlur() {
+        if (!this._enabled || !this._nativeBlur || this._blurIdle)
+            return;
+        this._blurIdle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._blurIdle = 0;
+            if (this._enabled)
+                this._syncNativeBlur();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _validNativeBlurTarget(actor, role) {
+        if (!actor.mapped || !actor.visible ||
+            actor === global.stage || actor === this._host ||
+            actor.get_stage?.() !== global.stage || !actor.has_allocation?.())
+            return false;
+        if (role === 'panel' &&
+            actor.has_style_class_name?.('vliq-panel-island-inactive'))
+            return false;
+        const [x, y] = actor.get_transformed_position();
+        const [w, h] = actor.get_transformed_size();
+        if (![x, y, w, h].every(Number.isFinite) || w < 2 || h < 2)
+            return false;
+        // Entire card must fit within a real monitor. Reject stage-size,
+        // oversized and transient layouts rather than allocating a blur.
+        return (Main.layoutManager?.monitors ?? []).some(m =>
+            x >= m.x - 1 && y >= m.y - 1 &&
+            x + w <= m.x + m.width + 1 && y + h <= m.y + m.height + 1 &&
+            (role === 'panel' ? h <= Math.min(160, m.height * .2)
+                : w * h <= m.width * m.height * .45));
+    }
+
+    _syncNativeBlur() {
+        const state = this._readMilkyAppearance();
+        const radius = state.material === 'frosted' ? 32 : 14;
+        for (const [actor, entry] of this._blurEntries) {
+            try {
+                if (state.milky || !this._validNativeBlurTarget(actor, entry.role)) {
+                    this._detachNativeBlur(actor, entry);
+                    continue;
+                }
+                if (!entry.effect) {
+                    // Never stack on another extension's effect.
+                    if (actor.get_effect('vliq-native-material-blur') ||
+                        (actor.get_effects?.() ?? []).length)
+                        continue;
+                    const effect = new Shell.BlurEffect({
+                        mode: Shell.BlurMode.BACKGROUND,
+                        radius, brightness: 1,
+                    });
+                    entry.effect = effect;
+                    actor.add_effect_with_name('vliq-native-material-blur', effect);
+                    entry.radius = radius;
+                    actor.add_style_class_name('vliq-native-blur-ready');
+                } else if (entry.radius !== radius) {
+                    entry.effect.radius = radius;
+                    entry.radius = radius;
+                }
+            } catch {
+                this._detachNativeBlur(actor, entry);
+            }
+        }
+    }
+
+    _detachNativeBlur(actor, entry) {
+        const effect = entry.effect;
+        entry.effect = null;
+        entry.radius = 0;
+        if (!effect)
+            return;
+        try {
+            actor.remove_style_class_name('vliq-native-blur-ready');
+            if (actor.get_effect('vliq-native-material-blur') === effect)
+                actor.remove_effect(effect);
+        } catch {}
+    }
+
+    _releaseNativeBlur(actor) {
+        const entry = this._blurEntries.get(actor);
+        if (!entry)
+            return;
+        this._blurEntries.delete(actor);
+        for (const id of entry.ids) {
+            try { actor.disconnect(id); } catch {}
+        }
+        this._detachNativeBlur(actor, entry);
+    }
+
+    attachSpotlightGlass(target, resultsTarget) {
+        // Native entry/results remain styled by the CSS material. Blur only
+        // the explicit bounded actors, never the modal host layer.
+        this._trackNativeBlur(target, 'card', true);
+        this._trackNativeBlur(resultsTarget, 'card', true);
+        this._queueNativeBlur();
         return false;
     }
 
-    attachPreviewGlass() {
-        // Preview cards already have a native CSS fallback in runtime.css.
+    attachPreviewGlass(target) {
+        this._trackNativeBlur(target, 'card', true);
+        this._queueNativeBlur();
         return false;
     }
 
@@ -310,6 +472,12 @@ export class NativeCssIntegration {
         if (!this._enabled)
             return;
         this._enabled = false;
+        if (this._blurIdle) {
+            try { GLib.source_remove(this._blurIdle); } catch {}
+            this._blurIdle = 0;
+        }
+        for (const actor of [...this._blurEntries.keys()])
+            this._releaseNativeBlur(actor);
         try { this._fullscreenGuard?.cleanup(); } catch {}
         this._fullscreenGuard = null;
         try { this._topPanelIslands?.cleanup(); } catch {}
@@ -331,6 +499,8 @@ export class NativeCssIntegration {
         this._host?.remove_style_class_name?.('vliq-global-milky');
         this._host?.remove_style_class_name?.('vliq-milky-black');
         this._host?.remove_style_class_name?.('vliq-native-css-dark');
+        for (const mode of ['liquid', 'frosted', 'milky'])
+            this._host?.remove_style_class_name?.('vliq-native-material-' + mode);
         this._host?.remove_style_class_name?.('vliq-native-css');
         this._host = null;
     }

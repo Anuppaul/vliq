@@ -1040,9 +1040,9 @@ export default class VLIQPreferences extends ExtensionPreferences {
         const backendValues = ['auto', 'native-css'];
         const backendRow = new Adw.ComboRow({
             title: 'Rendering backend',
-            subtitle: 'Auto uses GPU effects when available. Native CSS skips VLIQ shaders, including on software-rendered GNOME.',
+            subtitle: 'Native Material V2 uses only GNOME’s bounded background blur. Native CSS disables blur for a safe fallback.',
             model: Gtk.StringList.new([
-                'Auto (GPU with fallback)',
+                'Native Glass (GNOME blur)',
                 'Native CSS (no VLIQ shaders)',
             ]),
         });
