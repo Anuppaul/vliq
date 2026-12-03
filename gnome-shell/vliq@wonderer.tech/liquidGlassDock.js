@@ -479,6 +479,13 @@ export async function loadLiquidGlassVendorModules(vliqSettings) {
 export class LiquidGlassIntegration {
     constructor(params) {
         this._vliqSettings = params.vliqSettings;
+        // Diagnostic branch only: -1 preserves the complete original path.
+        this._isolationStage = -1;
+        try {
+            const stage = this._vliqSettings.get_int('gpu-isolation-stage');
+            if (Number.isInteger(stage) && stage >= 0 && stage <= 14)
+                this._isolationStage = stage;
+        } catch {}
         this._onRendererFailure = params.onRendererFailure ?? null;
         this._shaderHealthWatchId = 0;
         this._shaderHealthChecks = 0;
@@ -549,6 +556,9 @@ export class LiquidGlassIntegration {
     }
 
     _watchShaderHealth() {
+        // Partial diagnostic stages must not silently switch backends.
+        if (this._isolationStage >= 0 && this._isolationStage < 14)
+            return;
         if (!this._enabled || this._shaderHealthWatchId ||
             this._shaderHealthReported || !this._onRendererFailure)
             return;
@@ -712,6 +722,16 @@ export class LiquidGlassIntegration {
         }
     }
 
+    _isolationAllows(index, name) {
+        const stage = this._isolationStage ?? -1;
+        if (stage < 0)
+            return true;
+        const allowed = index <= stage;
+        console.log('[VLIQ][GPU-Isolation] stage=' + stage +
+            ' component=' + name + ' ' + (allowed ? 'ENABLE' : 'SKIP'));
+        return allowed;
+    }
+
     async enable() {
         if (this._enabled)
             return;
@@ -740,6 +760,11 @@ export class LiquidGlassIntegration {
             );
         } catch (error) {
             throw error;
+        }
+        if (!this._isolationAllows(1, 'vendor-settings-and-stylesheet')) {
+            this._enabled = true;
+            console.log('[VLIQ][GPU-Isolation] vendor import only complete');
+            return;
         }
         this._settings = createLiquidGlassSettings();
         this._ensureFullGlassOpticsProfile();
@@ -777,12 +802,13 @@ export class LiquidGlassIntegration {
         // The upstream extension styles panel dropdowns, not the actual
         // GNOME top bar. Attach the same upstream DashManager rendering
         // pipeline to Main.panel so the top panel itself receives glass.
-        this._setupTopPanelGlass();
+        if (this._isolationAllows(2, 'native-panel-glass'))
+            this._setupTopPanelGlass();
 
         // Orb is a VLIQ-owned surface. The upstream Liquid Glass extension
         // never knows about vliq-layer, so it must be attached even
         // when we reuse an already-active upstream renderer stack.
-        try {
+        if (this._isolationAllows(3, 'orb-glass')) try {
             this._orbGlassManager =
                 new OrbGlassManager({
                     vendor: this._vendor,
@@ -806,7 +832,7 @@ export class LiquidGlassIntegration {
             );
         }
 
-        try {
+        if (this._isolationAllows(4, 'spotlight-css')) try {
             this._spotlightGlassManager =
                 new SpotlightGlassManager();
             this._spotlightGlassManager.setup();
@@ -827,7 +853,7 @@ export class LiquidGlassIntegration {
         // Reuse the tested ShellCardSurface pipeline on demand, even when an
         // independently active upstream glass stack owns normal shell cards.
         // No preview is allocated until there is a real running window.
-        try {
+        if (this._isolationAllows(4, 'preview-glass')) try {
             this._previewGlassManager =
                 new ShellCardGlassManager({
                     vendor: this._vendor,
@@ -847,21 +873,22 @@ export class LiquidGlassIntegration {
 
         // Keep VLIQ-owned materials live-bound to the same shared appearance
         // controls in both standalone and upstream-stack modes.
-        this._setupSharedCardAppearanceSync();
+        if (this._isolationAllows(5, 'shared-appearance'))
+            this._setupSharedCardAppearanceSync();
 
         // Dash-to-Dock's extend-height setting is its panel-mode source of
         // truth. Track it independently from the glass renderer so panel mode
         // can intentionally use a premium non-glass surface.
-        await this._setupUbuntuDockBridge();
-        if (!this._enabled || generation !== this._enableGeneration)
-            return;
-        this._setupDashToDockModeWatch();
-        this._setupDockVerticalOffsetWatch();
-
-        if (this._dockIsPanelMode())
-            this._syncDockGlassPreferenceForPanelMode(true);
-
-        this._findNativeDashToDock();
+        if (this._isolationAllows(6, 'ubuntu-dock')) {
+            await this._setupUbuntuDockBridge();
+            if (!this._enabled || generation !== this._enableGeneration)
+                return;
+            this._setupDashToDockModeWatch();
+            this._setupDockVerticalOffsetWatch();
+            if (this._dockIsPanelMode())
+                this._syncDockGlassPreferenceForPanelMode(true);
+            this._findNativeDashToDock();
+        }
 
         if (this._externalGlobalStack) {
             console.warn(
@@ -873,9 +900,18 @@ export class LiquidGlassIntegration {
             return;
         }
 
+        if (this._isolationAllows(14, 'diagnostics'))
         this._setupDiagnostics();
 
+        const isolationStages = {
+            popupGlassManager: 7, shellCardGlassManager: 8,
+            appGridBackdropManager: 9, overviewCloseGlassManager: 10,
+            sharedAdaptiveTextManager: 11, nativeNotificationStyler: 12,
+            osdManager: 13,
+        };
         const start = (name, fn) => {
+            if (!this._isolationAllows(isolationStages[name] ?? 14, name))
+                return false;
             try {
                 fn();
                 this._managerHealth[name] = true;
@@ -969,6 +1005,7 @@ export class LiquidGlassIntegration {
         // nested cards also share PopupGlass' one clone-of-parent pipeline;
         // do not stack the legacy QuickSettingsManager renderer on top.
 
+        if (this._isolationAllows(14, 'monitor-watch'))
         this._monitorsChangedId = Main.layoutManager.connect(
             'monitors-changed',
             () => {
@@ -988,7 +1025,8 @@ export class LiquidGlassIntegration {
             }
         );
 
-        if (this._nativeDashEntries.length === 0) {
+        if (this._isolationAllows(6, 'dock-retry') &&
+            this._nativeDashEntries.length === 0) {
             this._dashTimeoutId = GLib.timeout_add(
                 GLib.PRIORITY_DEFAULT,
                 2000,
@@ -1011,6 +1049,9 @@ export class LiquidGlassIntegration {
 
         this._installDebugState();
         this._watchShaderHealth();
+        if (this._isolationStage >= 0)
+            console.log('[VLIQ][GPU-Isolation] activation complete stage=' +
+                this._isolationStage);
     }
 
     _ensureFullGlassOpticsProfile() {

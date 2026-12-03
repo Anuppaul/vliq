@@ -227,6 +227,12 @@
          the user's existing liquid optics, tint or blur preferences. -->
     <!-- GPU-optional backend. Never overwrite the user-selected glass
          material when automatic fallback becomes necessary. -->
+    <key name="gpu-isolation-stage" type="i">
+      <default>-1</default>
+      <range min="-1" max="14"/>
+      <summary>Experimental GPU diagnostic activation boundary</summary>
+      <description>-1 enables the complete renderer; 0 through 14 are cumulative diagnostic stages. Changes take effect at the next backend activation.</description>
+    </key>
     <key name="renderer-backend" type="s">
       <default>'auto'</default>
       <choices>
