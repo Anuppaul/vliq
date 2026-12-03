@@ -11,7 +11,7 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 
 import {collectOrbApps} from './apps.js';
 import {BottomTaskbarPreview} from './bottomTaskbarPreview.js';
-import {LiquidGlassIntegration} from './liquidGlassDock.js';
+import {LiquidGlassIntegration, loadLiquidGlassVendorModules} from './liquidGlassDock.js';
 import {NativeCssIntegration} from './nativeCssIntegration.js';
 import {SearchSurfaceManager} from './searchSurface.js';
 import {SpotlightSearchController} from './spotlightSearch.js';
@@ -456,6 +456,53 @@ export default class VLIQRuntime extends Extension {
             if (!current())
                 return;
             const old = this._liquidGlassIntegration;
+            let isolation = -1;
+            try {
+                if (this._settings.get_string('renderer-backend') === 'auto')
+                    isolation = this._settings.get_int?.('gpu-isolation-stage') ?? -1;
+            } catch {}
+            const snapshot = phase => {
+                if (isolation < 0)
+                    return;
+                try {
+                    const layout = Main.layoutManager;
+                    const state = actor => actor ? {
+                        visible: actor.visible, mapped: actor.mapped,
+                        opacity: actor.opacity,
+                        effects: actor.get_effects?.().length ?? null,
+                    } : null;
+                    console.log('[VLIQ][GPU-Control] stage=' + isolation +
+                        ' phase=' + phase + ' ' + JSON.stringify({
+                            stage: state(global.stage),
+                            uiGroup: state(layout?.uiGroup),
+                            windows: state(global.window_group),
+                            topWindows: state(global.top_window_group),
+                            background: state(layout?._backgroundGroup),
+                            panel: state(layout?.panelBox),
+                            overview: state(layout?.overviewGroup),
+                            inOverview: layout?._inOverview,
+                            startingUp: layout?._startingUp,
+                        }));
+                } catch (error) {
+                    console.warn('[VLIQ][GPU-Control] snapshot: ' + error);
+                }
+            };
+            snapshot('before-handoff');
+            // Control 15: test the exact vendor import path without retiring
+            // the known-good native renderer or changing any scene actors.
+            if (isolation === 15 && old instanceof NativeCssIntegration) {
+                try {
+                    await loadLiquidGlassVendorModules(this._settings);
+                    if (current()) {
+                        snapshot('import-only');
+                        this._publishRendererStatus('GPU control: import-only complete');
+                    }
+                } catch (error) {
+                    if (current())
+                        this._publishRendererStatus('GPU control import failed: ' + error);
+                }
+                return;
+            }
             // A backend may own a native taskbar anchor that is about to die.
             // Close any open radial page/preview before destroying the anchor.
             if (old) {
@@ -467,6 +514,15 @@ export default class VLIQRuntime extends Extension {
             retire(old);
             if (!current())
                 return;
+            snapshot('after-retire');
+            // Control 16: reproduce the stage-0 teardown and Orb layout
+            // update without constructing or importing the optical backend.
+            if (isolation === 16) {
+                try { this._syncOrbTaskbarMode(); } catch {}
+                snapshot('teardown-only');
+                this._publishRendererStatus('GPU control: teardown-only complete');
+                return;
+            }
 
             const requested = this._settings?.get_string?.('renderer-backend') ?? 'auto';
             const cssOnly = requested === 'native-css' ||
