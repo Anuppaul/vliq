@@ -292,6 +292,29 @@ const registry = new Manager({
     readAppearance: () => ({blur: 7}), manualOnly: false,
 });
 registry.setup();
+const switcher = new Actor({style_class: 'switcher-list'});
+switcher.set_size(480, 140);
+switcher.mapped = true;
+uiGroup.add_child(switcher);
+const switcherSurface = registry._surfaces.get(switcher);
+assert.equal(switcherSurface._material.parent, uiGroup);
+for (const property of ['visible', 'mapped']) {
+    assert.equal(switcherSurface._material.visible, true);
+    assert.ok(switcherSurface._sceneManager);
+    switcher[property] = false;
+    switcher.emit('notify::' + property);
+    assert.equal(stage._signals.size, 0, 'last hidden card stops the frame loop');
+    assert.equal(switcherSurface._material.visible, false,
+        'a hidden native switcher must immediately hide its sibling glass');
+    assert.equal(switcherSurface._sceneManager, null,
+        'no cloned desktop survives an unmap');
+    switcher[property] = true;
+    switcher.emit('notify::' + property);
+    stage.update();
+}
+assert.equal(switcherSurface._material.visible, true);
+assert.ok(switcherSurface._sceneManager);
+switcher.destroy();
 assert.equal(registry._watched.has(tracked), true);
 assert.equal(registry._watched.has(leaf), true);
 const host = new Actor({name: 'new-host'});

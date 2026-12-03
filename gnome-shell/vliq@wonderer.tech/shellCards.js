@@ -213,7 +213,13 @@ class ShellCardSurface {
                     obj: this._target,
                     id: this._target.connect(
                         signal,
-                        () => this._manager?._syncStageLoopState?.()
+                        () => {
+                            // An unmapped target can leave its sibling material
+                            // visible. No frame will visit it after the loop stops.
+                            if (!this._target?.visible || !this._target?.mapped)
+                                this.syncFrame();
+                            this._manager?._syncStageLoopState?.();
+                        }
                     ),
                 });
             } catch {

@@ -45,6 +45,7 @@ jobs:
             tools/test_adaptive_sampling_lifecycle.mjs \
             tools/test_runtime_teardown_lifecycle.mjs \
             tools/test_native_api_ownership.mjs \
+            tools/test_renderer_startup_ownership.mjs \
             tools/test_spotlight_session_safety.mjs \
             tools/test_boot_display_lifecycle.mjs \
             tools/test_gpu_capture_geometry.mjs \
