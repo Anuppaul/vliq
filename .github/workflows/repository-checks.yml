@@ -23,6 +23,8 @@ jobs:
       - name: Test deferred installation and offscreen glass pixels
         run: |
           bash tools/test_installer_next_login.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
           python3 -m venv "$RUNNER_TEMP/vliq-test-env"
           "$RUNNER_TEMP/vliq-test-env/bin/pip" install moderngl==5.12.0
           LIBGL_ALWAYS_SOFTWARE=1 "$RUNNER_TEMP/vliq-test-env/bin/python" tools/test_gpu_shader_pixels.py
