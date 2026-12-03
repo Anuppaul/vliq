@@ -900,8 +900,9 @@ export class LiquidGlassIntegration {
             return;
         }
 
-        if (this._isolationAllows(14, 'diagnostics'))
-        this._setupDiagnostics();
+        if (this._isolationAllows(14, 'diagnostics')) {
+            this._setupDiagnostics();
+        }
 
         const isolationStages = {
             popupGlassManager: 7, shellCardGlassManager: 8,
@@ -1006,7 +1007,7 @@ export class LiquidGlassIntegration {
         // do not stack the legacy QuickSettingsManager renderer on top.
 
         if (this._isolationAllows(14, 'monitor-watch'))
-        this._monitorsChangedId = Main.layoutManager.connect(
+            this._monitorsChangedId = Main.layoutManager.connect(
             'monitors-changed',
             () => {
                 this._scheduleNativeDashRescan();
