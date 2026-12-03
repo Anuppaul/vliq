@@ -431,6 +431,20 @@ export const LiquidEffect = GObject.registerClass({
    */
   vfunc_paint(node: Clutter.PaintNode, paintContext: Clutter.PaintContext,
     flags: Clutter.EffectPaintFlags): void {
+    // Capture-only VLIQ actors must never enter native OffscreenEffect
+    // with an invalid allocation. Returning here intentionally avoids
+    // the base class's raw-actor fallback (unmasked desktop clones).
+    if (this._owner === 'dock' || this._owner?.startsWith('vliq-')) {
+        if (this._cleanedUp) return;
+        const actor = this.get_actor();
+        const stage = actor?.get_stage();
+        if (!stage || stage !== global.stage || !actor?.has_allocation()) return;
+        const box = actor.get_allocation_box();
+        const w = box.get_width(), h = box.get_height();
+        if (![w, h, stage.width, stage.height].every(Number.isFinite) ||
+            w < 1 || h < 1 || stage.width < 1 || stage.height < 1 ||
+            actor.get_paint_opacity() <= 0) return;
+    }
     if (flags & Clutter.EffectPaintFlags.ACTOR_DIRTY) this._recaptureSerial++;
     super.vfunc_paint(node, paintContext, flags);
   }
@@ -498,7 +512,7 @@ export const LiquidEffect = GObject.registerClass({
 
     // Grab the FBO texture OffscreenEffect captured from the actor.
     const srcTex = this.get_texture() as Cogl.Texture2D | null;
-    if (!srcTex) {
+    if (!srcTex || ![srcTex.get_width(), srcTex.get_height()].every(v => Number.isFinite(v) && v >= 1)) {
       this._paintRawFallback(_paintNode, paintContext);
       return;
     }
@@ -507,6 +521,9 @@ export const LiquidEffect = GObject.registerClass({
     if (isLiveGlassEffect(this))
       this._registeredCaptureTex = registerCaptureOwner(this, srcTex, this._registeredCaptureTex);
     const capture = this._captureLayout(srcTex);
+    if (![capture.effectiveW, capture.effectiveH, capture.blurW, capture.blurH].every(v => Number.isFinite(v) && v >= 1) ||
+        !capture.layout.dest.every(Number.isFinite) || !capture.srcUV.every(Number.isFinite) ||
+        !capture.blurSrcUV.every(Number.isFinite)) return;
     const { blurRect, blurW, blurH, blurSrcUV, srcUV } = capture;
     const { reuseBlur, reuseCrossFrame, blurInputKey } = this._blurReuse(srcTex, capture, firstPaintThisFrame);
     const effectiveTex = this._cropSource(_paintNode, srcTex, capture, reuseBlur);
