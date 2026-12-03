@@ -520,6 +520,11 @@ export class OrbGlassManager {
 
         const width = global.stage.width;
         const height = global.stage.height;
+        if (!Number.isFinite(width) || !Number.isFinite(height) ||
+            width <= 0 || height <= 0) {
+            this._root.hide();
+            return;
+        }
         const adapter =
             VLIQ_GLASS_ADAPTERS.orb;
         const nowUs =
@@ -550,6 +555,10 @@ export class OrbGlassManager {
             targets.push(button);
 
         const regions = [];
+        let left = width;
+        let top = height;
+        let right = 0;
+        let bottom = 0;
         let motionActive = false;
 
         for (const actor of targets) {
@@ -587,6 +596,17 @@ export class OrbGlassManager {
                 continue;
 
             const [x, y, w, h] = rect;
+            const x1 = Math.max(0, Math.floor(x - PAD));
+            const y1 = Math.max(0, Math.floor(y - PAD));
+            const x2 = Math.min(width, Math.ceil(x + w + PAD));
+            const y2 = Math.min(height, Math.ceil(y + h + PAD));
+            if (x2 <= x1 || y2 <= y1)
+                continue;
+
+            left = Math.min(left, x1);
+            top = Math.min(top, y1);
+            right = Math.max(right, x2);
+            bottom = Math.max(bottom, y2);
 
             if (actor === this._orbFace) {
                 const orbRectKey = [
@@ -641,6 +661,12 @@ export class OrbGlassManager {
             return;
         }
 
+        // The capture and shader both use stage coordinates. Clip their
+        // parent at the destination so that a raw clone cannot cover the
+        // desktop if Mutter bypasses or disables a child offscreen effect.
+        this._vendor.setClipIfChanged(
+            this._root, left, top, right - left, bottom - top
+        );
         this._ensureBatchCount(
             Math.ceil(regions.length / REGIONS_PER_BATCH)
         );

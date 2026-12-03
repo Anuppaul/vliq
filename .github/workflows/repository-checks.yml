@@ -20,6 +20,13 @@ jobs:
       - name: Check shell script syntax
         run: bash -n gnome-shell/install.sh
 
+      - name: Test deferred installation and offscreen glass pixels
+        run: |
+          bash tools/test_installer_next_login.sh
+          python3 -m venv "$RUNNER_TEMP/vliq-test-env"
+          "$RUNNER_TEMP/vliq-test-env/bin/pip" install moderngl==5.12.0
+          LIBGL_ALWAYS_SOFTWARE=1 "$RUNNER_TEMP/vliq-test-env/bin/python" tools/test_gpu_shader_pixels.py
+
       - name: Test performance sampler and runtime packaging
         run: python3 -m unittest discover -s tools -p 'test_*.py'
 

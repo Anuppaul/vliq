@@ -553,6 +553,14 @@ export const LiquidEffect = GObject.registerClass({
     if (isLiveGlassEffect(this))
       this._registeredCaptureTex = registerCaptureOwner(this, srcTex, this._registeredCaptureTex);
     const capture = this._captureLayout(srcTex);
+    // The shader maps UVs through its logical resolution. If a monitor-sized
+    // capture arrives first, a zero resolution maps every pixel to the origin;
+    // a stale small resolution stretches its mask across the new allocation.
+    if (this._usesCaptureSurface() &&
+        !(capture.resW >= 1 && capture.resH >= 1 &&
+          Math.abs(capture.resW - capture.effectiveW) <= 1 &&
+          Math.abs(capture.resH - capture.effectiveH) <= 1))
+      return;
     if (![capture.effectiveW, capture.effectiveH, capture.blurW, capture.blurH].every(v => Number.isFinite(v) && v >= 1) ||
         !capture.layout.dest.every(Number.isFinite) || !capture.srcUV.every(Number.isFinite) ||
         !capture.blurSrcUV.every(Number.isFinite)) return;
@@ -684,6 +692,10 @@ export const LiquidEffect = GObject.registerClass({
         this._uniforms.attach(this._pipelines.composite);
         this._pipelineFailures = 0;
       } catch (e) {
+        // initialize() allocates the composite before installing its shader;
+        // attach() also seeds uniforms incrementally. Never reuse partial state.
+        this._uniforms.attach(null);
+        this._pipelines.clear();
         // Ignore transient first-paint failures during GNOME allocation.
         // After repeated Cogl failures the native CSS backend can take over.
         if (++this._pipelineFailures >= 3)

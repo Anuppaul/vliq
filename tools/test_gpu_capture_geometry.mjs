@@ -95,3 +95,78 @@ p.add(parent,fb,{},40,40,[0,0,1,1]);assert.equal(projections,1);assert.equal(nod
 p.composite(parent,{},[0,0,0,40],[0,0,1,1],[0,0,1,1]);assert.equal(nodes,1);
 p.composite(parent,{},[0,0,40,40],[0,0,1,1],[0,0,1,1]);assert.equal(nodes,2);
 console.log('GPU capture and deferred pass geometry regression PASS');
+
+const targetStart = src.indexOf('    vfunc_paint_target(_paintNode, paintContext) {');
+const PaintTarget = new Function('Base', 'frameSerialIsLive', 'ensureFrameSerialHook',
+    'frameSerial', 'isLiveGlassEffect', 'return class extends Base {' + src.slice(targetStart, end) + '}'
+)(Base, () => true, () => {}, 1, () => false);
+let shaderW = 0, shaderH = 0, compositesQueued = 0, blurChecks = 0;
+const target = Object.assign(new PaintTarget(), {
+    _owner: 'dock', _blur: {passCount: 0},
+    _notePaint() {}, _runLiveGeometryHook() {}, _preparePaint() { return true; },
+    get_texture() { return {get_width: () => 1920, get_height: () => 1080}; },
+    _captureLayout() {
+        return {
+            effectiveW: 1920, effectiveH: 1080, resW: shaderW, resH: shaderH,
+            blurW: 1920, blurH: 1080, layout: {dest: [0, 0, 1920, 1080]},
+            srcUV: [0, 0, 1, 1], blurSrcUV: [0, 0, 1, 1],
+        };
+    },
+    _blurReuse() { return {reuseBlur: true}; }, _cropSource(_node, tex) { return tex; },
+    _resizeBlur() { blurChecks++; return true; }, _bindCompositeLayers() { return [0, 0, 1, 1]; },
+    _compositePaint() { compositesQueued++; return null; },
+});
+for (const dimensions of [[0, 0], [1920, 0], [NaN, 1080], [Infinity, 1080], [1, 1], [1280, 720]]) {
+    [shaderW, shaderH] = dimensions;
+    target.vfunc_paint_target({}, {});
+    assert.equal(compositesQueued, 0, 'stale shader resolution must never scale a mask across the monitor');
+    assert.equal(blurChecks, 0, 'no blur work for an unpaintable capture');
+}
+[shaderW, shaderH] = [1919.75, 1080];
+target.vfunc_paint_target({}, {});
+assert.equal(compositesQueued, 1, 'normal fractional logical rounding still paints');
+
+const prepareStart = src.indexOf('    _preparePaint() {');
+const prepareEnd = src.indexOf('    _captureLayout(srcTex) {', prepareStart);
+const PipelineEffect = new Function('return class {' + src.slice(prepareStart, prepareEnd) + '}')();
+for (const failAt of ['install shader', 'seed uniforms']) {
+    let attempts = 0;
+    const pipelines = {
+        initialize() {
+            attempts++;
+            this.downsample = {}; this.upsample = {}; this.composite = {};
+            if (attempts === 1 && failAt === 'install shader') throw Error(failAt);
+        },
+        clear() { this.downsample = this.upsample = this.composite = null; },
+    };
+    const effect = Object.assign(new PipelineEffect(), {
+        _shadersLoaded: true, _pipelineFailures: 0, _pipelines: pipelines, _blur: {},
+        _getCoglContext() { return {}; },
+        _uniforms: {attach(pipeline) {
+            if (pipeline && attempts === 1 && failAt === 'seed uniforms') throw Error(failAt);
+        }},
+    });
+    assert.equal(effect._preparePaint(), false);
+    assert.equal(effect._preparePaint(), true);
+    assert.equal(attempts, 2, 'the next paint must fully initialize after failure to ' + failAt);
+}
+console.log('GPU startup resolution and incomplete pipeline regressions PASS');
+
+const shaderCode = await readFile(new URL('rendering/shaderSource.js', root), 'utf8');
+const splitShader = new Function(shaderCode.replace(/^export /gm, '') + '\nreturn splitShader;')();
+const pipelinesCode = await readFile(new URL('rendering/pipelines.js', root), 'utf8');
+const Pipelines = new Function('splitShader', 'Cogl', pipelinesCode.replace(/^import .*;$/gm, '')
+    .replace(/^export /gm, '') + '\nreturn ShaderPipelines;')(splitShader, {
+        SnippetHook: {FRAGMENT: 1}, Snippet: {new() { return {set_replace() {}}; }},
+    });
+let attached = 0;
+const bundle = new Pipelines();
+bundle.composite = {add_snippet() { attached++; }};
+for (const source of ['', 'uniform float bright;', 'void main() {}', 'void main() {']) {
+    bundle._glassSource = source;
+    assert.throws(() => bundle._loadCompositeShader(), /shader/i,
+        'an unreadable mask must not publish an unmasked Cogl pipeline');
+}
+bundle._glassSource = 'void main() { cogl_color_out = vec4(0.0); }';
+bundle._loadCompositeShader();
+assert.equal(attached, 1);

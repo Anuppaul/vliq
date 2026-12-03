@@ -53,7 +53,7 @@ for (const owner of ['vliq-popup', 'vliq-panel-local', 'dock', 'osd', 'notificat
             _preparePaint() { return failure !== 'prepare'; },
             get_texture() { return failure === 'texture' ? null : {get_width: () => 40, get_height: () => 40}; },
             _captureLayout() { return {
-                effectiveW: 40, effectiveH: 40, blurW: 20, blurH: 20,
+                resW: 40, resH: 40, effectiveW: 40, effectiveH: 40, blurW: 20, blurH: 20,
                 layout: {dest: [0, 0, 40, 40]}, srcUV: [0, 0, 1, 1], blurSrcUV: [0, 0, 1, 1],
             }; },
             _blurReuse() { return {}; }, _cropSource(_node, tex) { return tex; },

@@ -346,7 +346,7 @@ async function importVendorModules(root) {
             utils.releaseAllClonedWindowActors,
     };
 }
-function validateVendorApi(vendor) {
+export function validateVendorApi(vendor) {
     const required = [
         'LiquidEffect',
         'UnpickableActor',
