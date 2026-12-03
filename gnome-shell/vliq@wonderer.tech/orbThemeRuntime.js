@@ -291,6 +291,12 @@ export default class VLIQRuntime extends Extension {
         this._geometryActors = [];
 
         this._removeStaleLayers();
+        // GNOME's startup animation temporarily owns the compositor scene
+        // and monitor layout. Do not attach optical effects or move panel
+        // chrome until its native startup-complete signal.
+        await this._waitForDesktopStartup();
+        if (this._disabled || lifecycle !== this._lifecycleGeneration)
+            return;
         this._createLayer();
 
         this._searchSurfaceManager =
@@ -389,6 +395,33 @@ export default class VLIQRuntime extends Extension {
         console.log(
             '[VLIQ] Full Orb + system Liquid Glass runtime active'
         );
+    }
+
+    _waitForDesktopStartup() {
+        const layout = Main.layoutManager;
+        if (!layout?._startingUp)
+            return Promise.resolve();
+        return new Promise(resolve => {
+            let id = 0;
+            const finish = () => {
+                if (this._cancelDesktopStartup !== finish)
+                    return;
+                this._cancelDesktopStartup = null;
+                if (id) {
+                    try { layout.disconnect(id); } catch {}
+                    id = 0;
+                }
+                resolve();
+            };
+            this._cancelDesktopStartup = finish;
+            try {
+                id = layout.connect('startup-complete', finish);
+                if (!layout._startingUp)
+                    finish();
+            } catch {
+                finish();
+            }
+        });
     }
 
     _publishRendererStatus(value) {
@@ -551,6 +584,7 @@ export default class VLIQRuntime extends Extension {
         if (this._disabled)
             return;
         this._disabled = true;
+        this._cancelDesktopStartup?.();
         this._lifecycleGeneration = (this._lifecycleGeneration ?? 0) + 1;
         this._rendererGeneration = (this._rendererGeneration ?? 0) + 1;
         if (globalThis[RUNTIME_SINGLETON_KEY] === this)

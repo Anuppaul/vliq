@@ -26,5 +26,32 @@ c._settings={get_boolean:()=>true};
 c._ensureUi=()=>{throw Error('locked session reached UI construction');};
 Main.sessionMode.isLocked=true;original.call(c);
 Main.sessionMode.isLocked=false;
-assert.match(src,/get_seat_state\?\.\(\) !== Clutter\.GrabState\.ALL/);
+assert.match(src,/Clutter\.GrabState\?\.ALL/);
+assert.doesNotMatch(src,/Clutter\.GrabState\.ALL/);
+// Exercise the actual GNOME 50 _open path, where neither the enum nor
+// get_seat_state exists. A rejected legacy grab must still be released.
+const layer = {opacity:0,show(){},ease(){},contains(){return false;}};
+let focus=layer, handle={}, closes=0, focused=0;
+Main.actionMode=1;
+Main.pushModal=()=>handle;
+const NativeController=new Function('Main','Shell','Clutter','global','console',
+    'return '+clean.slice(clean.indexOf('class SpotlightSearchController')))(
+    Main,Shell,{AnimationMode:{EASE_OUT_QUAD:1}},
+    {stage:{get_key_focus:()=>focus}},{warn(){}});
+const native=Object.create(NativeController.prototype);
+Object.assign(native,{_enabled:true,_visible:false,_settings:{get_boolean:()=>true},
+    _layer:layer,_card:{ease(){}},_entry:{grab_key_focus(){focused++;}},
+    _ensureUi(){},_syncGeometry(){},_clearSearch(){},
+    _scheduleAdaptiveTextRefresh(){},close(){closes++;this._visible=false;}});
+native._open();
+assert.equal(focused,1);
+assert.equal(closes,0);
+native._visible=false;
+focus={};
+native._open();
+assert.equal(closes,1);
+native._visible=false;
+focus=layer;handle=null;
+native._open();
+assert.equal(closes,2);
 console.log('Spotlight session guard: lock, greeter, modal and normal/overview PASS.');

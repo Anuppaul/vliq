@@ -145,7 +145,7 @@ class EGOReleaseArchiveTests(unittest.TestCase):
         self.assertIn("Main.wm.addKeybinding", search)
         self.assertIn("Main.wm.removeKeybinding(KEYBINDING_NAME)", search)
         self.assertIn("session.isLocked || session.isGreeter", search)
-        self.assertIn("Clutter.GrabState.ALL", search)
+        self.assertIn("Clutter.GrabState?.ALL", search)
         self.assertIn("['&lt;Super&gt;&lt;Alt&gt;space']", canonical)
         self.assertIn("settings.get_strv('spotlight-keybinding')",
                       self.package["prefs.js"].decode())

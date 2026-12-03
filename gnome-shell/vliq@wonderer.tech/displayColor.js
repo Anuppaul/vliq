@@ -20,12 +20,13 @@ export class DisplayColorManager {
         const toggle = new QuickToggle({
             title: 'Display Color',
             subtitle: 'Color',
+            checked: false,
             gicon: new Gio.FileIcon({file: icon}),
             toggleMode: true,
         });
         this._toggle = toggle;
         this._toggleId = toggle.connect('notify::checked', () => {
-            if (this._syncing)
+            if (this._toggle !== toggle || this._syncing || this._shuttingDown)
                 return;
             this._syncing = true;
             try {
@@ -38,24 +39,57 @@ export class DisplayColorManager {
                 this._syncing = false;
             }
         });
-        menu.addItem(toggle, 1);
-        // Rebuild the effect's cached texture after display topology changes.
-        this._monitorsId = Main.layoutManager.connect('monitors-changed', () => {
-            if (!toggle.checked)
-                return;
-            this._removeEffect();
-            if (!this._enableEffect())
-                toggle.checked = false;
-        });
+        this._shuttingDown = false;
+        try {
+            menu.addItem(toggle, 1);
+            // A fullscreen offscreen texture must never survive a session
+            // shutdown, lock or display topology change. Return to Color;
+            // only an explicit new user action may enable desaturation.
+            this._layout = Main.layoutManager;
+            this._monitorsId = this._layout.connect('monitors-changed', () => this._resetColor());
+            this._session = Main.sessionMode;
+            this._sessionId = this._session.connect('updated', () => {
+                if (this._session.isLocked || this._session.isGreeter)
+                    this._resetColor();
+            });
+            this._shutdownId = global.connect('shutdown', () => {
+                this._shuttingDown = true;
+                this._resetColor();
+            });
+        } catch (error) {
+            this.cleanup();
+            throw error;
+        }
+    }
+
+    _resetColor() {
+        this._removeEffect();
+        const toggle = this._toggle;
+        if (!toggle)
+            return;
+        const syncing = this._syncing;
+        this._syncing = true;
+        try {
+            toggle.checked = false;
+            toggle.subtitle = 'Color';
+        } finally {
+            this._syncing = syncing;
+        }
     }
 
     _enableEffect() {
         if (this._effect)
             return true;
-        const host = getFullDesktopBrightnessHost();
-        const compositor = global.compositor;
         try {
-            if (!host || host.get_effect(EFFECT) ||
+            if (this._shuttingDown || Main.layoutManager?._startingUp ||
+                Main.sessionMode?.isLocked || Main.sessionMode?.isGreeter)
+                return false;
+            const host = getFullDesktopBrightnessHost();
+            const compositor = global.compositor;
+            if (!host || host.get_stage?.() !== global.stage ||
+                !host.mapped || !host.has_allocation?.() ||
+                !Number.isFinite(host.width) || !Number.isFinite(host.height) ||
+                host.width <= 1 || host.height <= 1 || host.get_effect(EFFECT) ||
                 typeof compositor?.disable_unredirect !== 'function' ||
                 typeof compositor?.enable_unredirect !== 'function')
                 return false;
@@ -91,11 +125,20 @@ export class DisplayColorManager {
     }
 
     cleanup() {
-        if (this._monitorsId) {
-            try { Main.layoutManager.disconnect(this._monitorsId); } catch {}
-            this._monitorsId = 0;
+        this._shuttingDown = true;
+        for (const [owner, key] of [
+            [this._layout, '_monitorsId'],
+            [this._session, '_sessionId'],
+            [global, '_shutdownId'],
+        ]) {
+            const id = this[key];
+            this[key] = 0;
+            if (id) {
+                try { owner?.disconnect(id); } catch {}
+            }
         }
-        this._removeEffect();
+        this._layout = this._session = null;
+        this._resetColor();
         const toggle = this._toggle;
         this._toggle = null;
         if (toggle && this._toggleId) {
