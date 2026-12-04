@@ -17,6 +17,7 @@ const DOCK_UUIDS = [
     'ubuntu-dock@ubuntu.com',
     'dash-to-dock@micxgx.gmail.com',
 ];
+const MAX_PANEL_SETUP_RETRIES = 8;
 
 export class NativeCssIntegration {
     constructor({vliqSettings}) {
@@ -36,6 +37,10 @@ export class NativeCssIntegration {
         this._enabled = false;
         this._launcher = null;
         this._launcherHover = null;
+        this._panelRetryId = 0;
+        this._panelRetryAttempts = 0;
+        this._panelReadinessSignals = [];
+        this._settingUpPanel = false;
     }
 
     _dockEntries() {
@@ -63,6 +68,30 @@ export class NativeCssIntegration {
                 }
             } catch {
                 // An unavailable Dock must not block native GNOME layouts.
+            }
+        }
+
+        // Current Ubuntu/Dash-to-Dock exports its manager at module scope,
+        // not on extension.stateObj. Its existing chrome root is still a
+        // named direct child of uiGroup. Resolve that actor without loading
+        // another extension's JS or depending on the GPU renderer bridge.
+        const layout = Main.layoutManager;
+        const host = layout?.uiGroup ?? Main.uiGroup;
+        for (const root of host?.get_children?.() ?? []) {
+            try {
+                if (root?.get_name?.() !== 'dashtodockContainer' ||
+                    root === layout?.panelBox || root === Main.panel ||
+                    (layout?.panelBox && root.contains?.(layout.panelBox)) ||
+                    (Main.panel && root.contains?.(Main.panel)))
+                    continue;
+                if (entries.some(entry => entry.container === root ||
+                    root.contains?.(entry.container)))
+                    continue;
+                // BottomTaskbar owns concealment and restores the exact
+                // prior visibility/input state when leaving Bottom mode.
+                entries.push({container: root, panelBackgroundActor: null});
+            } catch {
+                // Native Dock may be destroyed/replaced during monitor setup.
             }
         }
         return entries;
@@ -216,6 +245,131 @@ export class NativeCssIntegration {
         this._refreshMilkyAppearance();
     }
 
+    _publishPanelPending() {
+        try {
+            const key = 'top-header-runtime-status';
+            const message = 'Waiting for native GNOME panel controls';
+            if (this._settings?.get_string?.(key) !== message)
+                this._settings?.set_string?.(key, message);
+        } catch {}
+    }
+
+    _clearPanelReadiness() {
+        if (this._panelRetryId) {
+            try { GLib.source_remove(this._panelRetryId); } catch {}
+            this._panelRetryId = 0;
+        }
+        for (const {actor, id} of this._panelReadinessSignals) {
+            try { actor.disconnect(id); } catch {}
+        }
+        this._panelReadinessSignals = [];
+    }
+
+    _schedulePanelRetry() {
+        if (!this._enabled || this._topPanelIslands || this._panelRetryId ||
+            this._panelRetryAttempts >= MAX_PANEL_SETUP_RETRIES)
+            return;
+        this._panelRetryId = GLib.timeout_add_seconds(
+            GLib.PRIORITY_DEFAULT, 1, () => {
+                this._panelRetryId = 0;
+                this._panelRetryAttempts++;
+                if (!this._ensurePanelLayout())
+                    this._schedulePanelRetry();
+                return GLib.SOURCE_REMOVE;
+            });
+    }
+
+    _watchPanelReadiness() {
+        if (!this._enabled || this._topPanelIslands)
+            return;
+        // Retry only while native controls are pending. Stop the bounded
+        // timer after eight attempts; desktop events can still recover later.
+        if (this._panelReadinessSignals.length === 0) {
+            const retry = () => {
+                if (!this._enabled || this._settingUpPanel)
+                    return;
+                this._panelRetryAttempts = 0;
+                if (!this._ensurePanelLayout())
+                    this._schedulePanelRetry();
+            };
+            for (const [actor, signal] of [
+                [Main.layoutManager, 'startup-complete'],
+                [Main.layoutManager, 'monitors-changed'],
+                [this._host, 'child-added'],
+            ]) {
+                try {
+                    const id = actor?.connect?.(signal, retry);
+                    if (id)
+                        this._panelReadinessSignals.push({actor, id});
+                } catch {}
+            }
+        }
+        this._schedulePanelRetry();
+    }
+
+    _ensurePanelLayout() {
+        if (!this._enabled || this._settingUpPanel)
+            return false;
+        if (this._topPanelIslands)
+            return true;
+        if (!Main.panel) {
+            this._publishPanelPending();
+            return false;
+        }
+
+        this._settingUpPanel = true;
+        let panel = null;
+        try {
+            // uiGroup may become available along with the late panel. Bind
+            // native theme classes before publishing the recovered layout.
+            if (!this._host) {
+                this._host = Main.layoutManager?.uiGroup ?? Main.uiGroup ?? null;
+                this._host?.add_style_class_name?.('vliq-native-css');
+                this._syncSystemTheme();
+            }
+            panel = new TopBarIslands({
+                vendor: null,
+                settings: null,
+                layoutSettings: this._settings,
+                forceCssOnly: true,
+                getDockEntries: () => this._dockEntries(),
+                onLauncherClick: this._launcher,
+                onLauncherHover: this._launcherHover,
+                readAppearance: () => this._readMilkyAppearance(),
+                onLayoutChanged: () => this._syncMilkyNativeActors(
+                    this._readMilkyAppearance()),
+            });
+            // setup publishes layout status synchronously. Expose ownership
+            // first so a late startup can move Orb into its taskbar launcher
+            // through the runtime's existing status notification.
+            this._topPanelIslands = panel;
+            if (!panel.setup())
+                throw new Error('native panel layout is not ready');
+            this._syncMilkyNativeActors(this._readMilkyAppearance());
+            this._fullscreenGuard = new FullscreenPanelChromeGuard({
+                layout: Main.layoutManager,
+                display: global.display,
+                panel: Main.panel,
+                panelManager: panel,
+            });
+            this._fullscreenGuard.setup();
+            this._clearPanelReadiness();
+            return true;
+        } catch (error) {
+            try { this._fullscreenGuard?.cleanup(); } catch {}
+            this._fullscreenGuard = null;
+            // Clear ownership before cleanup emits the inactive status.
+            this._topPanelIslands = null;
+            try { panel?.cleanup(); } catch {}
+            this._publishPanelPending();
+            if (this._panelRetryAttempts === 0)
+                console.warn('[VLIQ][NativeCSS] panel setup pending: ' + error);
+            return false;
+        } finally {
+            this._settingUpPanel = false;
+        }
+    }
+
     enable() {
         if (this._enabled)
             return;
@@ -239,36 +393,16 @@ export class NativeCssIntegration {
                 'changed', (_settings, key) => {
                     if (key === 'glass-style')
                         this._refreshMilkyAppearance();
+                    else if (key === 'top-header-layout' && !this._topPanelIslands) {
+                        this._panelRetryAttempts = 0;
+                        if (!this._ensurePanelLayout())
+                            this._watchPanelReadiness();
+                    }
                 }
             ) ?? 0;
             this._syncSystemTheme();
-            if (!Main.panel)
-                return;
-            const panel = new TopBarIslands({
-                vendor: null,
-                settings: null,
-                layoutSettings: this._settings,
-                forceCssOnly: true,
-                getDockEntries: () => this._dockEntries(),
-                onLauncherClick: this._launcher,
-                onLauncherHover: this._launcherHover,
-                readAppearance: () => this._readMilkyAppearance(),
-                onLayoutChanged: () => this._syncMilkyNativeActors(
-                    this._readMilkyAppearance()),
-            });
-            if (!panel.setup()) {
-                panel.cleanup();
-                return;
-            }
-            this._topPanelIslands = panel;
-            this._syncMilkyNativeActors(this._readMilkyAppearance());
-            this._fullscreenGuard = new FullscreenPanelChromeGuard({
-                layout: Main.layoutManager,
-                display: global.display,
-                panel: Main.panel,
-                panelManager: panel,
-            });
-            this._fullscreenGuard.setup();
+            if (!this._ensurePanelLayout())
+                this._watchPanelReadiness();
         } catch (error) {
             this.disable();
             throw error;
@@ -310,6 +444,8 @@ export class NativeCssIntegration {
         if (!this._enabled)
             return;
         this._enabled = false;
+        this._clearPanelReadiness();
+        this._panelRetryAttempts = 0;
         try { this._fullscreenGuard?.cleanup(); } catch {}
         this._fullscreenGuard = null;
         try { this._topPanelIslands?.cleanup(); } catch {}

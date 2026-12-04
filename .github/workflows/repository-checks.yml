@@ -75,6 +75,7 @@ jobs:
             tools/test_quick_control_contrast.mjs \
             tools/test_quick_brightness.mjs \
             tools/test_native_css_renderer.mjs \
+            tools/test_native_taskbar_composition.mjs \
             tools/test_native_milky_controls.mjs \
             tools/test_milky_actor_paint.mjs \
             tools/test_milky_fixed_roles.mjs \
