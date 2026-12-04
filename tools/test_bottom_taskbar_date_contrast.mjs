@@ -151,10 +151,15 @@ assert.match(clock.style, /color: #F9F6F2 !important;/,
     'native dark fallback uses light foreground');
 panel.classes.add('vliq-system-dark-taskbar');
 manager._applyRootPolarity(panel, false);
+assert.match(clock.style, /color: #F9F6F2 !important;/,
+    'native Dark Style uses light ink even with a stale GPU polarity');
+assert.match(otherLabel.style, /color: #F9F6F2;/);
+assert.ok(panel.classes.has('vliq-status-ink-light'));
+uiGroup.classes.add('vliq-global-milky');
+manager._applyRootPolarity(panel, false);
 assert.match(clock.style, /color: #19171D !important;/,
-    'the explicit white bottom material overrides native Dark Style');
-assert.match(otherLabel.style, /color: #19171D;/);
-assert.ok(panel.classes.has('vliq-status-ink-dark'));
+    'Milky retains the fixed white bar and dark ink');
+uiGroup.classes.delete('vliq-global-milky');
 panel.classes.delete('vliq-system-dark-taskbar');
 uiGroup.classes.delete('vliq-native-css-dark');
 uiGroup.classes.delete('vliq-native-css');

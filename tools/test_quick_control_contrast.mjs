@@ -250,7 +250,7 @@ function testBottomTaskbarContrast(css) {
     const cases = [
         ['native light', 'vliq-native-css', 'vliq-status-ink-light', '#32343b'],
         ['native dark fallback', 'vliq-native-css vliq-native-css-dark', '', '#F9F6F2'],
-        ['native Dark Style white bar', 'vliq-native-css vliq-native-css-dark', 'vliq-system-dark-taskbar vliq-status-ink-light', '#32343b'],
+        ['native Dark Style dark bar', 'vliq-native-css vliq-native-css-dark', 'vliq-system-dark-taskbar vliq-status-ink-dark', '#F9F6F2'],
         ['native Milky', 'vliq-native-css vliq-native-css-dark vliq-global-milky', 'vliq-status-ink-light', '#32343b'],
         ['GPU bright sample', '', 'vliq-status-ink-dark', '#32343b'],
         ['GPU dark sample', '', 'vliq-status-ink-light', '#F9F6F2'],
@@ -284,9 +284,28 @@ function testBottomTaskbarContrast(css) {
         assert.equal(computed(actor('StIcon', '', launcher), sheet).color, ink, name + ' launcher');
         assert.equal(computed(actor('StWidget', 'workspace-dot', activities), sheet)['background-color'], ink, name + ' workspace');
         assert.equal(computed(actor('StIcon', '', app), sheet).color, '#123456', name + ' app icon');
-        if (name === 'native Dark Style white bar')
-            assert.equal(computed(panel, sheet)['background-color'], 'rgba(245,249,255,0.60)', name);
+        if (name === 'native Dark Style dark bar') {
+            assert.equal(computed(panel, sheet)['background-color'], 'rgba(29,31,35,0.98)', name);
+            assert.equal(computed(actor('StWidget', 'vliq-taskbar-running-dot', app), sheet)['background-color'], ink, name + ' running dot');
+            const popup = actor('StBoxLayout', 'popup-menu-content quick-settings', host);
+            assert.equal(computed(popup, sheet)['background-color'], 'rgba(29, 31, 35, 0.97)', 'Native Dark Quick Settings background stays unchanged');
+            assert.equal(computed(actor('StLabel', '', popup), sheet).color, '#F9F6F2', 'Native Dark Quick Settings text stays unchanged');
+        }
     }
 }
 testBottomTaskbarContrast(css);
 console.log('Bottom Taskbar foreground cascade across both renderers PASS.');
+
+const dotMethod = (await readFile(new URL('../gnome-shell/vliq@wonderer.tech/bottomTaskbar.js', import.meta.url), 'utf8'))
+    .split('    _readRunningDotInk() {')[1].split('    _syncRunningDotInk() {')[0];
+const readDotInk = new Function('Main', 'return function() {' + dotMethod)({});
+for (const [hostClasses, panelClasses, ink] of [
+    ['vliq-native-css', 'vliq-status-ink-light', '#32343b'],
+    ['vliq-native-css vliq-native-css-dark', 'vliq-system-dark-taskbar vliq-status-ink-dark', '#F9F6F2'],
+    ['vliq-native-css vliq-native-css-dark vliq-global-milky', 'vliq-system-dark-taskbar', '#32343b'],
+    ['', 'vliq-system-dark-taskbar', '#32343b'],
+    ['', 'vliq-status-ink-light', '#F9F6F2'],
+]) {
+    const classes = value => ({has_style_class_name: name => value.split(' ').includes(name)});
+    assert.equal(readDotInk.call({_panel: classes(panelClasses), _layout: {uiGroup: classes(hostClasses)}}), ink);
+}

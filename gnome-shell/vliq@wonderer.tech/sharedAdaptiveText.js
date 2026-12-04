@@ -505,10 +505,12 @@ export class SharedAdaptiveTextManager {
         const bottom = panel.has_style_class_name?.('vliq-bottom-taskbar');
         // Match the material-specific clock on Bottom, and the fixed black
         // Milky header elsewhere. Otherwise reuse the existing panel sample.
-        if (bottom && (milky || panel.has_style_class_name?.('vliq-system-dark-taskbar')))
+        if (bottom && milky)
             useDarkText = true;
         else if (bottom && host?.has_style_class_name?.('vliq-native-css'))
             useDarkText = !host.has_style_class_name('vliq-native-css-dark');
+        else if (bottom && panel.has_style_class_name?.('vliq-system-dark-taskbar'))
+            useDarkText = true;
         else if (bottom)
             useDarkText = useDarkText ?? false;
         else if (milky)
