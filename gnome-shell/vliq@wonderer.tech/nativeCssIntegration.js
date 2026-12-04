@@ -187,6 +187,13 @@ export class NativeCssIntegration {
             return;
         const state = this._readMilkyAppearance();
         this._isMilky = state.milky;
+        // GNOME St matches pseudo-class names, not browser :not() functions.
+        // Publish the resolved dark material explicitly instead. This marker
+        // owns only Bottom Taskbar paint; popup styling is independent.
+        if (state.systemDarkTaskbar && !state.milky)
+            this._host?.add_style_class_name?.('vliq-native-taskbar-dark');
+        else
+            this._host?.remove_style_class_name?.('vliq-native-taskbar-dark');
         if (state.milky)
             this._host?.add_style_class_name?.('vliq-global-milky');
         else
@@ -466,6 +473,7 @@ export class NativeCssIntegration {
         this._cleanupMilkyStylesheet();
         this._host?.remove_style_class_name?.('vliq-global-milky');
         this._host?.remove_style_class_name?.('vliq-milky-black');
+        this._host?.remove_style_class_name?.('vliq-native-taskbar-dark');
         this._host?.remove_style_class_name?.('vliq-native-css-dark');
         this._host?.remove_style_class_name?.('vliq-native-css');
         this._host = null;

@@ -44,12 +44,11 @@ function actor(type, classes, parent = null, states = []) {
 function matchesCompound(node, compound) {
     if (!node)
         return false;
-    let excluded = false;
-    compound = compound.replace(/:not\(([^)]+)\)/g, (_, inner) => {
-        excluded ||= matchesCompound(node, inner);
-        return '';
-    });
-    if (excluded)
+    // GNOME 50.1 src/st/st-theme.c::pseudo_class_add_sel_matches_style
+    // compares the pseudo-class name with the actor's pseudo-class list.
+    // A functional selector such as :not(...) is not browser negation.
+    // Never let a browser-style evaluator certify such an override.
+    if (/:[-\w]+\(/.test(compound))
         return false;
     const type = compound.match(/^[\w-]+/);
     if (type && type[0] !== node.type)
@@ -82,7 +81,7 @@ function matchesSelector(node, selector) {
 }
 
 function specificity(selector) {
-    selector = selector.replace(/:not\(([^)]+)\)/g, '$1');
+    // Only supported, non-functional selectors reach cascade matching.
     return [
         (selector.match(/#[\w-]+/g) ?? []).length,
         (selector.match(/[.:][\w-]+/g) ?? []).length,
@@ -250,7 +249,8 @@ function testBottomTaskbarContrast(css) {
     const cases = [
         ['native light', 'vliq-native-css', 'vliq-status-ink-light', '#32343b'],
         ['native dark fallback', 'vliq-native-css vliq-native-css-dark', '', '#F9F6F2'],
-        ['native Dark Style dark bar', 'vliq-native-css vliq-native-css-dark', 'vliq-system-dark-taskbar vliq-status-ink-dark', '#F9F6F2'],
+        ['native Dark Style dark bar', 'vliq-native-css vliq-native-css-dark vliq-native-taskbar-dark', 'vliq-system-dark-taskbar vliq-status-ink-dark', '#F9F6F2'],
+        ['native dark transition with stale light class', 'vliq-native-css vliq-native-css-dark vliq-native-taskbar-dark', 'vliq-system-dark-taskbar vliq-status-ink-light', '#F9F6F2'],
         ['native Milky', 'vliq-native-css vliq-native-css-dark vliq-global-milky', 'vliq-status-ink-light', '#32343b'],
         ['GPU bright sample', '', 'vliq-status-ink-dark', '#32343b'],
         ['GPU dark sample', '', 'vliq-status-ink-light', '#F9F6F2'],
@@ -284,7 +284,7 @@ function testBottomTaskbarContrast(css) {
         assert.equal(computed(actor('StIcon', '', launcher), sheet).color, ink, name + ' launcher');
         assert.equal(computed(actor('StWidget', 'workspace-dot', activities), sheet)['background-color'], ink, name + ' workspace');
         assert.equal(computed(actor('StIcon', '', app), sheet).color, '#123456', name + ' app icon');
-        if (name === 'native Dark Style dark bar') {
+        if (hostClasses.includes('vliq-native-taskbar-dark')) {
             assert.equal(computed(panel, sheet)['background-color'], 'rgba(29,31,35,0.98)', name);
             assert.equal(computed(actor('StWidget', 'vliq-taskbar-running-dot', app), sheet)['background-color'], ink, name + ' running dot');
             const popup = actor('StBoxLayout', 'popup-menu-content quick-settings', host);
@@ -293,6 +293,8 @@ function testBottomTaskbarContrast(css) {
         }
     }
 }
+assert.equal(matchesCompound(actor('StWidget', 'vliq-native-css'), '.vliq-native-css:not(.vliq-global-milky)'), false,
+    'St does not implement functional negation');
 testBottomTaskbarContrast(css);
 console.log('Bottom Taskbar foreground cascade across both renderers PASS.');
 
