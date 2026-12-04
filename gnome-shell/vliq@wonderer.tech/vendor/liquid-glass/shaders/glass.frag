@@ -759,6 +759,16 @@ vec4 panelFallback(vec2 pixel_coord, float coveredAlpha) {
 }
 
 void main() {
+    // Before Shell allocates the surface, zero resolution maps every pixel
+    // to (0, 0), inside the shader's minimum rounded box.
+    if (!(resolution_x >= 1.0 && resolution_y >= 1.0)) {
+        cogl_color_out = vec4(0.0);
+        return;
+    }
+    if (multi_region_mode <= 0.5 && !(dock_w > 0.0 && dock_h > 0.0)) {
+        cogl_color_out = vec4(0.0);
+        return;
+    }
     vec2 resolution = vec2(resolution_x, resolution_y);
     vec2 uv = cogl_tex_coord_in[0].st;
     

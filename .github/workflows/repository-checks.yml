@@ -20,6 +20,15 @@ jobs:
       - name: Check shell script syntax
         run: bash -n gnome-shell/install.sh
 
+      - name: Test deferred installation and offscreen glass pixels
+        run: |
+          bash tools/test_installer_next_login.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+          python3 -m venv "$RUNNER_TEMP/vliq-test-env"
+          "$RUNNER_TEMP/vliq-test-env/bin/pip" install moderngl==5.12.0
+          LIBGL_ALWAYS_SOFTWARE=1 "$RUNNER_TEMP/vliq-test-env/bin/python" tools/test_gpu_shader_pixels.py
+
       - name: Test performance sampler and runtime packaging
         run: python3 -m unittest discover -s tools -p 'test_*.py'
 
@@ -39,13 +48,20 @@ jobs:
             tools/test_glass_flicker.mjs \
             tools/test_native_dock_settings.mjs \
             tools/test_popup_overview_capture.mjs \
+            tools/test_popup_reopen_geometry.mjs \
+            tools/test_popup_capture_lifecycle.mjs \
+            tools/test_popup_sample_pixels.mjs \
             tools/test_window_clone_lifecycle.mjs \
             tools/test_gpu_resource_lifecycle.mjs \
             tools/test_frame_scheduler_lifecycle.mjs \
             tools/test_adaptive_sampling_lifecycle.mjs \
             tools/test_runtime_teardown_lifecycle.mjs \
             tools/test_native_api_ownership.mjs \
+            tools/test_renderer_startup_ownership.mjs \
             tools/test_spotlight_session_safety.mjs \
+            tools/test_boot_display_lifecycle.mjs \
+            tools/test_gpu_capture_geometry.mjs \
+            tools/test_gpu_composite_readiness.mjs \
             tools/test_background_mirror_lifecycle.mjs \
             tools/test_calendar_overview_backdrop.mjs \
             tools/test_calendar_flat_cards.mjs \
@@ -55,8 +71,11 @@ jobs:
             tools/test_quick_premium_spacing.mjs \
             tools/test_quick_expanded_milky_opacity.mjs \
             tools/test_quick_first_click.mjs \
+            tools/test_quick_theme_polarity.mjs \
+            tools/test_quick_control_contrast.mjs \
             tools/test_quick_brightness.mjs \
             tools/test_native_css_renderer.mjs \
+            tools/test_native_taskbar_composition.mjs \
             tools/test_native_milky_controls.mjs \
             tools/test_milky_actor_paint.mjs \
             tools/test_milky_fixed_roles.mjs \

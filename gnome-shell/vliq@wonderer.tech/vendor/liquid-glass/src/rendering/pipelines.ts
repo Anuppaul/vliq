@@ -173,9 +173,12 @@ export class ShaderPipelines {
    * since cogl_sampler0 is already declared automatically by Cogl.
    */
   private _loadCompositeShader(): void {
-    if (!this.composite || !this._glassSource) return;
+    if (!this.composite || !this._glassSource)
+      throw new Error('Missing glass composite shader');
 
     let { decl, body } = splitShader(this._glassSource, message => this._logger?.warn(message));
+    if (!body.trim())
+      throw new Error('Glass composite shader has no main body');
 
     // Rewrite the ShaderEffect-style sampler name to the FRAGMENT-hook name.
     decl = decl.replace(/uniform\s+sampler2D\s+cogl_sampler\d*\s*;[^\n]*/g, '');

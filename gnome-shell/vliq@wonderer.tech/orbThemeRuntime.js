@@ -11,7 +11,7 @@ import {ControlsState} from 'resource:///org/gnome/shell/ui/overviewControls.js'
 
 import {collectOrbApps} from './apps.js';
 import {BottomTaskbarPreview} from './bottomTaskbarPreview.js';
-import {LiquidGlassIntegration} from './liquidGlassDock.js';
+import {LiquidGlassIntegration, loadLiquidGlassVendorModules, validateVendorApi} from './liquidGlassDock.js';
 import {NativeCssIntegration} from './nativeCssIntegration.js';
 import {SearchSurfaceManager} from './searchSurface.js';
 import {SpotlightSearchController} from './spotlightSearch.js';
@@ -291,6 +291,12 @@ export default class VLIQRuntime extends Extension {
         this._geometryActors = [];
 
         this._removeStaleLayers();
+        // GNOME's startup animation temporarily owns the compositor scene
+        // and monitor layout. Do not attach optical effects or move panel
+        // chrome until its native startup-complete signal.
+        await this._waitForDesktopStartup();
+        if (this._disabled || lifecycle !== this._lifecycleGeneration)
+            return;
         this._createLayer();
 
         this._searchSurfaceManager =
@@ -391,6 +397,33 @@ export default class VLIQRuntime extends Extension {
         );
     }
 
+    _waitForDesktopStartup() {
+        const layout = Main.layoutManager;
+        if (!layout?._startingUp)
+            return Promise.resolve();
+        return new Promise(resolve => {
+            let id = 0;
+            const finish = () => {
+                if (this._cancelDesktopStartup !== finish)
+                    return;
+                this._cancelDesktopStartup = null;
+                if (id) {
+                    try { layout.disconnect(id); } catch {}
+                    id = 0;
+                }
+                resolve();
+            };
+            this._cancelDesktopStartup = finish;
+            try {
+                id = layout.connect('startup-complete', finish);
+                if (!layout._startingUp)
+                    finish();
+            } catch {
+                finish();
+            }
+        });
+    }
+
     _publishRendererStatus(value) {
         try {
             if (this._settings?.get_string('renderer-runtime-status') !== value)
@@ -423,6 +456,33 @@ export default class VLIQRuntime extends Extension {
             if (!current())
                 return;
             const old = this._liquidGlassIntegration;
+            const requested = this._settings?.get_string?.('renderer-backend') ?? 'auto';
+            const cssOnly = requested === 'native-css' ||
+                Boolean(this._rendererFailureReason);
+            let status = cssOnly
+                ? (requested === 'native-css'
+                    ? 'Native CSS (selected; no VLIQ shaders)'
+                    : 'Native CSS (shader unavailable: ' +
+                        this._rendererFailureReason + ')')
+                : 'Auto: Liquid/Frosted GPU renderer';
+            // Keep the current panel and Dock in place while GJS reads modules.
+            // A cached older module graph may also be missing required exports.
+            if (old instanceof NativeCssIntegration) {
+                if (cssOnly) {
+                    this._publishRendererStatus(status);
+                    return;
+                }
+                try {
+                    const vendor = await loadLiquidGlassVendorModules(this._settings);
+                    validateVendorApi(vendor);
+                } catch (error) {
+                    if (current())
+                        this._publishRendererStatus('Native CSS (GPU renderer unavailable: ' + error + ')');
+                    return;
+                }
+                if (!current())
+                    return;
+            }
             // A backend may own a native taskbar anchor that is about to die.
             // Close any open radial page/preview before destroying the anchor.
             if (old) {
@@ -435,18 +495,9 @@ export default class VLIQRuntime extends Extension {
             if (!current())
                 return;
 
-            const requested = this._settings?.get_string?.('renderer-backend') ?? 'auto';
-            const cssOnly = requested === 'native-css' ||
-                Boolean(this._rendererFailureReason);
             let candidate = null;
             let gpu = null;
             let startupFailure = '';
-            let status = cssOnly
-                ? (requested === 'native-css'
-                    ? 'Native CSS (selected; no VLIQ shaders)'
-                    : 'Native CSS (shader unavailable: ' +
-                        this._rendererFailureReason + ')')
-                : 'Auto: Liquid/Frosted GPU renderer';
             const start = async backend => {
                 candidate = backend;
                 this._startingBackend = backend;
@@ -551,6 +602,7 @@ export default class VLIQRuntime extends Extension {
         if (this._disabled)
             return;
         this._disabled = true;
+        this._cancelDesktopStartup?.();
         this._lifecycleGeneration = (this._lifecycleGeneration ?? 0) + 1;
         this._rendererGeneration = (this._rendererGeneration ?? 0) + 1;
         if (globalThis[RUNTIME_SINGLETON_KEY] === this)

@@ -367,6 +367,7 @@ export class DashManager {
         this.bgActor = new UnpickableActor();
         this.bgActor.set_name('liquid-glass-bg-actor');
         this.bgActor.set_size(1.0, 1.0);
+        setClipIfChanged(this.bgActor, 0, 0, 0, 0);
         // liquidBox: full-monitor-sized actor that holds the LiquidEffect.
         // LiquidEffect internally runs dual-Kawase blur passes before the glass composite,
         // so no separate blurBox/Shell.BlurEffect is needed.
@@ -511,6 +512,7 @@ export class DashManager {
                 startFrameSync();
             }
             else {
+                this._clearDockCapture();
                 this._stopFrameSync();
             }
         });
@@ -582,14 +584,16 @@ export class DashManager {
         }
 
         let bounds = this._readDockBounds();
-        if (!bounds)
-            return;
         // this._logger.log(`[Raw] ${absX}, ${absY}, ${baseW}, ${baseH}`);
         let monitorIndex = Main.layoutManager.findIndexForActor(this.targetActor);
         if (monitorIndex < 0) {
             monitorIndex = Main.layoutManager.primaryIndex;
         }
         let monitor = Main.layoutManager.monitors[monitorIndex] || Main.layoutManager.primaryMonitor;
+        if (!bounds || !monitor) {
+            this._clearDockCapture();
+            return;
+        }
         const edges = dockEdges(bounds, monitor);
 
         if (!this._preserveNativeGeometry) {
@@ -620,7 +624,13 @@ export class DashManager {
                 );
         }
         const { baseW, baseH } = bounds;
-        if (baseW <= 9 || baseH <= 9) {
+        // Like the panel-mode backdrop, a floating Dock is an edge strip. Allow
+        // long horizontal/vertical Docks, including high-DPI icon sizes.
+        const across = baseW >= baseH ? monitor.height : monitor.width;
+        const thickness = Math.min(baseW, baseH) + 2 * this._glassExpand;
+        if (!Number.isFinite(thickness) || !(thickness > 0 && thickness <= across * 0.25) ||
+            baseW <= 9 || baseH <= 9) {
+            this._clearDockCapture();
             this.bgActor.hide();
             // stateをリセットして、次の表示時に必ずガードを通過させる 
             // Reset state to guard against the next frame tick from applying the guard.
@@ -637,34 +647,46 @@ export class DashManager {
         this._syncDockVisibility(bounds, monitor);
         this._syncDockCapture(bounds, monitor);
     }
+    _clearDockCapture() {
+        this._liveRef = null;
+        this._liveSource = null;
+        if (this.bgActor)
+            setClipIfChanged(this.bgActor, 0, 0, 0, 0);
+    }
+
     _actorBounds(actor) {
-        const [baseW, baseH] = actor.get_size();
+        const [baseW, baseH] = actor.get_transformed_size();
         const [absX, absY] = actor.get_transformed_position();
         return { absX, absY, baseW, baseH };
     }
     _liveSource = null;
     _readDockBounds() {
-        let sourceActor = this.targetActor;
-        let children = this.targetActor.get_children();
-        for (let i = 0; i < children.length; i++) {
-            if (children[i].has_style_class_name('dash-background')) {
-                if (children[i].opacity !== 0)
-                    children[i].opacity = 0;
-                sourceActor = children[i];
-            }
-        }
-        // 1. まず元の背景のサイズと位置を取得
-        let [baseW, baseH] = sourceActor.get_size();
-        let [absX, absY] = sourceActor.get_transformed_position();
-        if (Number.isNaN(absX) || Number.isNaN(absY))
+        // In Dash-to-Dock the background and the icon container are siblings.
+        // Older layouts put the background inside the container. The container
+        // itself is only a layout owner and can be allocated to the whole monitor.
+        const parent = this.targetActor.get_parent();
+        const sibling = parent?._background;
+        const isBackground = actor => actor.has_style_class_name?.('dash-background');
+        const source = sibling && parent.get_children().includes(sibling) && isBackground(sibling)
+            ? sibling : this.targetActor.get_children().find(isBackground);
+        if (!source?.mapped || !source.has_allocation())
             return null;
-        // Remembered before any of the corrections below touch it: the paint-time
-        // hook compares against exactly this to learn how far the dock has moved
-        // since this tick ran. See _syncGlassGeometryLive().
-        this._liveSource = { actor: sourceActor, rawX: absX, rawY: absY };
-        const bounds = { absX, absY, baseW, baseH };
-        return sourceActor === this.targetActor ? bounds : clipDockBounds(bounds, this._actorBounds(this.targetActor));
+        const bounds = this._actorBounds(source);
+        if (!Object.values(bounds).every(Number.isFinite))
+            return null;
+        const child = source !== sibling;
+        const target = child ? this._actorBounds(this.targetActor) : null;
+        if (target && !Object.values(target).every(Number.isFinite))
+            return null;
+        const clipped = target ? clipDockBounds(bounds, target) : bounds;
+        if (clipped.baseW <= 0 || clipped.baseH <= 0)
+            return null;
+        if (child && source.opacity !== 0)
+            source.opacity = 0;
+        this._liveSource = {actor: source, rawX: bounds.absX, rawY: bounds.absY};
+        return clipped;
     }
+
     _stabilizeDockBounds(bounds, edges) {
         let { baseW, baseH } = bounds;
         const { minCenterDist, distTopCenter, distBottomCenter } = edges;

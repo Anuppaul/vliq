@@ -112,6 +112,7 @@ assert.equal(topbarOptions.forceCssOnly, true);
 assert.equal(topbarOptions.vendor, null);
 assert.equal(topbarOptions.settings, null);
 assert.equal(host.classes.has('vliq-native-css'), true);
+assert.equal(host.classes.has('vliq-native-taskbar-dark'), false);
 assert.equal(guards, 1);
 assert.equal(nativeBackend.isBottomTaskbarActive(), true);
 assert.equal(topbarOptions.getDockEntries().length, 1,
@@ -119,6 +120,13 @@ assert.equal(topbarOptions.getDockEntries().length, 1,
 interfaceSettings.color = 'prefer-dark';
 listeners.get(21)();
 assert.equal(host.classes.has('vliq-native-css-dark'), true);
+assert.equal(host.classes.has('vliq-native-taskbar-dark'), true);
+interfaceSettings.color = 'default';
+listeners.get(21)();
+assert.equal(host.classes.has('vliq-native-taskbar-dark'), false);
+interfaceSettings.color = 'prefer-dark';
+listeners.get(21)();
+assert.equal(host.classes.has('vliq-native-taskbar-dark'), true);
 let launches = 0;
 nativeBackend.setBottomTaskbarLauncher(() => launches++);
 nativeBackend._topPanelIslands.launcher();
@@ -126,6 +134,7 @@ assert.equal(launches, 1);
 nativeBackend.disable();
 assert.equal(host.classes.has('vliq-native-css'), false);
 assert.equal(host.classes.has('vliq-native-css-dark'), false);
+assert.equal(host.classes.has('vliq-native-taskbar-dark'), false);
 assert.equal(cleanupCalls, 1);
 assert.equal(guards, 0);
 assert.equal(listeners.size, 0);
@@ -166,10 +175,15 @@ class FakeNative {
     disable() {this.disabled = true; this.disables++;}
     setBottomTaskbarLauncher(callback) {this.launcher = callback;}
 }
+const validVendor = {DashManager: class {}};
+let importVendor = async () => validVendor;
 const methods = new Function('LiquidGlassIntegration', 'NativeCssIntegration',
-    'console', 'return ({' + runtime.slice(begin, end).replace(
+    'loadLiquidGlassVendorModules', 'validateVendorApi', 'console', 'return ({' + runtime.slice(begin, end).replace(
         /}\s*(_switchRendererBackend\()/, '}, $1') + '});')(
-    FakeGpu, FakeNative, {warn() {}}
+    FakeGpu, FakeNative, () => importVendor(), vendor => {
+        if (!vendor?.DashManager)
+            throw Error('incomplete renderer API');
+    }, {warn() {}}
 );
 function makeRuntime(selected = 'auto') {
     const stored = {'renderer-backend': selected, 'glass-style': 'frosted',
@@ -245,6 +259,43 @@ const deferred = () => {
 const flush = async () => {
     for (let i = 0; i < 12; i++) await Promise.resolve();
 };
+for (const outcome of ['success', 'failure', 'incomplete', 'cancel']) {
+    const {obj, stored} = makeRuntime('native-css');
+    await obj._switchRendererBackend();
+    const native = obj._liquidGlassIntegration;
+    const loading = deferred();
+    let imports = 0;
+    importVendor = async () => {
+        imports++;
+        await loading.promise;
+        if (outcome === 'failure')
+            throw Error('module unavailable');
+        return outcome === 'incomplete' ? {} : validVendor;
+    };
+    stored['renderer-backend'] = 'auto';
+    const handoff = obj._switchRendererBackend();
+    await flush();
+    assert.equal(imports, 1);
+    assert.equal(obj._liquidGlassIntegration, native, 'keep the original native chrome during import');
+    assert.equal(native.disables, 0);
+    let cancellation;
+    if (outcome === 'cancel') {
+        stored['renderer-backend'] = 'native-css';
+        cancellation = obj._switchRendererBackend();
+    }
+    loading.resolve();
+    await Promise.all([handoff, cancellation]);
+    if (outcome === 'success') {
+        assert.equal(native.disables, 1);
+        assert.ok(obj._liquidGlassIntegration instanceof FakeGpu);
+    } else {
+        assert.equal(obj._liquidGlassIntegration, native);
+        assert.equal(native.disables, 0);
+        assert.match(stored['renderer-runtime-status'],
+            outcome === 'cancel' ? /Native CSS.*selected/ : /Native CSS.*(module unavailable|incomplete renderer API)/);
+    }
+}
+importVendor = async () => validVendor;
 {
     const {obj, stored} = makeRuntime();
     gpuGate = deferred();

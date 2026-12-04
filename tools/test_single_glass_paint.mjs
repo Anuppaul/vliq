@@ -45,18 +45,22 @@ class RawPaint { vfunc_paint_target() { this.rawPaints++; } }
 const CaptureEffect = new Function('RawPaint', 'frameSerialIsLive', 'ensureFrameSerialHook',
     'frameSerial', 'isLiveGlassEffect', 'return class extends RawPaint {' +
     effectSource.slice(paintStart, paintEnd) + '}')(RawPaint, () => true, () => {}, 1, () => false);
-for (const owner of ['vliq-popup', 'vliq-panel-local', 'dock', 'application']) {
+for (const owner of ['vliq-popup', 'vliq-panel-local', 'dock', 'osd', 'notification', 'menu', 'menu:network',
+    'quick-settings', 'quick-settings-toggles', 'application', 'desktop-menu']) {
     for (const failure of ['prepare', 'texture', 'resize']) {
         const effect = Object.assign(new CaptureEffect(), {
             rawPaints: 0, _owner: owner, _notePaint() {}, _runLiveGeometryHook() {},
             _preparePaint() { return failure !== 'prepare'; },
-            get_texture() { return failure === 'texture' ? null : {}; },
-            _captureLayout() { return {srcUV: [0, 0, 1, 1]}; },
+            get_texture() { return failure === 'texture' ? null : {get_width: () => 40, get_height: () => 40}; },
+            _captureLayout() { return {
+                resW: 40, resH: 40, effectiveW: 40, effectiveH: 40, blurW: 20, blurH: 20,
+                layout: {dest: [0, 0, 40, 40]}, srcUV: [0, 0, 1, 1], blurSrcUV: [0, 0, 1, 1],
+            }; },
             _blurReuse() { return {}; }, _cropSource(_node, tex) { return tex; },
             _resizeBlur() { return false; },
         });
         effect.vfunc_paint_target({}, {});
-        assert.equal(effect.rawPaints, owner === 'application' ? 1 : 0,
+        assert.equal(effect.rawPaints, ['application', 'desktop-menu'].includes(owner) ? 1 : 0,
             owner + ' raw capture fallback on ' + failure);
     }
 }

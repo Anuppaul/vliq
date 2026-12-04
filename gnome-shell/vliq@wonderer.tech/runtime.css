@@ -264,6 +264,12 @@
     border: 0 !important;
     box-shadow: none !important;
 }
+/* Dark Style can supply light ink before the first backdrop sample. Pair
+ * that ink with a readable temporary body on this bounded menu.box only.
+ * The first real composite removes both fallback fills. */
+.vliq-liquid-popup-content.quick-settings.vliq-quick-first-paint.vliq-quick-foreground-light {
+    background-color: rgba(28, 30, 35, 0.88) !important;
+}
 
 /* Quick Menu uses the same single-rim popup chrome as Date Menu. The shader
  * owns the visible edge; Yaru/GNOME shell paint must not add a second outline
@@ -2031,6 +2037,27 @@
     border: 0 !important;
     box-shadow: none !important;
 }
+/* QuickSlider's mute/brightness icon and output arrow are native
+ * .icon-button.flat children. Their theme can paint opaque circles when
+ * Dark Style changes, hiding the adaptive glyphs on this glass row.
+ * The row owns the material; keep each button's native size and radius. */
+.vliq-liquid-popup-content.quick-settings .quick-slider .icon-button,
+.vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:hover,
+.vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:focus,
+.vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:active,
+.vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:checked,
+.vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:insensitive,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:hover,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:focus,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:active,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:checked,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:insensitive {
+    background-color: transparent !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
 /* Expanded submenu: one card per clickable option, with deliberate row gaps. */
 .vliq-liquid-quick-menu-root .quick-toggle-menu,
 .vliq-liquid-quick-menu-root .quick-toggle-menu-container {
@@ -2061,12 +2088,17 @@
     box-shadow: inset 0 0 0 1px rgba(220, 225, 232, 0.26) !important;
 }
 
-/* Show which half of a split toggle owns keyboard focus. */
+/* Show the focused native action. QuickSlider focuses its slider-bin;
+ * the Slider itself receives the forwarded keyboard events. */
 .vliq-liquid-popup-content.quick-settings .quick-toggle:focus,
 .vliq-liquid-popup-content.quick-settings .quick-slider .slider:focus,
+.vliq-liquid-popup-content.quick-settings .quick-slider .slider-bin:focus,
+.vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:focus,
 .vliq-liquid-popup-content.quick-settings .quick-settings-system-item .icon-button:focus,
 .vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle:focus,
 .vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:focus,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:focus,
+.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .slider-bin:focus,
 .vliq-liquid-quick-menu-root .quick-toggle-menu .popup-menu-item:focus {
     box-shadow: inset 0 0 0 2px -st-accent-color !important;
 }
@@ -2866,6 +2898,47 @@
     -slider-handle-border-color: #32343b !important;
 }
 
+/* The menu foreground above is the first-paint fallback. Once a card has
+ * sampled its rendered backdrop, its ink wins even on checked controls and
+ * the sibling expanded menu. Keep the track/handle on the same polarity as
+ * its icons; the fixed white Milky material always keeps dark ink. */
+.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light StLabel,
+.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light StIcon,
+.vliq-liquid-quick-menu-root .quick-toggle-menu.vliq-quick-card-text-light StLabel,
+.vliq-liquid-quick-menu-root .quick-toggle-menu.vliq-quick-card-text-light StIcon {
+    color: #F9F6F2 !important;
+}
+.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark StLabel,
+.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark StIcon,
+.vliq-liquid-quick-menu-root .quick-toggle-menu.vliq-quick-card-text-dark StLabel,
+.vliq-liquid-quick-menu-root .quick-toggle-menu.vliq-quick-card-text-dark StIcon,
+.vliq-global-milky .vliq-liquid-popup-content.quick-settings StLabel,
+.vliq-global-milky .vliq-liquid-popup-content.quick-settings StIcon,
+.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu StLabel,
+.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu StIcon {
+    color: #32343b !important;
+}
+.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-light .slider,
+.vliq-liquid-quick-menu-root .quick-toggle-menu.vliq-quick-card-text-light .slider {
+    color: #F9F6F2 !important;
+    -barlevel-active-background-color: #F9F6F2 !important;
+    -barlevel-background-color: rgba(249,246,242,0.22) !important;
+    -barlevel-overdrive-color: #F9F6F2 !important;
+    -barlevel-active-border-color: #F9F6F2 !important;
+    -slider-handle-border-color: #F9F6F2 !important;
+}
+.vliq-liquid-popup-content.quick-settings .vliq-quick-card-text-dark .slider,
+.vliq-liquid-quick-menu-root .quick-toggle-menu.vliq-quick-card-text-dark .slider,
+.vliq-global-milky .vliq-liquid-popup-content.quick-settings .slider,
+.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .slider {
+    color: #32343b !important;
+    -barlevel-active-background-color: #32343b !important;
+    -barlevel-background-color: rgba(50,52,59,0.20) !important;
+    -barlevel-overdrive-color: #32343b !important;
+    -barlevel-active-border-color: #32343b !important;
+    -slider-handle-border-color: #32343b !important;
+}
+
 /* Native checked tiles retain an unmistakable neutral selected state. */
 .vliq-native-css .quick-settings .quick-toggle:checked,
 .vliq-native-css .quick-settings .quick-toggle-has-menu:checked,
@@ -3085,4 +3158,197 @@
 .vliq-global-milky #overviewGroup #dash .app-grid-running-dot,
 .vliq-global-milky .vliq-running-dot {
     background-color: #32343b !important;
+}
+
+/* Bottom taskbar foreground follows its paint owner, not the native theme
+ * alone. Keep this after generic header rules: GNOME can explicitly color
+ * status glyphs and the clock label in each interaction state.
+ * Restrict to native controls and the symbolic launcher, not app icons. */
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelRight .panel-button,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelRight .panel-button StIcon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelRight .panel-button StLabel,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelRight .panel-button .system-status-icon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelRight .clock-display .clock,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelQuickSettings.panel-button,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelQuickSettings.panel-button StIcon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelQuickSettings.panel-button StLabel,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelLeft #panelActivities,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelLeft #panelActivities StIcon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelLeft #panelActivities StLabel,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light .vliq-taskbar-launcher,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light .vliq-taskbar-launcher StIcon {
+    color: #F9F6F2 !important;
+}
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-light #panelLeft #panelActivities .workspace-dot {
+    background-color: #F9F6F2 !important;
+}
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelRight .panel-button,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelRight .panel-button StIcon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelRight .panel-button StLabel,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelRight .panel-button .system-status-icon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelRight .clock-display .clock,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelQuickSettings.panel-button,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelQuickSettings.panel-button StIcon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelQuickSettings.panel-button StLabel,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelLeft #panelActivities,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelLeft #panelActivities StIcon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelLeft #panelActivities StLabel,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-launcher,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark .vliq-taskbar-launcher StIcon {
+    color: #32343b !important;
+}
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-status-ink-dark #panelLeft #panelActivities .workspace-dot {
+    background-color: #32343b !important;
+}
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button StIcon,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button StLabel,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button .system-status-icon,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .clock-display .clock,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button StIcon,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button StLabel,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities StIcon,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities StLabel,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar .vliq-taskbar-launcher,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar .vliq-taskbar-launcher StIcon {
+    color: #32343b !important;
+}
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities .workspace-dot {
+    background-color: #32343b !important;
+}
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button StIcon,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button StLabel,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button .system-status-icon,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .clock-display .clock,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button StIcon,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button StLabel,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities StIcon,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities StLabel,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar .vliq-taskbar-launcher,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar .vliq-taskbar-launcher StIcon {
+    color: #F9F6F2 !important;
+}
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities .workspace-dot {
+    background-color: #F9F6F2 !important;
+}
+
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button StIcon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button StLabel,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button .system-status-icon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display .clock,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button StIcon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button StLabel,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities StIcon,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities StLabel,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher,
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher StIcon,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button StIcon,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button StLabel,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button .system-status-icon,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .clock-display .clock,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button StIcon,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button StLabel,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities StIcon,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities StLabel,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar .vliq-taskbar-launcher,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar .vliq-taskbar-launcher StIcon,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button StIcon,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button StLabel,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button .system-status-icon,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display .clock,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button StIcon,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button StLabel,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities StIcon,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities StLabel,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher StIcon,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button StIcon,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button StLabel,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button .system-status-icon,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display .clock,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button StIcon,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button StLabel,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities StIcon,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities StLabel,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher StIcon,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button StIcon,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button StLabel,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button .system-status-icon,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .clock-display .clock,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button StIcon,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button StLabel,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities StIcon,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities StLabel,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar .vliq-taskbar-launcher,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar .vliq-taskbar-launcher StIcon,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button StIcon,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button StLabel,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .panel-button .system-status-icon,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelRight .clock-display .clock,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button StIcon,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelQuickSettings.panel-button StLabel,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities StIcon,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities StLabel,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar .vliq-taskbar-launcher,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar .vliq-taskbar-launcher StIcon {
+    color: #32343b !important;
+}
+#panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities .workspace-dot,
+.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities .workspace-dot,
+.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities .workspace-dot,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities .workspace-dot,
+.vliq-native-css.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities .workspace-dot,
+.vliq-native-css.vliq-native-css-dark.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar #panelLeft #panelActivities .workspace-dot {
+    background-color: #32343b !important;
+}
+
+/* Native Dark Style: a positive runtime class denotes the non-Milky dark
+ * bottom surface. St's CSS engine does not implement browser :not().
+ * Milky remains fixed white. No popup styling changes. */
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar {
+    background-color: rgba(29,31,35,0.98) !important;
+    color: #F9F6F2 !important;
+}
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button StIcon,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button StLabel,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .panel-button .system-status-icon,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelRight .clock-display .clock,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button StIcon,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelQuickSettings.panel-button StLabel,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities StIcon,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities StLabel,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-launcher StIcon {
+    color: #F9F6F2 !important;
+}
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar #panelLeft #panelActivities .workspace-dot,
+.vliq-native-css.vliq-native-css-dark.vliq-native-taskbar-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar .vliq-taskbar-running-dot {
+    background-color: #F9F6F2 !important;
 }

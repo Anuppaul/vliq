@@ -194,3 +194,85 @@ assert.match(watchers,/GLib\.source_remove\(this\._dockAutoHideRefreshId\)/);
 assert.match(watchers,/_dashToDockSettings\.disconnect\(\s*this\._dashToDockVisibilityId/);
 assert.doesNotMatch(watchers,/\._animateIn\(|\._animateOut\(|\.showDock\(|\.hideDock\(/);
 console.log('Ubuntu Dock native slide, legacy state, stable intellihide, panel and coalesced autohide PASS.');
+
+// Real Dash-to-Dock places its painted background beside the icon container.
+// Exercise the shipped manager through the same per-instance hooks as VLIQ.
+const dockSource = await readFile(new URL(
+    '../gnome-shell/vliq@wonderer.tech/vendor/liquid-glass/dist/dockManager.js',
+    import.meta.url
+), 'utf8');
+const dockGeometry = await import(
+    '../gnome-shell/vliq@wonderer.tech/vendor/liquid-glass/dist/actors/dockGeometry.js'
+);
+const dockMain = {layoutManager: {
+    findIndexForActor: () => 0, monitors: [{x: 0, y: 0, width: 1920, height: 1080}],
+}};
+const DashManager = new Function('Main', 'GLib', 'dockEdges', 'clipDockBounds', 'setClipIfChanged', 'syncGlassCaptureClip',
+    dockSource.replace(/^import [^;]+;$/gm, '').replace('export class', 'class') +
+    '\nreturn DashManager;')(
+    dockMain, {get_monotonic_time: () => 1}, dockGeometry.dockEdges, dockGeometry.clipDockBounds,
+    (actor, ...clip) => {actor.clip = clip;}, () => {}
+);
+function dockActor(x, y, width, height, background = false) {
+    return {
+        children: [], parent: null, mapped: true, opacity: 255,
+        get_children() {return this.children;}, get_parent() {return this.parent;},
+        has_style_class_name: name => background && name === 'dash-background',
+        has_allocation: () => true,
+        get_size: () => [width, height], get_transformed_size: () => [width, height],
+        get_transformed_position: () => [x, y],
+    };
+}
+const iconContainer = dockActor(0, 0, 1920, 1080);
+const dockDash = dockActor(0, 0, 1920, 1080);
+const nativeBackground = dockActor(630, 1000, 660, 64, true);
+iconContainer.parent = nativeBackground.parent = dockDash;
+dockDash._background = nativeBackground;
+dockDash.children = [nativeBackground, iconContainer];
+const dockManager = Object.assign(Object.create(DashManager.prototype), {
+    targetActor: iconContainer,
+    bgActor: {
+        visible: true, show() {this.visible = true;}, hide() {this.visible = false;},
+        set_position(x, y) {this.x = x; this.y = y;}, set_size() {}, remove_transition() {},
+    },
+    _preserveNativeGeometry: true, _syncDockVisibility() {},
+    effect: {
+        setShadowMaxRadius() {}, setResolution() {},
+        setGlassGeometry(...rect) {this.rect = rect;},
+    },
+});
+const integration = {_nativeDockGlassVisible: () => true};
+shipped('_prepareUbuntuDockManagerInstance').call(integration, {
+    nativeSlider: {slide_x: 1},
+}, dockManager);
+dockManager._syncGeometry();
+assert.deepEqual(dockManager.effect.rect, [610, 980, 700, 104],
+    'capture follows the Dock background, even with a monitor-sized layout wrapper');
+assert.equal(nativeBackground.opacity, 255, 'reading sibling geometry does not erase native paint');
+for (const invalid of [null, dockActor(0, 0, Infinity, 64, true),
+    dockActor(0, 0, 1919, 1079, true),
+    Object.assign(dockActor(0, 0, 100, 60, true), {has_allocation: () => false})]) {
+    nativeBackground.parent = null;
+    dockDash.children = [iconContainer];
+    dockDash._background = invalid;
+    if (invalid) {invalid.parent = dockDash; dockDash.children.push(invalid);}
+    dockManager.effect.rect = null;
+    dockManager._liveRef = {actor: nativeBackground};
+    dockManager._syncGeometry();
+    assert.equal(dockManager.effect.rect, null, 'missing or unallocated Dock backplate produces no capture');
+    assert.deepEqual(dockManager.bgActor.clip, [0, 0, 0, 0], 'stale independent actor cannot paint');
+    assert.equal(dockManager._liveRef, null);
+}
+dockDash._background = null;
+nativeBackground.parent = iconContainer;
+iconContainer.children = [nativeBackground];
+dockManager._syncGeometry();
+assert.deepEqual(dockManager.effect.rect, [610, 980, 700, 104],
+    'legacy child layout resumes when a valid background returns');
+assert.deepEqual(dockManager.bgActor.clip, [410, 780, 1100, 504],
+    'the original location reopens its output clip after losing the backplate');
+dockManager._glassExpand = 2000;
+DashManager.prototype._syncGeometry.call(dockManager);
+assert.deepEqual(dockManager.bgActor.clip, [0, 0, 0, 0],
+    'even an oversized vendor expand setting cannot inflate glass over the desktop');
+console.log('Native Dock backplate geometry regression passed.');

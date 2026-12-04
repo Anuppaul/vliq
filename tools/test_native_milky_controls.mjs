@@ -113,15 +113,20 @@ assert.ok(settings.reads.every(k=>k==='glass-style'),
     'native renderer must read only the material selector');
 interfaceSettings.color='prefer-dark';
 for(const cb of interfaceHandlers.values())cb();
+assert.equal(classes.has('vliq-native-taskbar-dark'),false,
+    'Milky retains its fixed white taskbar even in Dark Style');
 assert.match(header.style,/rgba\(245,249,255,0\.600\)/);
 assert.match(quick.style,/rgba\(245,249,255,0\.920\)/);
 assert.match(loads.at(-1),/rgba\(245,249,255,0\.920\)/);
 settings.change('glass-style','liquid');
+assert.equal(classes.has('vliq-native-taskbar-dark'),true,
+    'leaving Milky while Dark Style is active restores the dark taskbar marker');
 assert.equal(classes.has('vliq-global-milky'),false);
 assert.equal(header.style,'height:36px;');
 assert.equal(quick.style,'padding:3px;');
 assert.equal(date.style,'margin:2px;');
 backend.disable();
+assert.equal(classes.has('vliq-native-taskbar-dark'),false);
 assert.equal(settingsHandlers.size,0);
 assert.equal(interfaceHandlers.size,0);
 assert.equal(saved.size,0);

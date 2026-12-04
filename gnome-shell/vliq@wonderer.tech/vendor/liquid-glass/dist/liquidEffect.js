@@ -177,6 +177,7 @@ export const LiquidEffect = GObject.registerClass({
         this._diagLast = null;
         registerGlassEffect(this);
         this._diagCompositedPaintCount = 0;
+        this._compositeReady = false;
         this._diagLastPaintLogAt = 0;
         this._diagEnabled = false;
         this._diagLastSnapshotAt = 0;
@@ -269,18 +270,64 @@ export const LiquidEffect = GObject.registerClass({
         }
     }
     /**
-     * Overrides Clutter.Effect's paint hook purely to observe the dirty flag.
-     *
-     * ACTOR_DIRTY is the only place the "the offscreen is about to be
-     * re-rendered" fact is visible from JS: vfunc_paint_target() runs on every
-     * paint, cached or not, so it cannot tell the two apart. Everything else is
-     * left to the base class.
+     * Guard clone-backed surfaces before native capture. ACTOR_DIRTY also
+     * controls the blur cache because the paint-target hook runs for both
+     * cached and newly rendered captures.
      */
     vfunc_paint(node, paintContext, flags) {
+        this._compositeReady = false;
+        if (this._usesCaptureSurface() && (this._cleanedUp ||
+            (flags & Clutter.EffectPaintFlags.BYPASS_EFFECT) || !this._captureAllocated())) {
+            // BYPASS_EFFECT would draw the raw actor. The next valid frame
+            // must also recapture after an unallocated or transparent frame.
+            this._skipCapturePass = true;
+            return;
+        }
+        // A rejected volume can leave an older native FBO cached. Recapture
+        // once geometry returns, even when only the effect queued this paint.
+        if (this._skipCapturePass)
+            flags |= Clutter.EffectPaintFlags.ACTOR_DIRTY;
         if (flags & Clutter.EffectPaintFlags.ACTOR_DIRTY)
             this._recaptureSerial++;
         super.vfunc_paint(node, paintContext, flags);
     }
+    vfunc_pre_paint(node, paintContext) {
+        this._skipCapturePass = false;
+        if (!this._usesCaptureSurface())
+            return super.vfunc_pre_paint(node, paintContext);
+
+        // Mutter sizes the native viewport from the paint volume, even if the
+        // actor already has a valid allocation. A newly mapped clone can still
+        // have empty contents. A null volume uses the allocation in Mutter.
+        const volume = this.get_actor()?.get_paint_volume();
+        if (volume) {
+            const origin = volume.get_origin();
+            const width = volume.get_width();
+            const height = volume.get_height();
+            if (!Number.isFinite(origin.x) || !Number.isFinite(origin.y) ||
+                !Number.isFinite(width) || !Number.isFinite(height) ||
+                width <= 0 || height <= 0) {
+                this._skipCapturePass = true;
+                return true;
+            }
+        }
+        // Returning false here makes ClutterEffect paint the original actor,
+        // bypassing vfunc_paint_target. For a clone-only surface that can
+        // display the unmasked desktop. Produce an empty pass on FBO failure.
+        this._skipCapturePass = !super.vfunc_pre_paint(node, paintContext);
+        return true;
+    }
+
+    vfunc_paint_node(node, paintContext, flags) {
+        if (!this._skipCapturePass)
+            super.vfunc_paint_node(node, paintContext, flags);
+    }
+
+    vfunc_post_paint(node, paintContext) {
+        if (!this._skipCapturePass)
+            super.vfunc_post_paint(node, paintContext);
+    }
+
     /**
      * Overrides the Clutter.OffscreenEffect hook.
      *
@@ -296,6 +343,7 @@ export const LiquidEffect = GObject.registerClass({
      * @param paintContext Current paint context, holding a reference to the on-screen framebuffer
      */
     vfunc_paint_target(_paintNode, paintContext) {
+        this._compositeReady = false;
         if (this._cleanedUp) return;
         this._notePaint();
         // ── Live geometry ───────────────────────────────────────────────────────
@@ -344,7 +392,7 @@ export const LiquidEffect = GObject.registerClass({
             this._blurFrameSerial = frameSerial;
         // Grab the FBO texture OffscreenEffect captured from the actor.
         const srcTex = this.get_texture();
-        if (!srcTex) {
+        if (!srcTex || ![srcTex.get_width(), srcTex.get_height()].every(v => Number.isFinite(v) && v >= 1)) {
             this._paintRawFallback(_paintNode, paintContext);
             return;
         }
@@ -353,6 +401,17 @@ export const LiquidEffect = GObject.registerClass({
         if (isLiveGlassEffect(this))
             this._registeredCaptureTex = registerCaptureOwner(this, srcTex, this._registeredCaptureTex);
         const capture = this._captureLayout(srcTex);
+        // The shader maps UVs through its logical resolution. If a monitor-sized
+        // capture arrives first, a zero resolution maps every pixel to the origin;
+        // a stale small resolution stretches its mask across the new allocation.
+        if (this._usesCaptureSurface() &&
+            !(capture.resW >= 1 && capture.resH >= 1 &&
+                    Math.abs(capture.resW - capture.effectiveW) <= 1 &&
+                    Math.abs(capture.resH - capture.effectiveH) <= 1))
+            return;
+        if (![capture.effectiveW, capture.effectiveH, capture.blurW, capture.blurH].every(v => Number.isFinite(v) && v >= 1) ||
+            !capture.layout.dest.every(Number.isFinite) || !capture.srcUV.every(Number.isFinite) ||
+            !capture.blurSrcUV.every(Number.isFinite)) return;
         const { blurRect, blurW, blurH, blurSrcUV, srcUV } = capture;
         const { reuseBlur, reuseCrossFrame, blurInputKey } = this._blurReuse(srcTex, capture, firstPaintThisFrame);
         const effectiveTex = this._cropSource(_paintNode, srcTex, capture, reuseBlur);
@@ -399,9 +458,25 @@ export const LiquidEffect = GObject.registerClass({
     _paintRawFallback(paintNode, paintContext) {
         // Capture-only effects must not paint the unmasked desktop on warmup.
         // Native CSS/ready handoffs own fallback; preserve application effects.
-        if (this._owner === 'dock' || this._owner?.startsWith('vliq-'))
+        if (this._usesCaptureSurface())
             return;
         super.vfunc_paint_target(paintNode, paintContext);
+    }
+    _captureAllocated() {
+        const actor = this.get_actor();
+        const stage = actor?.get_stage();
+        if (!stage || stage !== global.stage || !actor?.has_allocation() ||
+            actor.get_paint_opacity() <= 0)
+            return false;
+        const box = actor.get_allocation_box();
+        return [box.get_width(), box.get_height(), stage.width, stage.height]
+            .every(size => Number.isFinite(size) && size >= 1);
+    }
+    _usesCaptureSurface() {
+        const owner = this._owner;
+        return owner.startsWith('vliq-') || owner.startsWith('menu:') ||
+            owner === 'dock' || owner === 'osd' || owner === 'notification' ||
+            owner === 'menu' || owner === 'quick-settings' || owner === 'quick-settings-toggles';
     }
     _notePaint() {
         // ── [DIAG] Black-background investigation ──────────────────────────────
@@ -472,6 +547,10 @@ export const LiquidEffect = GObject.registerClass({
                 this._pipelineFailures = 0;
             }
             catch (e) {
+                // initialize() allocates the composite before installing its shader;
+                // attach() also seeds uniforms incrementally. Never reuse partial state.
+                this._uniforms.attach(null);
+                this._pipelines.clear();
                 // Ignore transient first-paint failures during GNOME allocation.
                 // After repeated Cogl failures the native CSS backend can take over.
                 if (++this._pipelineFailures >= 3)
@@ -766,6 +845,8 @@ export const LiquidEffect = GObject.registerClass({
     }
     _compositePaint(_paintNode, paintContext, capture, layer0UV) {
         const { actor, resW, resH, effectiveW, effectiveH, layout } = capture;
+        if (!this._geometry.hasPaintableShape())
+            return null;
         // [FIX] Feed the actor's real, cascaded paint opacity into the pipeline
         // color used for the final draw. glass.frag's very last line already
         // does `cogl_color_out = vec4(finalRgb, finalAlpha) * cogl_color_in;`
@@ -791,6 +872,8 @@ export const LiquidEffect = GObject.registerClass({
         // during open/close animations. Scaling all four channels by the same
         // factor keeps it correctly premultiplied at every opacity level.
         const paintOpacity = actor ? actor.get_paint_opacity() : 255;
+        if (!(paintOpacity > 0))
+            return null;
         const color = new Cogl.Color();
         const paintOpacity_f = paintOpacity / 255;
         color.init_from_4f(paintOpacity_f, paintOpacity_f, paintOpacity_f, paintOpacity_f);
@@ -858,12 +941,14 @@ export const LiquidEffect = GObject.registerClass({
                 v0 + ((compRect[1] + compRect[3]) / resH) * (v1 - v0),
             ];
         }
-        this._passes.composite(_paintNode, this._pipelines.composite, drawRect, drawUV, drawUV);
+        if (!this._passes.composite(_paintNode, this._pipelines.composite, drawRect, drawUV, drawUV))
+            return null;
         return paintOpacity;
     }
     _snapshotPaint(srcTex, effectiveTex, capture, paintOpacity) {
         const { srcW, srcH, effectiveW, effectiveH, layout } = capture;
         this._diagCompositedPaintCount++;
+        this._compositeReady = true;
         // [DIAG] "Blur is not visible — the background inside the glass stays
         // sharp — but changing the blur radius does change the look, and
         // refraction works." glass.frag reads ONLY cogl_sampler1 for the body
@@ -990,6 +1075,7 @@ export const LiquidEffect = GObject.registerClass({
     cleanup() {
         if (this._cleanedUp) return;
         this._cleanedUp = true;
+        this._compositeReady = false;
         // Drop the manager's closure before anything else: it captures the
         // manager, its actors and its settings, and a paint can still arrive
         // while the rest of this teardown runs.
@@ -1022,6 +1108,16 @@ export const LiquidEffect = GObject.registerClass({
     }
     get paintCount() {
         return this._diagPaintCount;
+    }
+
+    // Readiness describes the latest attempted composite, including cached captures.
+    // Hidden popups still compare the serial against their own opening baseline.
+    get compositeReady() {
+        return this._compositeReady;
+    }
+
+    get compositeSerial() {
+        return this._diagCompositedPaintCount;
     }
     /** [PERF B2] A/B for clamping nested composites to the enclosing ROI. */
     setNestedRoiEnabled(enabled) {

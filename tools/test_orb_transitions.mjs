@@ -549,4 +549,52 @@ assert.deepEqual(glassDragging._captureCullRect(
 assert.equal(queued.length, 2);
 
 
+// The Orb samples stage-space pixels, but even a raw/bypassed capture must
+// only be visible near its controls. Model the clip inherited by the child
+// when the compositor draws it without the optical region mask.
+const desktop = [0, 0, 1280, 720];
+const visibleActor = () => ({
+    visible: false,
+    show() { this.visible = true; },
+    hide() { this.visible = false; },
+});
+const optical = new OrbGlass({
+    vendor: {
+        getTransformedRect: actor => actor.rect,
+        setSizeIfChanged() {},
+        setClipIfChanged(actor, ...rect) { actor.clip = rect; },
+    },
+    settings: {},
+    readAppearance: () => ({}),
+});
+optical._root = visibleActor();
+const batch = {
+    liquidBox: visibleActor(), sceneRoot: {}, effect: {}, sceneManager: {},
+};
+optical._batches = [batch];
+const face = {
+    visible: true, mapped: true, rect: [20.5, 30.5, 56, 56],
+};
+optical._orbFace = face;
+const paintBounds = () => optical._root.visible && batch.liquidBox.visible
+    ? (optical._root.clip ?? desktop) : null;
+optical._syncRegions();
+assert.deepEqual(paintBounds(), [0, 10, 97, 97],
+    'a single visible Orb cannot expose the full stage underneath its effect');
+face.rect = [1260, 700, 56, 56];
+optical._syncRegions();
+assert.deepEqual(paintBounds(), [1240, 680, 40, 40],
+    'dragged Orb clip follows the source and stops at the stage edge');
+face.rect = [1500, 900, 56, 56];
+optical._syncRegions();
+assert.equal(paintBounds(), null, 'entirely offscreen controls reveal no capture');
+face.rect = [400, 450, 56, 56];
+optical._buttons.add({visible: true, mapped: true, rect: [500, 400, 32, 32]});
+optical._syncRegions();
+assert.deepEqual(paintBounds(), [380, 380, 172, 146],
+    'multiple visible controls fit within the output clip after recovery');
+optical._appearance = {milky: true};
+optical._syncRegions();
+assert.equal(paintBounds(), null, 'Milky CSS does not expose the optical capture');
+
 console.log('Orb native transitions, glass expansion, and Overview blur tests passed.');

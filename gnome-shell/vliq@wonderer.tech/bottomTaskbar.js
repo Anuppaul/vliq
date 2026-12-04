@@ -41,9 +41,12 @@ export class BottomTaskbar {
         this._appStrip = null;
         this._centerGroup = null;
         this._activity = null;
+        this._activityDestroyId = 0;
         this._date = null;
+        this._dateDestroyId = 0;
         this._dateParent = null;
         this._dateIndex = -1;
+        this._destroyedNativeControls = new WeakSet();
         this._signals = [];
         this._stageId = 0;
         this._originalPanelPosition = null;
@@ -211,6 +214,95 @@ export class BottomTaskbar {
         }
     }
 
+    _syncNativeControls() {
+        const panel = this._panel;
+        let changed = false;
+        // Shell can finish constructing or replace indicators after this
+        // taskbar starts. Adopt each native actor once, retaining its menu
+        // and input ownership and the state to restore on teardown.
+        // Release wrappers in their destroy signal; GJS can log a critical
+        // instead of throwing when a disposed actor is accessed. Ignore a
+        // retired wrapper even if statusArea still briefly contains it.
+        const currentActivity = panel?.statusArea?.activities?.container ?? null;
+        const activity = this._destroyedNativeControls.has(currentActivity)
+            ? null : currentActivity;
+        if (activity !== this._activity) {
+            if (this._activity) {
+                try {
+                    if (this._activityWasVisible)
+                        this._activity.show?.();
+                    else
+                        this._activity.hide?.();
+                } catch {}
+            }
+            safeDisconnect(this._activity, this._activityDestroyId);
+            this._activityDestroyId = 0;
+            this._activity = activity;
+            this._activityWasVisible = activity?.visible !== false;
+            if (activity) {
+                this._activityDestroyId = activity.connect('destroy', () => {
+                    this._destroyedNativeControls.add(activity);
+                    if (this._activity === activity) {
+                        this._activity = null;
+                        this._activityDestroyId = 0;
+                    }
+                });
+            }
+            activity?.show?.();
+            changed = true;
+        }
+
+        const currentDate = panel?.statusArea?.dateMenu?.container ?? null;
+        const date = this._destroyedNativeControls.has(currentDate)
+            ? null : currentDate;
+        if (date !== this._date && this._date) {
+            try {
+                if (this._date.get_parent?.() === panel._rightBox)
+                    this._moveNativeDate(this._date, this._dateParent,
+                        this._dateIndex);
+            } catch {}
+            safeDisconnect(this._date, this._dateDestroyId);
+            this._dateDestroyId = 0;
+            this._date = null;
+            this._dateParent = null;
+            this._dateIndex = -1;
+            changed = true;
+        }
+
+        // Only move GNOME's current Date Menu from its native center box.
+        // The same check repairs a session update that moved it back.
+        const original = date?.get_parent?.();
+        if (date && original === panel._centerBox) {
+            const index = date === this._date ? this._dateIndex :
+                Math.max(0, original.get_children().indexOf(date));
+            if (this._moveNativeDate(date, panel._rightBox)) {
+                if (date !== this._date) {
+                    const pointer = panel.statusArea.dateMenu?.menu?._boxPointer;
+                    this._dateDestroyId = date.connect('destroy', () => {
+                        this._destroyedNativeControls.add(date);
+                        // PanelMenu destroys its popup before its container.
+                        // Never restore an arrow on that disposed popup.
+                        this._menuSides.delete(pointer);
+                        if (this._date === date) {
+                            this._date = null;
+                            this._dateDestroyId = 0;
+                            this._dateParent = null;
+                            this._dateIndex = -1;
+                        }
+                    });
+                }
+                this._date = date;
+                this._dateParent = original;
+                this._dateIndex = index;
+                changed = true;
+            }
+        }
+        // A late native control changes the width reserved for the tray.
+        // Reconcile capacity once, preserving retained app button identity.
+        if (changed)
+            this._refreshApps();
+    }
+
     setup() {
         if (this._enabled)
             return true;
@@ -263,12 +355,6 @@ export class BottomTaskbar {
                     error);
                 this._centerGroup = null;
             }
-            // Native workspace switcher is independent of the optional
-            // VLIQ Start icon. Keep it visible even if icon theme/creation
-            // fails, without reparenting GNOME's real Activities button.
-            this._activity = panel.statusArea?.activities?.container ?? null;
-            this._activityWasVisible = this._activity?.visible !== false;
-            this._activity?.show?.();
             try {
                 const icon = new St.Icon({
                     icon_name: 'start-here-symbolic',
@@ -306,23 +392,6 @@ export class BottomTaskbar {
                     error);
                 try { this._start?.destroy?.(); } catch {}
                 this._start = null;
-            }
-
-            // Keep original menu actor identity and popup ownership.
-            try {
-                const date = panel.statusArea?.dateMenu?.container ?? null;
-                if (date?.get_parent?.() === panel._centerBox) {
-                    const original = panel._centerBox;
-                    const index = Math.max(0, original.get_children().indexOf(date));
-                    if (this._moveNativeDate(date, panel._rightBox)) {
-                        this._date = date;
-                        this._dateParent = original;
-                        this._dateIndex = index;
-                    }
-                }
-            } catch (error) {
-                console.warn('[VLIQ][Taskbar] native Date Menu stays in ' +
-                    'center: ' + error);
             }
 
             try {
@@ -450,12 +519,15 @@ export class BottomTaskbar {
         const monitor = this._layout?.primaryMonitor;
         if (!box || !monitor)
             return;
-        // GNOME may rebuild the center box after a session-mode change.
-        // Restore only the original Date Menu container if it moved back.
-        if (this._date && this._date.get_parent?.() === this._dateParent) {
-            if (!this._moveNativeDate(this._date, this._panel._rightBox)) {
-                this._date = null;
-                this._dateParent = null;
+        try {
+            this._syncNativeControls();
+        } catch (error) {
+            // A disposed indicator during replacement must not prevent
+            // positioning the native panel and its remaining controls.
+            if (!this._nativeControlsWarning) {
+                this._nativeControlsWarning = true;
+                console.warn('[VLIQ][Taskbar] native controls update: ' +
+                    error);
             }
         }
         const h = Number(box.height) > 1 ? box.height :
@@ -526,6 +598,8 @@ export class BottomTaskbar {
         // frame and restore each original side when returning to the top.
         for (const indicator of Object.values(
             this._panel?.statusArea ?? {})) {
+            if (this._destroyedNativeControls.has(indicator?.container))
+                continue;
             const pointer = indicator?.menu?._boxPointer;
             if (!pointer?.updateArrowSide)
                 continue;
@@ -740,12 +814,13 @@ export class BottomTaskbar {
     _readRunningDotInk() {
         const panel = this._panel;
         const host = this._layout?.uiGroup ?? Main.uiGroup;
-        if (host?.has_style_class_name?.('vliq-global-milky') ||
-            panel?.has_style_class_name?.('vliq-system-dark-taskbar'))
+        if (host?.has_style_class_name?.('vliq-global-milky'))
             return '#32343b';
         if (host?.has_style_class_name?.('vliq-native-css'))
             return host.has_style_class_name('vliq-native-css-dark')
                 ? '#F9F6F2' : '#32343b';
+        if (panel?.has_style_class_name?.('vliq-system-dark-taskbar'))
+            return '#32343b';
         if (panel?.has_style_class_name?.('vliq-status-ink-dark'))
             return '#32343b';
         return '#F9F6F2';
@@ -1002,7 +1077,8 @@ export class BottomTaskbar {
         const cached = this._dockRootCache.get(container);
         if (cached &&
             cached.parent === directParent &&
-            cached.root.get_parent?.() === host)
+            cached.root.get_parent?.() === host &&
+            cached.root.contains(container))
             return cached.root;
         this._dockRootCache.delete(container);
 
@@ -1015,7 +1091,10 @@ export class BottomTaskbar {
         while (root && root.get_parent?.() !== host && depth++ < 12)
             root = root.get_parent?.() ?? null;
 
-        if (!root || root.get_parent?.() !== host)
+        // A temporary Shell/Overview parent can contain windows as well as
+        // the Dock. Only Dash-to-Dock's own chrome actor can be concealed.
+        if (root?.get_name?.() !== 'dashtodockContainer' ||
+            root.get_parent?.() !== host)
             return null;
         const panelBox = this._layout?.panelBox;
         if (root === panelBox || root === this._panel ||
@@ -1168,8 +1247,11 @@ export class BottomTaskbar {
                 this._moveNativeDate(this._date, this._panel?._centerBox ?? this._dateParent,
                     this._dateIndex);
         } catch {}
+        safeDisconnect(this._date, this._dateDestroyId);
+        this._dateDestroyId = 0;
         this._date = null;
         this._dateParent = null;
+        this._dateIndex = -1;
         if (this._activity) {
             // Restore original GNOME visibility when leaving Bottom mode.
             if (this._activityWasVisible)
@@ -1177,6 +1259,8 @@ export class BottomTaskbar {
             else
                 this._activity.hide?.();
         }
+        safeDisconnect(this._activity, this._activityDestroyId);
+        this._activityDestroyId = 0;
         this._activity = null;
 
         // Disconnect synchronous anti-flicker guards BEFORE restoration.

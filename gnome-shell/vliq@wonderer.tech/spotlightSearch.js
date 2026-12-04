@@ -478,9 +478,24 @@ export class SpotlightSearchController {
         }
 
         // Do not expose a search surface without its owned input grab.
-        if (!this._modalGrab ||
-            this._modalGrab.get_seat_state?.() !== Clutter.GrabState.ALL) {
+        // GNOME 50's Main.pushModal returns the native Clutter.Grab;
+        // GrabState/get_seat_state were removed from its current typelib.
+        // Use the returned handle and the live stage focus, and keep the
+        // older seat-state check only when BOTH APIs actually exist.
+        const grab = this._modalGrab;
+        try {
+            const all = Clutter.GrabState?.ALL;
+            const focus = global.stage.get_key_focus();
+            if (!grab ||
+                (all !== undefined && typeof grab.get_seat_state === 'function' &&
+                    grab.get_seat_state() !== all) ||
+                (focus !== this._layer && !this._layer.contains?.(focus))) {
+                this.close(true);
+                return;
+            }
+        } catch (error) {
             this.close(true);
+            console.warn('[VLIQ][Spotlight] modal verification failed: ' + error);
             return;
         }
         this._entry.grab_key_focus();

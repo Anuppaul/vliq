@@ -86,6 +86,13 @@ export class GlassGeometry {
   // clone subtree), so they keep their current, un-scissored path.
   static CAPTURE_CLIP_MIN_SAVING = 0.85;
 
+  hasPaintableShape(): boolean {
+    if (!this.multiRegion)
+      return this.rect.every(Number.isFinite) && this.rect[2] > 0 && this.rect[3] > 0;
+    return this.regions.some(rect =>
+      rect.every(Number.isFinite) && rect[2] > 0 && rect[3] > 0);
+  }
+
   // ─── Composite rect ──────────────────────────────────────────────────────
   //
   // The composite pass — glass.frag itself — was issued over the whole

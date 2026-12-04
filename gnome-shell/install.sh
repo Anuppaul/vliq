@@ -102,6 +102,7 @@ refresh_prefs_process() {
     fi
     echo "Verified: retired widget and Terminal Glass settings are absent."
     echo "Open settings with: gnome-extensions prefs ${UUID}"
+    echo "If this Shell session already loaded the vendor renderer, log out and back in to use updated renderer JavaScript."
 }
 
 for command_name in \
@@ -437,6 +438,13 @@ stage_runtime_revision() {
         fail "Vendored Liquid Glass license is missing from staged runtime."
 }
 
+install_runtime_revision() {
+    local revision="$1"
+    stage_runtime_revision "${revision}"
+    write_string_setting runtime-error ""
+    write_string_setting runtime-revision "${revision}"
+}
+
 persist_extension_enabled() {
     python3 - "${UUID}" <<'PY'
 import ast
@@ -488,7 +496,7 @@ PY
 print_session_restart_required() {
     echo
     echo "VLIQ is installed and enabled for your user."
-    echo "GNOME Shell has not loaded this newly installed local extension in the current session."
+    echo "The updated VLIQ runtime will load in a fresh GNOME Shell session."
     echo
     echo "Log out and log back in once to activate VLIQ."
     echo "No Looking Glass, unsafe-mode, or developer live-registration is required."
@@ -514,7 +522,6 @@ finish_safe_activation() {
     case "${status}" in
         0)
             echo "VLIQ is active in the current GNOME Shell session."
-            echo "No logout is required."
             return 0
             ;;
         23)
@@ -544,10 +551,8 @@ finish_safe_activation() {
 hot_deploy_runtime() {
     local revision
     local previous_revision
-    local runtime_dir
     local loaded_revision
     local runtime_error
-    local file
     local i
 
     revision="$(runtime_revision)"
@@ -557,15 +562,10 @@ hot_deploy_runtime() {
     loaded_revision="$(read_string_setting runtime-loaded-revision)"
     if [[ "${revision}" == "${loaded_revision}" ]]; then
         echo "VLIQ runtime is already current: ${revision}"
-        echo "No logout is required."
         return 0
     fi
 
-    runtime_dir="${TARGET_DIR}/runtime-revisions/${revision}"
-    stage_runtime_revision "${revision}"
-
-    write_string_setting runtime-error ""
-    write_string_setting runtime-revision "${revision}"
+    install_runtime_revision "${revision}"
 
     echo "Hot-loading VLIQ runtime revision ${revision}..."
 
@@ -575,7 +575,6 @@ hot_deploy_runtime() {
 
         if [[ "${loaded_revision}" == "${revision}" ]]; then
             echo "VLIQ runtime hot-swap succeeded."
-            echo "No logout is required."
             return 0
         fi
 
@@ -627,6 +626,8 @@ if bootstrap_scaffold_compatible; then
             ;;
         20|21|22|24)
             echo "VLIQ bootstrap needs a normal Shell-session refresh."
+            revision="$(runtime_revision)"
+            install_runtime_revision "${revision}"
             persist_extension_enabled
             print_session_restart_required
             exit 0

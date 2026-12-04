@@ -500,11 +500,16 @@ export class SharedAdaptiveTextManager {
         }
         if (!root)
             return;
-        const milky = Main.layoutManager?.uiGroup?.has_style_class_name?.('vliq-global-milky');
+        const host = Main.layoutManager?.uiGroup ?? Main.uiGroup;
+        const milky = host?.has_style_class_name?.('vliq-global-milky');
         const bottom = panel.has_style_class_name?.('vliq-bottom-taskbar');
         // Match the material-specific clock on Bottom, and the fixed black
         // Milky header elsewhere. Otherwise reuse the existing panel sample.
-        if (bottom && (milky || panel.has_style_class_name?.('vliq-system-dark-taskbar')))
+        if (bottom && milky)
+            useDarkText = true;
+        else if (bottom && host?.has_style_class_name?.('vliq-native-css'))
+            useDarkText = !host.has_style_class_name('vliq-native-css-dark');
+        else if (bottom && panel.has_style_class_name?.('vliq-system-dark-taskbar'))
             useDarkText = true;
         else if (bottom)
             useDarkText = useDarkText ?? false;
@@ -530,6 +535,7 @@ export class SharedAdaptiveTextManager {
         const clock = this._bottomTaskbarClock();
         if (clock)
             this._styleTextActor(clock, clock, useDarkText);
+        return useDarkText;
     }
 
     _clearStatusClusterPolarity() {
@@ -555,8 +561,11 @@ export class SharedAdaptiveTextManager {
         if (!root || useDarkText === null)
             return;
 
-        if (root === Main.panel)
-            this._syncStatusIconPolarity(useDarkText);
+        if (root === Main.panel) {
+            const panelPolarity = this._syncStatusIconPolarity(useDarkText);
+            if (root.has_style_class_name?.('vliq-bottom-taskbar'))
+                useDarkText = panelPolarity ?? useDarkText;
+        }
 
         for (const actor of this._textActors(root))
             this._styleTextActor(
