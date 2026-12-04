@@ -163,6 +163,13 @@ uiGroup.classes.delete('vliq-global-milky');
 panel.classes.delete('vliq-system-dark-taskbar');
 uiGroup.classes.delete('vliq-native-css-dark');
 uiGroup.classes.delete('vliq-native-css');
+panel.classes.add('vliq-system-dark-taskbar');
+manager._applyRootPolarity(panel, true);
+assert.match(clock.style, /color: #F9F6F2 !important;/,
+    'GPU dark material ignores stale bright backdrop samples');
+assert.match(otherLabel.style, /color: #F9F6F2;/);
+assert.ok(panel.classes.has('vliq-status-ink-light'));
+panel.classes.delete('vliq-system-dark-taskbar');
 manager._applyRootPolarity(panel, true);
 assert.match(clock.style, /color: #19171D !important;/,
     'a bright GPU sample uses dark clock foreground');
