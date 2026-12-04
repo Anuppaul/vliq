@@ -233,3 +233,60 @@ const staleExpanded = actor('StBoxLayout', 'quick-toggle-menu vliq-quick-card-te
 assert.equal(computed(actor('StLabel', '', staleExpanded), sheet).color, '#32343b');
 
 console.log('Quick Settings native button paint, sampled ink precedence, slider focus and Milky contrast PASS.');
+
+/* Exercise the full stylesheet on native status actors, not just the
+ * presence of a selector. Colored application icons remain untouched. */
+function testBottomTaskbarContrast(css) {
+    const theme = `
+        #panel #panelRight .panel-button StIcon,
+        #panel #panelRight .panel-button:hover StIcon,
+        #panel #panelRight .panel-button:focus StIcon,
+        #panel #panelRight .panel-button:active StIcon,
+        #panel #panelRight .panel-button:checked StIcon,
+        #panel #panelRight .clock-display .clock { color: #ffffff; }
+        .vliq-taskbar-app-button StIcon { color: #123456; }
+    `;
+    const sheet = rules(theme + css);
+    const cases = [
+        ['native light', 'vliq-native-css', 'vliq-status-ink-light', '#32343b'],
+        ['native dark fallback', 'vliq-native-css vliq-native-css-dark', '', '#F9F6F2'],
+        ['native Dark Style white bar', 'vliq-native-css vliq-native-css-dark', 'vliq-system-dark-taskbar vliq-status-ink-light', '#32343b'],
+        ['native Milky', 'vliq-native-css vliq-native-css-dark vliq-global-milky', 'vliq-status-ink-light', '#32343b'],
+        ['GPU bright sample', '', 'vliq-status-ink-dark', '#32343b'],
+        ['GPU dark sample', '', 'vliq-status-ink-light', '#F9F6F2'],
+        ['GPU Dark Style white bar', '', 'vliq-system-dark-taskbar vliq-status-ink-light', '#32343b'],
+        ['GPU Milky', 'vliq-global-milky', 'vliq-status-ink-light', '#32343b'],
+    ];
+    for (const [name, hostClasses, panelClasses, ink] of cases) {
+        const host = actor('StWidget', hostClasses);
+        const panel = actor('StWidget', 'vliq-liquid-top-panel vliq-full-header vliq-bottom-taskbar ' + panelClasses, host);
+        panel.id = 'panel';
+        const right = actor('StBoxLayout', '', panel);
+        right.id = 'panelRight';
+        const left = actor('StBoxLayout', '', panel);
+        left.id = 'panelLeft';
+        const activities = actor('StButton', 'panel-button', left);
+        activities.id = 'panelActivities';
+        const launcher = actor('StButton', 'vliq-taskbar-launcher', panel);
+        const app = actor('StButton', 'vliq-taskbar-app-button', panel);
+        for (const states of [[], ['hover'], ['focus'], ['active'], ['checked'], ['hover', 'focus']]) {
+            for (const id of ['', 'panelQuickSettings']) {
+                const quick = actor('StButton', 'panel-button quick-settings vliq-status-ink-light', right, states);
+                quick.id = id;
+                const group = actor('StBoxLayout', '', quick);
+                assert.equal(computed(actor('StIcon', 'system-status-icon', group), sheet).color, ink, name + ' Quick Settings ' + states);
+                assert.equal(computed(actor('StLabel', '', group), sheet).color, ink, name + ' status label ' + states);
+            }
+            const date = actor('StButton', 'panel-button clock-display', right, states);
+            const clock = actor('StLabel', 'clock', actor('StBoxLayout', 'clock-display-box', date));
+            assert.equal(computed(clock, sheet).color, ink, name + ' clock ' + states);
+        }
+        assert.equal(computed(actor('StIcon', '', launcher), sheet).color, ink, name + ' launcher');
+        assert.equal(computed(actor('StWidget', 'workspace-dot', activities), sheet)['background-color'], ink, name + ' workspace');
+        assert.equal(computed(actor('StIcon', '', app), sheet).color, '#123456', name + ' app icon');
+        if (name === 'native Dark Style white bar')
+            assert.equal(computed(panel, sheet)['background-color'], 'rgba(245,249,255,0.60)', name);
+    }
+}
+testBottomTaskbarContrast(css);
+console.log('Bottom Taskbar foreground cascade across both renderers PASS.');

@@ -138,6 +138,33 @@ uiGroup.classes.delete('vliq-global-milky');
 manager._scan(true);
 assert.match(clock.style, /color: #F9F6F2 !important;/);
 
+// Native startup/renderer handoff must never reuse a stale GPU foreground.
+uiGroup.classes.add('vliq-native-css');
+manager._applyRootPolarity(panel, false);
+assert.match(clock.style, /color: #19171D !important;/,
+    'native light material ignores a previous light GPU sample');
+assert.match(otherLabel.style, /color: #19171D;/,
+    'panel labels follow the same resolved material polarity');
+uiGroup.classes.add('vliq-native-css-dark');
+manager._applyRootPolarity(panel, true);
+assert.match(clock.style, /color: #F9F6F2 !important;/,
+    'native dark fallback uses light foreground');
+panel.classes.add('vliq-system-dark-taskbar');
+manager._applyRootPolarity(panel, false);
+assert.match(clock.style, /color: #19171D !important;/,
+    'the explicit white bottom material overrides native Dark Style');
+assert.match(otherLabel.style, /color: #19171D;/);
+assert.ok(panel.classes.has('vliq-status-ink-dark'));
+panel.classes.delete('vliq-system-dark-taskbar');
+uiGroup.classes.delete('vliq-native-css-dark');
+uiGroup.classes.delete('vliq-native-css');
+manager._applyRootPolarity(panel, true);
+assert.match(clock.style, /color: #19171D !important;/,
+    'a bright GPU sample uses dark clock foreground');
+manager._applyRootPolarity(panel, false);
+assert.match(clock.style, /color: #F9F6F2 !important;/,
+    'a dark GPU sample uses light clock foreground');
+
 // Switching back to 3-Part/Full must release local ownership and restore
 // the original style; the normal panel polarity then owns the date again.
 panel.classes.delete('vliq-bottom-taskbar');
