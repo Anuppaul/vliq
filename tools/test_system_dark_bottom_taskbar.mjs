@@ -77,6 +77,14 @@ const layout = {
 };
 setClass.call(layout);
 assert.ok(classes.has('vliq-system-dark-taskbar'));
+layout._readAppearance = () => ({systemDarkTaskbar: true, milky: true});
+setClass.call(layout);
+assert.ok(!classes.has('vliq-system-dark-taskbar'),
+    'fixed white Milky must not be tagged as the dark material');
+layout._readAppearance = () => ({systemDarkTaskbar: true, milky: false});
+setClass.call(layout);
+assert.ok(classes.has('vliq-system-dark-taskbar'),
+    'leaving Milky restores the common dark material');
 for (const other of ['split', 'full']) {
     layout._layoutMode = other;
     setClass.call(layout);

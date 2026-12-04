@@ -820,7 +820,7 @@ export class BottomTaskbar {
             return host.has_style_class_name('vliq-native-css-dark')
                 ? '#F9F6F2' : '#32343b';
         if (panel?.has_style_class_name?.('vliq-system-dark-taskbar'))
-            return '#32343b';
+            return '#F9F6F2';
         if (panel?.has_style_class_name?.('vliq-status-ink-dark'))
             return '#32343b';
         return '#F9F6F2';

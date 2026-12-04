@@ -254,7 +254,11 @@ function testBottomTaskbarContrast(css) {
         ['native Milky', 'vliq-native-css vliq-native-css-dark vliq-global-milky', 'vliq-status-ink-light', '#32343b'],
         ['GPU bright sample', '', 'vliq-status-ink-dark', '#32343b'],
         ['GPU dark sample', '', 'vliq-status-ink-light', '#F9F6F2'],
-        ['GPU Dark Style white bar', '', 'vliq-system-dark-taskbar vliq-status-ink-light', '#32343b'],
+        ['GPU Dark Style dark bar', '', 'vliq-system-dark-taskbar vliq-status-ink-light', '#F9F6F2'],
+        ['GPU Dark Style stale ink', '', 'vliq-system-dark-taskbar vliq-status-ink-dark', '#F9F6F2'],
+        ['GPU Dark Style shader ready', '', 'vliq-system-dark-taskbar vliq-top-header-ready vliq-status-ink-dark', '#F9F6F2'],
+        ['GPU Dark Style shader attached', '', 'vliq-system-dark-taskbar vliq-bottom-taskbar-glass-attached vliq-status-ink-dark', '#F9F6F2'],
+        ['GPU Dark Style attached and ready', '', 'vliq-system-dark-taskbar vliq-top-header-ready vliq-bottom-taskbar-glass-attached vliq-status-ink-dark', '#F9F6F2'],
         ['GPU Milky', 'vliq-global-milky', 'vliq-status-ink-light', '#32343b'],
     ];
     for (const [name, hostClasses, panelClasses, ink] of cases) {
@@ -284,9 +288,13 @@ function testBottomTaskbarContrast(css) {
         assert.equal(computed(actor('StIcon', '', launcher), sheet).color, ink, name + ' launcher');
         assert.equal(computed(actor('StWidget', 'workspace-dot', activities), sheet)['background-color'], ink, name + ' workspace');
         assert.equal(computed(actor('StIcon', '', app), sheet).color, '#123456', name + ' app icon');
-        if (hostClasses.includes('vliq-native-taskbar-dark')) {
+        if (panelClasses.includes('vliq-system-dark-taskbar')) {
             assert.equal(computed(panel, sheet)['background-color'], 'rgba(29,31,35,0.98)', name);
             assert.equal(computed(actor('StWidget', 'vliq-taskbar-running-dot', app), sheet)['background-color'], ink, name + ' running dot');
+        }
+        if (hostClasses.includes('vliq-global-milky'))
+            assert.equal(computed(panel, sheet)['background-color'], 'rgba(245,249,255,0.60)', name + ' Milky background');
+        if (hostClasses.includes('vliq-native-taskbar-dark')) {
             const popup = actor('StBoxLayout', 'popup-menu-content quick-settings', host);
             assert.equal(computed(popup, sheet)['background-color'], 'rgba(29, 31, 35, 0.97)', 'Native Dark Quick Settings background stays unchanged');
             assert.equal(computed(actor('StLabel', '', popup), sheet).color, '#F9F6F2', 'Native Dark Quick Settings text stays unchanged');
@@ -305,7 +313,7 @@ for (const [hostClasses, panelClasses, ink] of [
     ['vliq-native-css', 'vliq-status-ink-light', '#32343b'],
     ['vliq-native-css vliq-native-css-dark', 'vliq-system-dark-taskbar vliq-status-ink-dark', '#F9F6F2'],
     ['vliq-native-css vliq-native-css-dark vliq-global-milky', 'vliq-system-dark-taskbar', '#32343b'],
-    ['', 'vliq-system-dark-taskbar', '#32343b'],
+    ['', 'vliq-system-dark-taskbar', '#F9F6F2'],
     ['', 'vliq-status-ink-light', '#F9F6F2'],
 ]) {
     const classes = value => ({has_style_class_name: name => value.split(' ').includes(name)});
