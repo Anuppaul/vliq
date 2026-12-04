@@ -237,6 +237,7 @@ export const LiquidEffect = GObject.registerClass({
   // entirely rather than the content being wrong.
   declare private _diagPaintCount: number;
   declare private _diagCompositedPaintCount: number;
+  declare private _compositeReady: boolean;
   declare private _diagLastPaintLogAt: number;
   declare private _diagFirstPaintLogged: boolean;
 
@@ -347,6 +348,7 @@ export const LiquidEffect = GObject.registerClass({
     this._diagLast = null;
     registerGlassEffect(this);
     this._diagCompositedPaintCount = 0;
+    this._compositeReady = false;
     this._diagLastPaintLogAt = 0;
     this._diagEnabled = false;
     this._diagLastSnapshotAt = 0;
@@ -429,6 +431,7 @@ export const LiquidEffect = GObject.registerClass({
    */
   vfunc_paint(node: Clutter.PaintNode, paintContext: Clutter.PaintContext,
     flags: Clutter.EffectPaintFlags): void {
+    this._compositeReady = false;
     if (this._usesCaptureSurface() && (this._cleanedUp ||
       (flags & Clutter.EffectPaintFlags.BYPASS_EFFECT) || !this._captureAllocated())) {
       // BYPASS_EFFECT would draw the raw actor. The next valid frame
@@ -496,6 +499,7 @@ export const LiquidEffect = GObject.registerClass({
    * @param paintContext Current paint context, holding a reference to the on-screen framebuffer
    */
   vfunc_paint_target(_paintNode: Clutter.PaintNode, paintContext: Clutter.PaintContext): void {
+    this._compositeReady = false;
     if (this._cleanedUp) return;
     this._notePaint();
     // ── Live geometry ───────────────────────────────────────────────────────
@@ -1008,6 +1012,8 @@ export const LiquidEffect = GObject.registerClass({
   private _compositePaint(_paintNode: Clutter.PaintNode, paintContext: Clutter.PaintContext,
     capture: PaintCapture, layer0UV: number[]): number | null {
     const { actor, resW, resH, effectiveW, effectiveH, layout } = capture;
+    if (!this._geometry.hasPaintableShape())
+      return null;
     // [FIX] Feed the actor's real, cascaded paint opacity into the pipeline
     // color used for the final draw. glass.frag's very last line already
     // does `cogl_color_out = vec4(finalRgb, finalAlpha) * cogl_color_in;`
@@ -1033,6 +1039,8 @@ export const LiquidEffect = GObject.registerClass({
     // during open/close animations. Scaling all four channels by the same
     // factor keeps it correctly premultiplied at every opacity level.
     const paintOpacity = actor ? actor.get_paint_opacity() : 255;
+    if (!(paintOpacity > 0))
+      return null;
     const color = new Cogl.Color();
     const paintOpacity_f = paintOpacity / 255;
     color.init_from_4f(paintOpacity_f, paintOpacity_f, paintOpacity_f, paintOpacity_f);
@@ -1102,7 +1110,8 @@ export const LiquidEffect = GObject.registerClass({
       ];
     }
 
-    this._passes.composite(_paintNode, this._pipelines.composite!, drawRect, drawUV, drawUV);
+    if (!this._passes.composite(_paintNode, this._pipelines.composite!, drawRect, drawUV, drawUV))
+      return null;
     return paintOpacity;
   }
 
@@ -1110,6 +1119,7 @@ export const LiquidEffect = GObject.registerClass({
     capture: PaintCapture, paintOpacity: number): void {
     const { srcW, srcH, effectiveW, effectiveH, layout } = capture;
     this._diagCompositedPaintCount++;
+    this._compositeReady = true;
 
     // [DIAG] "Blur is not visible — the background inside the glass stays
     // sharp — but changing the blur radius does change the look, and
@@ -1240,6 +1250,7 @@ export const LiquidEffect = GObject.registerClass({
   cleanup(): void {
     if (this._cleanedUp) return;
     this._cleanedUp = true;
+    this._compositeReady = false;
     // Drop the manager's closure before anything else: it captures the
     // manager, its actors and its settings, and a paint can still arrive
     // while the rest of this teardown runs.
@@ -1276,6 +1287,16 @@ export const LiquidEffect = GObject.registerClass({
 
   get paintCount(): number {
     return this._diagPaintCount;
+  }
+
+  // Readiness describes the latest attempted composite, including cached captures.
+  // Hidden popups still compare the serial against their own opening baseline.
+  get compositeReady(): boolean {
+    return this._compositeReady;
+  }
+
+  get compositeSerial(): number {
+    return this._diagCompositedPaintCount;
   }
 
   /** [PERF B2] A/B for clamping nested composites to the enclosing ROI. */

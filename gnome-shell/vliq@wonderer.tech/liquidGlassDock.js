@@ -2145,6 +2145,8 @@ export class LiquidGlassIntegration {
             "\n" +
             ".vliq-liquid-popup-content.quick-settings .quick-toggle:focus,\n" +
             ".vliq-liquid-popup-content.quick-settings .quick-slider .slider:focus,\n" +
+            ".vliq-liquid-popup-content.quick-settings .quick-slider .slider-bin:focus,\n" +
+            ".vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:focus,\n" +
             ".vliq-liquid-popup-content.quick-settings .quick-settings-system-item .icon-button:focus,\n" +
             ".vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle:focus,\n" +
             ".vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:focus,\n" +

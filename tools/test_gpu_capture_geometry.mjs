@@ -37,7 +37,9 @@ const Effect=new Function('Base','Clutter','global','return class Effect extends
 const e=new Effect();e._owner='vliq-panel-local';e._recaptureSerial=0;
 let w=0,h=40,opacity=255,volume=null;
 e.get_actor=()=>({get_stage:()=>stage,has_allocation:()=>true,get_allocation_box:()=>({get_width:()=>w,get_height:()=>h}),get_paint_opacity:()=>opacity,get_paint_volume:()=>volume});
+e._compositeReady = true;
 e.vfunc_paint({}, {}, 1);assert.equal(paints,0,'zero width must not reach native capture');
+assert.equal(e._compositeReady, false, 'skipped native capture clears historical readiness');
 w=1920;h=NaN;e.vfunc_paint({}, {}, 1);assert.equal(paints,0);
 h=40;e.vfunc_paint({}, {}, 1);assert.equal(paints,1);
 stage.width=0;e.vfunc_paint({}, {}, 1);assert.equal(paints,1);stage.width=1920;

@@ -114,11 +114,11 @@ export class RenderPasses {
    */
   composite(
     parentNode: any, pipeline: Cogl.Pipeline, dest: number[], layer0UV: number[], layer1UV: number[]
-  ): void {
+  ): boolean {
     if (dest.length !== 4 || !dest.every(Number.isFinite) ||
         dest[2] <= dest[0] || dest[3] <= dest[1] ||
         layer0UV.length !== 4 || layer1UV.length !== 4 ||
-        !layer0UV.every(Number.isFinite) || !layer1UV.every(Number.isFinite)) return;
+        !layer0UV.every(Number.isFinite) || !layer1UV.every(Number.isFinite)) return false;
     if (layer0UV[0] !== layer1UV[0] || layer0UV[1] !== layer1UV[1] ||
       layer0UV[2] !== layer1UV[2] || layer0UV[3] !== layer1UV[3]) {
       // Should be unreachable: the crop pass exists precisely so the two
@@ -140,6 +140,7 @@ export class RenderPasses {
       new Clutter.ActorBox({ x1: dest[0], y1: dest[1], x2: dest[2], y2: dest[3] }),
       layer0UV[0], layer0UV[1], layer0UV[2], layer0UV[3]
     );
+    return true;
   }
 }
 
