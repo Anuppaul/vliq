@@ -51,6 +51,46 @@ for (const selector of [
     assert.match(rule, /color:\s*-st-accent-fg-color\s*!important/);
 }
 
+// Run the same sensitivity callback that Preferences connects to GSettings.
+const sensitivityStart = prefs.indexOf('        const syncModeControls = () => {');
+const sensitivityEnd = prefs.indexOf('        syncModeControls();', sensitivityStart);
+assert.ok(sensitivityStart >= 0 && sensitivityEnd > sensitivityStart,
+    'Preferences has renderer-aware control sensitivity');
+let mode = 'frosted';
+let backend = 'auto';
+let status = 'Auto: Liquid/Frosted GPU renderer';
+const widgets = Array.from({length: 7}, () => ({
+    sensitive: true,
+    set_sensitive(value) {this.sensitive = value;},
+}));
+const syncModeControls = new Function(
+    'settings', 'frost', 'glass', 'optics', 'dateMenu',
+    'liveSceneFps', 'panelMenus', 'dock',
+    prefs.slice(sensitivityStart, sensitivityEnd) + '\nreturn syncModeControls;'
+)({get_string: key => ({
+    'glass-style': mode,
+    'renderer-backend': backend,
+    'renderer-runtime-status': status,
+})[key]}, ...widgets);
+const sensitivity = () => {
+    syncModeControls();
+    return widgets.map(widget => widget.sensitive);
+};
+assert.deepEqual(sensitivity(), [true, true, true, true, true, true, true]);
+mode = 'milky';
+assert.deepEqual(sensitivity(), [false, false, false, false, false, true, true]);
+mode = 'liquid';
+assert.deepEqual(sensitivity(), [false, true, true, true, true, true, true]);
+backend = 'native-css'; // The renderer status can still be GPU while switching.
+assert.deepEqual(sensitivity(), Array(7).fill(false));
+backend = 'auto';
+status = 'Native CSS (shader unavailable: test)';
+assert.deepEqual(sensitivity(), Array(7).fill(false));
+status = 'Renderer unavailable: test';
+assert.deepEqual(sensitivity(), Array(7).fill(false));
+status = 'Auto: Liquid/Frosted GPU renderer';
+assert.deepEqual(sensitivity(), [false, true, true, true, true, true, true]);
+
 // Execute the shipped native integration, not a copy of its logic.
 const nativeClass = native
     .replace(/^import[\s\S]*?;\s*$/gm, '')

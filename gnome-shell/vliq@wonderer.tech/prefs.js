@@ -228,7 +228,7 @@ export default class VLIQPreferences extends ExtensionPreferences {
         const glassStyle = new Adw.ComboRow({
             title: 'Material style',
             subtitle:
-                'Liquid refracts, Frosted diffuses; Milky uses fixed 60% black headers and milky-white Quick Settings/Calendar.',
+                'Liquid refracts and Frosted diffuses. Milky uses 60% black top headers, a 60% milky-white Bottom Taskbar, and 92% milky-white Quick Settings and Calendar.',
             model: Gtk.StringList.new([
                 'Liquid Glass',
                 'Frosted Crystal',
@@ -260,7 +260,7 @@ export default class VLIQPreferences extends ExtensionPreferences {
         const frost = new Adw.PreferencesGroup({
             title: 'Frosted Crystal',
             description:
-                'Independent controls for the matte material. Liquid Glass settings are saved separately and are never overwritten.',
+                'Available with Frosted Crystal on the GPU renderer. Liquid Glass settings are saved separately.',
         });
         appearancePage.add(frost);
         addIntSpin(
@@ -281,18 +281,11 @@ export default class VLIQPreferences extends ExtensionPreferences {
             'Soft glints along the refractive crystal perimeter.',
             0, 100, 2
         );
-        const syncFrostControls = () => {
-            frost.set_sensitive(
-                settings.get_string('glass-style') === 'frosted'
-            );
-        };
-        syncFrostControls();
-        settings.connect('changed::glass-style', syncFrostControls);
 
         const glass = new Adw.PreferencesGroup({
             title: 'Liquid Glass Controls',
             description:
-                'Original Liquid optics remain saved when switching to Frosted or Milky.',
+                'Backdrop controls for Liquid and Frosted on the GPU renderer.',
         });
         appearancePage.add(glass);
 
@@ -328,7 +321,7 @@ export default class VLIQPreferences extends ExtensionPreferences {
         const optics = new Adw.PreferencesGroup({
             title: 'Optics',
             description:
-                'Fine material tuning. These controls affect the shared refractive character.',
+                'Tune the GPU renderer’s refraction, color dispersion and highlights.',
         });
         appearancePage.add(optics);
 
@@ -366,7 +359,7 @@ export default class VLIQPreferences extends ExtensionPreferences {
         const dateMenu = new Adw.PreferencesGroup({
             title: 'Date Menu',
             description:
-                'Independent calibration for the clock and calendar popup.',
+                'Adjust the calendar popup’s blur and tint on the GPU renderer.',
         });
         appearancePage.add(dateMenu);
 
@@ -502,7 +495,7 @@ export default class VLIQPreferences extends ExtensionPreferences {
         const panelMenus = new Adw.PreferencesGroup({
             title: 'Panel Menu Behavior',
             description:
-                'Control how an already-open panel menu reacts when the pointer crosses another panel icon.',
+                'With the GPU renderer, control whether an open panel menu switches when the pointer crosses another panel icon.',
         });
         menusPage.add(panelMenus);
 
@@ -623,7 +616,7 @@ export default class VLIQPreferences extends ExtensionPreferences {
         const dock = new Adw.PreferencesGroup({
             title: 'VLIQ Floating Dock Offset',
             description:
-                'Optional VLIQ-only vertical adjustment of the real Ubuntu Dock. Auto-hide and intellihide continue using the native fully-shown bounds. Panel mode ignores this offset.',
+                'Adjust the native floating Dock when VLIQ’s GPU integration is active. Ubuntu Dock handles auto-hide and intellihide. Panel mode ignores this offset.',
         });
         dockPage.add(dock);
 
@@ -1075,7 +1068,7 @@ export default class VLIQPreferences extends ExtensionPreferences {
             syncBackendStatus);
         renderer.add(backendStatus);
 
-        addIntSpin(
+        const liveSceneFps = addIntSpin(
             renderer,
             settings,
             'glass-live-scene-fps',
@@ -1083,6 +1076,24 @@ export default class VLIQPreferences extends ExtensionPreferences {
             '24–30 is recommended. Higher values refresh refracted windows more often and use more GPU/CPU time.',
             15, 60, 5
         );
+
+        const syncModeControls = () => {
+            const mode = settings.get_string('glass-style');
+            const gpuActive = settings.get_string('renderer-backend') === 'auto' &&
+                settings.get_string('renderer-runtime-status').startsWith('Auto:');
+            const glassActive = gpuActive && mode !== 'milky';
+
+            frost.set_sensitive(gpuActive && mode === 'frosted');
+            glass.set_sensitive(glassActive);
+            optics.set_sensitive(glassActive);
+            dateMenu.set_sensitive(glassActive);
+            liveSceneFps.set_sensitive(glassActive);
+            panelMenus.set_sensitive(gpuActive);
+            dock.set_sensitive(gpuActive);
+        };
+        syncModeControls();
+        for (const key of ['glass-style', 'renderer-backend', 'renderer-runtime-status'])
+            settings.connect('changed::' + key, syncModeControls);
 
         // VLIQ intentionally exposes only the curated controls above.
         // The vendored renderer's duplicate developer-oriented pages stay
