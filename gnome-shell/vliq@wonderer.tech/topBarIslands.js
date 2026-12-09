@@ -337,8 +337,10 @@ export class TopBarIslands {
     }
 
     _syncSystemDarkTaskbarStyle() {
+        const appearance = this._readAppearance?.() ?? {};
+        // This class denotes the actual dark material. Milky remains white.
         const active = this._layoutMode === 'bottom' &&
-            this._readAppearance?.()?.systemDarkTaskbar === true;
+            appearance.systemDarkTaskbar === true && appearance.milky !== true;
         if (active)
             this._panel?.add_style_class_name?.('vliq-system-dark-taskbar');
         else

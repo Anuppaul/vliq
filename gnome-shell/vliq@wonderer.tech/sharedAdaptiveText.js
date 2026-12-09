@@ -510,7 +510,7 @@ export class SharedAdaptiveTextManager {
         else if (bottom && host?.has_style_class_name?.('vliq-native-css'))
             useDarkText = !host.has_style_class_name('vliq-native-css-dark');
         else if (bottom && panel.has_style_class_name?.('vliq-system-dark-taskbar'))
-            useDarkText = true;
+            useDarkText = false;
         else if (bottom)
             useDarkText = useDarkText ?? false;
         else if (milky)
