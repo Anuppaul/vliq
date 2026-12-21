@@ -31,7 +31,6 @@ A release should be:
    - notifications;
    - panel/status popups;
    - App Grid/Overview;
-   - Orb;
    - Spotlight.
 9. Review `CHANGELOG.md`.
 10. Confirm vendored/derived license and provenance files remain present.

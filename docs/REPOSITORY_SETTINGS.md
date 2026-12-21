@@ -8,7 +8,7 @@ Use this checklist when maintaining VLIQ's GitHub repository.
 
 Recommended repository description:
 
-> GNOME Shell 50 extension adding Liquid Glass surfaces, VLIQ Orb, and Super+Space Spotlight while preserving native GNOME behavior.
+> GNOME Shell 50 extension adding Liquid Glass surfaces, and Super+Space Spotlight while preserving native GNOME behavior.
 
 Recommended topics:
 

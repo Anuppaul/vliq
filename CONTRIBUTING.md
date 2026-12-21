@@ -32,7 +32,7 @@ Good first contributions include:
 - documentation and installation clarity;
 - GNOME Shell 50 compatibility testing;
 - reproduction cases for visual or lifecycle bugs;
-- manual regression coverage for Dock, Quick Settings, Calendar, notifications, panel popups, Orb and Spotlight;
+- manual regression coverage for Dock, Quick Settings, Calendar, notifications, panel popups, Spotlight;
 - accessibility and keyboard-navigation QA;
 - small performance fixes with measurable before/after evidence;
 - focused bug fixes with a clear reproduction.

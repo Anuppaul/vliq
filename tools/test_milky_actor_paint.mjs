@@ -7,7 +7,7 @@ const [src,gpu,native]=await Promise.all([
     'milkyPaint.js','liquidGlassDock.js','nativeCssIntegration.js',
 ].map(read));
 assert.match(gpu,/_syncMilkyNativeActors\(state\)/);
-assert.match(native,/_syncMilkyNativeActors\(state\)/);
+assert.doesNotMatch(native,/_syncMilkyNativeActors\(state\)/);
 const {MilkyActorPainter,milkyCardActors,milkyInlineStyle}=
     new Function(src.replace(/^export /gm,'')+
         '\nreturn {MilkyActorPainter,milkyCardActors,milkyInlineStyle};')();
@@ -38,11 +38,6 @@ paint({...selected,milkyOpacity:.99,milkyBlack:false,milkyGrain:1});
 assert.equal(panel.writes,before,
     'legacy Milky sliders never change fixed hardcoded paint');
 
-layout._layoutMode='split';paint(selected);
-assert.equal(panel.style,'height:36px;');
-assert.match(left.style,/rgba\(0,0,0,0\.600\)/);
-assert.match(right.style,/rgba\(0,0,0,0\.600\)/);
-assert.equal(center.style,'');
 layout._layoutMode='full';paint(selected);
 assert.match(panel.style,/rgba\(0,0,0,0\.600\)/);
 assert.equal(left.style,'');assert.equal(right.style,'');

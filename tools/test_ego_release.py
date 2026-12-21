@@ -24,6 +24,21 @@ class EGOReleaseArchiveTests(unittest.TestCase):
         self.package = module.collect()
         self.checksums = module.verify(self.package)
 
+    def test_reviewable_javascript(self):
+        for name, data in self.package.items():
+            if not name.endswith(".js"):
+                continue
+            source = data.decode()
+            with self.subTest(file=name):
+                for number, line in enumerate(source.splitlines(), 1):
+                    self.assertLessEqual(len(line), 200, f"{name}:{number}")
+                imports = re.search(
+                    r"^import \{([^}]+)\} from '[./]+storeLogging\.js';",
+                    source, re.M)
+                if imports:
+                    for helper in imports[1].split(","):
+                        self.assertIn(helper.strip() + "(", source)
+
     def test_runtime_is_at_zip_root_not_uuid_wrapper(self):
         names = set(self.package)
         self.assertIn("extension.js", names)
@@ -47,15 +62,15 @@ class EGOReleaseArchiveTests(unittest.TestCase):
                          self.package["schemas/org.gnome.shell.extensions.vliq.gschema.xml"]
                          .decode("utf-8"))
         self.assertNotIn("desktopClockWidget",
-                         self.package["orbThemeRuntime.js"].decode("utf-8"))
+                         self.package["runtime.js"].decode("utf-8"))
         self.assertNotIn("desktopCalendarWidget",
-                         self.package["orbThemeRuntime.js"].decode("utf-8"))
+                         self.package["runtime.js"].decode("utf-8"))
 
     def test_retired_terminal_glass_is_not_packaged(self):
         for old_module in ("terminalBackdropBlur.js", "terminalBlurMask.js"):
             self.assertNotIn(old_module, self.package)
             self.assertNotIn(old_module,
-                             self.package["orbThemeRuntime.js"].decode("utf-8"))
+                             self.package["runtime.js"].decode("utf-8"))
         canonical = self.package[
             "schemas/org.gnome.shell.extensions.vliq.gschema.xml"
         ].decode("utf-8")
@@ -133,7 +148,7 @@ class EGOReleaseArchiveTests(unittest.TestCase):
                                  source.count("GTypeName: 'VLIQ"), name)
 
     def test_store_runtime_and_keyboard_ownership(self):
-        runtime = self.package["orbThemeRuntime.js"].decode()
+        runtime = self.package["runtime.js"].decode()
         search = self.package["spotlightSearch.js"].decode()
         canonical = self.package["schemas/" + module.CANONICAL_SCHEMA].decode()
         for marker in ("RUNTIME_SINGLETON_KEY", "__vliqDesktopActiveRuntime",

@@ -38,13 +38,13 @@ function classesOf(actor) {
 
 function radiusOf(actor) {
     try {
-        actor.ensure_style?.();
-        const node = actor.get_theme_node?.();
+        actor.ensure_style();
+        const node = actor.get_theme_node();
         return Math.max(
-            node?.get_border_radius?.(St.Corner.TOPLEFT) ?? 0,
-            node?.get_border_radius?.(St.Corner.TOPRIGHT) ?? 0,
-            node?.get_border_radius?.(St.Corner.BOTTOMRIGHT) ?? 0,
-            node?.get_border_radius?.(St.Corner.BOTTOMLEFT) ?? 0
+            node?.get_border_radius(St.Corner.TOPLEFT) ?? 0,
+            node?.get_border_radius(St.Corner.TOPRIGHT) ?? 0,
+            node?.get_border_radius(St.Corner.BOTTOMRIGHT) ?? 0,
+            node?.get_border_radius(St.Corner.BOTTOMLEFT) ?? 0
         );
     } catch {
         return 18;
@@ -57,7 +57,7 @@ class ShellCardSurface {
         this._vendor = manager._vendor;
         this._settings = manager._settings;
         this._target = target;
-        this._parent = target.get_parent?.() ?? null;
+        this._parent = target.get_parent() ?? null;
         // Preview's glass must paint *inside* the native card, underneath the
         // real window clones. A sibling in the enclosing FixedLayout can have
         // stale allocation/opacity or end up behind the desktop layer, which
@@ -94,7 +94,7 @@ class ShellCardSurface {
             name: 'vliq-shell-card-material',
             reactive: false,
         });
-        material.set_no_layout?.(true);
+        material.set_no_layout(true);
         material.set_clip_to_allocation(true);
         material.set_size(1, 1);
         material.set_opacity(0);
@@ -104,7 +104,7 @@ class ShellCardSurface {
             name: 'vliq-shell-card-live-scene',
             reactive: false,
         });
-        sceneRoot.set_no_layout?.(true);
+        sceneRoot.set_no_layout(true);
         material.add_child(sceneRoot);
 
         let wallpaperMirror = null;
@@ -115,7 +115,7 @@ class ShellCardSurface {
         });
         breaker.set_size(1, 1);
         breaker.set_opacity(0);
-        breaker.set_no_layout?.(true);
+        breaker.set_no_layout(true);
         material.add_child(breaker);
 
         const effect = new this._vendor.LiquidEffect({
@@ -125,13 +125,13 @@ class ShellCardSurface {
                 ? 'vliq-app-grid-wallpaper'
                 : 'vliq-shell-card',
         });
-        effect.setPadding?.(20);
+        effect.setPadding(20);
         effect.setShadowMaxRadius?.(
             this._opticalMargin - 8
         );
-        effect.setIsDock?.(false);
+        effect.setIsDock(false);
         // Actor destruction must also release the vendor's strong effect registry.
-        material.connect?.('destroy', () => effect.cleanup?.());
+        material.connect('destroy', () => effect.cleanup?.());
         material.add_effect(effect);
 
         try {
@@ -166,14 +166,14 @@ class ShellCardSurface {
             }
         } catch {
             try {
-                if (!material.get_parent?.())
+                if (!material.get_parent())
                     this._parent.add_child(material);
-                this._parent.set_child_below_sibling?.(
+                this._parent.set_child_below_sibling(
                     material,
                     this._target
                 );
             } catch (error) {
-                material.destroy?.();
+                material.destroy();
                 console.error(
                     '[VLIQ][ShellCards] attach failed: ' + error
                 );
@@ -186,7 +186,7 @@ class ShellCardSurface {
         this._sceneManager = null;
         this._wallpaperMirror = wallpaperMirror;
         this._effect = effect;
-        this._target.add_style_class_name?.(CARD_CLASS);
+        this._target.add_style_class_name(CARD_CLASS);
 
         // Do not call ensure_style()/get_theme_node() recursively from
         // style-changed. GNOME emits style-changed while resolving the style
@@ -218,7 +218,7 @@ class ShellCardSurface {
                             // visible. No frame will visit it after the loop stops.
                             if (!this._target?.visible || !this._target?.mapped)
                                 this.syncFrame();
-                            this._manager?._syncStageLoopState?.();
+                            this._manager?._syncStageLoopState();
                         }
                     ),
                 });
@@ -245,7 +245,7 @@ class ShellCardSurface {
 
         this._milky = state.milky === true;
         if (this._milky) {
-            this._material?.hide?.();
+            this._material?.hide();
             this._releaseSceneManager();
             return;
         }
@@ -259,20 +259,9 @@ class ShellCardSurface {
             VLIQ_GLASS_ADAPTERS.shellCard;
         const radius = Math.max(0, radiusOf(this._target));
 
-        let brightness = null;
-        let contrast = null;
-        let saturation = null;
-
-        try {
-            brightness =
-                this._settings.get_double('menu-brightness');
-            contrast =
-                this._settings.get_double('menu-contrast');
-            saturation =
-                this._settings.get_double('menu-saturation');
-        } catch {
-            // Shared material defaults remain valid.
-        }
+        const brightness = this._settings.get_double('menu-brightness');
+        const contrast = this._settings.get_double('menu-contrast');
+        const saturation = this._settings.get_double('menu-saturation');
 
         applyVLIQGlassRole(
             this._effect,
@@ -299,7 +288,7 @@ class ShellCardSurface {
             }
         );
 
-        this._material?.queue_redraw?.();
+        this._material?.queue_redraw();
     }
 
     _ensureSceneManager() {
@@ -325,7 +314,7 @@ class ShellCardSurface {
             return;
 
         try {
-            this._sceneManager.destroy?.();
+            this._sceneManager.destroy();
         } catch {
             // Scene may already be tearing down.
         }
@@ -346,18 +335,18 @@ class ShellCardSurface {
             return;
         }
         if (this._milky) {
-            this._material.hide?.();
+            this._material.hide();
             this._releaseSceneManager();
             return;
         }
 
-        const box = this._target.get_allocation_box?.();
-        const w = box?.get_width?.() ?? this._target.width ?? 0;
-        const h = box?.get_height?.() ?? this._target.height ?? 0;
+        const box = this._target.get_allocation_box();
+        const w = box?.get_width() ?? this._target.width ?? 0;
+        const h = box?.get_height() ?? this._target.height ?? 0;
         const x = box?.x1 ?? this._target.x ?? 0;
         const y = box?.y1 ?? this._target.y ?? 0;
         const opacity =
-            this._target.get_paint_opacity?.() ??
+            this._target.get_paint_opacity() ??
             this._target.opacity ??
             255;
 
@@ -368,7 +357,7 @@ class ShellCardSurface {
         const unmapped = !this._target.mapped ||
             !this._target.visible;
         if (unmapped) {
-            this._material.hide?.();
+            this._material.hide();
             this._releaseSceneManager();
             return;
         }
@@ -419,7 +408,7 @@ class ShellCardSurface {
             const scaleX = this._target.scale_x ?? 1;
             const scaleY = this._target.scale_y ?? 1;
             const [pivotX, pivotY] =
-                this._target.get_pivot_point?.() ?? [0.5, 0.5];
+                this._target.get_pivot_point() ?? [0.5, 0.5];
             const tx = this._target.translation_x ?? 0;
             const ty = this._target.translation_y ?? 0;
             if (![scaleX, scaleY, pivotX, pivotY, tx, ty].every(Number.isFinite) ||
@@ -437,7 +426,7 @@ class ShellCardSurface {
             const desiredPivotY =
                 (this._opticalMargin + pivotY * h) / materialH;
             const [materialPivotX, materialPivotY] =
-                this._material.get_pivot_point?.() ?? [NaN, NaN];
+                this._material.get_pivot_point() ?? [NaN, NaN];
 
             if (
                 Math.abs(materialPivotX - desiredPivotX) > 0.0001 ||
@@ -463,7 +452,7 @@ class ShellCardSurface {
                 this._material.opacity = opacity;
         }
         if (!this._material.visible)
-            this._material.show?.();
+            this._material.show();
 
         this._ensureSceneManager();
         this._syncSceneLayers();
@@ -476,7 +465,7 @@ class ShellCardSurface {
             !this._target?.visible
         ) {
             // Only a true unmap can tear down the expensive clone scene.
-            this._material?.hide?.();
+            this._material?.hide();
             this._releaseSceneManager();
             return;
         }
@@ -496,11 +485,11 @@ class ShellCardSurface {
             return;
         }
 
-        const [w, h] = material.get_size?.() ?? [0, 0];
+        const [w, h] = material.get_size() ?? [0, 0];
         const [absX, absY] =
-            material.get_transformed_position?.() ?? [NaN, NaN];
+            material.get_transformed_position() ?? [NaN, NaN];
         const [tw, th] =
-            material.get_transformed_size?.() ?? [NaN, NaN];
+            material.get_transformed_size() ?? [NaN, NaN];
         const stageW = global.stage.width;
         const stageH = global.stage.height;
         if (![w, h, absX, absY, tw, th, stageW, stageH].every(Number.isFinite) ||
@@ -570,10 +559,10 @@ class ShellCardSurface {
         // unchanged capture bounds must not reconfigure clipping every
         // scheduled scene refresh.
         if (captureChanged) {
-            sceneManager.setCullRect?.(captureRect);
+            sceneManager.setCullRect(captureRect);
             sceneManager.applyBgCloneClip?.(captureRect);
         }
-        sceneManager.sync?.();
+        sceneManager.sync();
 
         this._lastCaptureX = absX;
         this._lastCaptureY = absY;
@@ -594,7 +583,7 @@ class ShellCardSurface {
             return;
         }
 
-        const [w, h] = material.get_size?.() ?? [0, 0];
+        const [w, h] = material.get_size() ?? [0, 0];
         if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 1 || h <= 1)
             return;
 
@@ -620,8 +609,8 @@ class ShellCardSurface {
             1,
             h - this._opticalMargin * 2
         );
-        effect.setResolution?.(w, h);
-        effect.setGlassGeometry?.(
+        effect.setResolution(w, h);
+        effect.setGlassGeometry(
             this._opticalMargin,
             this._opticalMargin,
             glassW,
@@ -647,7 +636,7 @@ class ShellCardSurface {
 
         if (removeClass) {
             try {
-                this._target?.remove_style_class_name?.(
+                this._target?.remove_style_class_name(
                     CARD_CLASS
                 );
             } catch {}
@@ -664,10 +653,10 @@ class ShellCardSurface {
         ) {
             if (removeClass) {
                 try {
-                    if (this._target.get_parent?.() === this._overlay)
+                    if (this._target.get_parent() === this._overlay)
                         this._overlay.remove_child(this._target);
 
-                    if (!this._target.get_parent?.())
+                    if (!this._target.get_parent())
                         this._wrappedBinParent.set_child(this._target);
                 } catch (error) {
                     console.error(
@@ -677,12 +666,12 @@ class ShellCardSurface {
                 }
 
                 safeToDestroyOverlay =
-                    this._target.get_parent?.() !== this._overlay;
+                    this._target.get_parent() !== this._overlay;
             } else {
                 // Target is itself being destroyed. Detach it from our wrapper
                 // so destroying the wrapper cannot recursively own/destroy it.
                 try {
-                    if (this._target.get_parent?.() === this._overlay)
+                    if (this._target.get_parent() === this._overlay)
                         this._overlay.remove_child(this._target);
                 } catch {}
             }
@@ -690,11 +679,11 @@ class ShellCardSurface {
 
         if (safeToDestroyOverlay) {
             try {
-                this._overlay?.destroy?.();
+                this._overlay?.destroy();
             } catch {}
         } else {
             try {
-                this._material?.destroy?.();
+                this._material?.destroy();
             } catch {}
             console.warn(
                 '[VLIQ][ShellCards] kept neutral wrapper to protect native card content'
@@ -703,7 +692,7 @@ class ShellCardSurface {
 
         if (!this._overlay) {
             try {
-                this._material?.destroy?.();
+                this._material?.destroy();
             } catch {}
         }
 
@@ -795,9 +784,7 @@ export class ShellCardGlassManager {
         if (!this._stageSyncId)
             return;
 
-        try {
-            global.stage.disconnect(this._stageSyncId);
-        } catch {}
+        global.stage.disconnect(this._stageSyncId);
         this._stageSyncId = 0;
     }
 
@@ -828,7 +815,7 @@ export class ShellCardGlassManager {
             if (cursor === Main.uiGroup)
                 return true;
             try {
-                cursor = cursor.get_parent?.() ?? null;
+                cursor = cursor.get_parent() ?? null;
             } catch {
                 return false;
             }
@@ -842,7 +829,7 @@ export class ShellCardGlassManager {
         const pending = [actor];
         for (let i = 0; i < pending.length; i++) {
             const node = pending[i];
-            for (const child of node.get_children?.() ?? [])
+            for (const child of node.get_children() ?? [])
                 pending.push(child);
 
             const entry = this._watched.get(node);
@@ -894,7 +881,7 @@ export class ShellCardGlassManager {
             return;
         }
 
-        const name = actor.get_name?.() ?? '';
+        const name = actor.get_name() ?? '';
         if (
             name.startsWith('vliq-') ||
             name.startsWith('lg-')
@@ -930,7 +917,7 @@ export class ShellCardGlassManager {
 
         this._watched.set(actor, entry);
 
-        for (const child of actor.get_children?.() ?? [])
+        for (const child of actor.get_children() ?? [])
             this._watchTree(child);
     }
 
@@ -962,7 +949,7 @@ export class ShellCardGlassManager {
         // the dedicated lightweight Search Surface path instead.
         if (OVERVIEW_ONLY_CLASSES.has(targetClass)) {
             const overview = Main.layoutManager.overviewGroup;
-            if (!overview?.contains?.(actor))
+            if (!overview?.contains(actor))
                 return;
         }
 
@@ -993,7 +980,7 @@ export class ShellCardGlassManager {
 
         this._stopStageSync();
         if (this._detachedPruneId) {
-            try { GLib.source_remove(this._detachedPruneId); } catch {}
+            GLib.source_remove(this._detachedPruneId);
             this._detachedPruneId = 0;
         }
         this._pendingDetached.clear();

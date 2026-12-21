@@ -91,6 +91,16 @@ const SharedAdaptiveTextManager = new Function(
 
 const manager = new SharedAdaptiveTextManager({vendor});
 manager._enabled = true;
+const hidden = new Actor();
+hidden.mapped = false;
+let visits = 0;
+hidden.get_children = () => { visits++; return []; };
+uiGroup.add_child(hidden);
+manager._scan(true);
+assert.equal(visits, 0, 'unmapped actor trees are skipped');
+hidden.mapped = true;
+manager._scan(true);
+assert.equal(visits, 1, 'newly mapped trees are rediscovered');
 manager._scan(true);
 assert.ok(manager._targets.has(panel), 'native panel stays a target');
 assert.ok(manager._targets.has(clock), 'right-hand native clock has local target');
@@ -177,7 +187,7 @@ manager._applyRootPolarity(panel, false);
 assert.match(clock.style, /color: #F9F6F2 !important;/,
     'a dark GPU sample uses light clock foreground');
 
-// Switching back to 3-Part/Full must release local ownership and restore
+// Switching back to Full Header must release local ownership and restore
 // the original style; the normal panel polarity then owns the date again.
 panel.classes.delete('vliq-bottom-taskbar');
 manager._scan(true);

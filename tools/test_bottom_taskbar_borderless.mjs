@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 // Exercise the ACTUAL PanelGlassSurface updateAppearance implementation.
-// Bottom is borderless, while Full/3-Part retain VLIQ's optical rim.
+// Bottom is borderless, while Full Header retains VLIQ's optical rim.
 // No GNOME runtime or shader recompilation is required for this test.
 const source = (await readFile(new URL(
     '../gnome-shell/vliq@wonderer.tech/panelGlass.js', import.meta.url

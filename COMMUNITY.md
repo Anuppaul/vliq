@@ -43,7 +43,6 @@ Testing is especially useful for:
 - Ubuntu Dock/native Dock behavior;
 - Quick Settings and Calendar;
 - notifications;
-- Orb geometry and paging;
 - Spotlight keyboard behavior;
 - extension disable/re-enable cleanup.
 

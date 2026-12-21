@@ -5,7 +5,7 @@ const root = new URL('../gnome-shell/vliq@wonderer.tech/', import.meta.url);
 const read = name => readFile(new URL(name, root), 'utf8');
 const [native, runtime, topbar, panel, css, schema, prefs, installer,
     distEffect, sourceEffect, release, milkyPaint] = await Promise.all([
-    'nativeCssIntegration.js', 'orbThemeRuntime.js', 'topBarIslands.js',
+    'nativeCssIntegration.js', 'runtime.js', 'topBarIslands.js',
     'panelGlass.js', 'runtime.css',
     'schemas/org.gnome.shell.extensions.vliq.gschema.xml', 'prefs.js',
     '../install.sh', 'vendor/liquid-glass/dist/liquidEffect.js',
@@ -27,7 +27,7 @@ assert.match(schema, /choice value="native-css"/);
 assert.match(schema, /<default>'auto'<\/default>/);
 assert.match(schema, /name="renderer-runtime-status" type="s"/);
 assert.match(prefs, /'Auto \(GPU with fallback\)'/);
-assert.match(prefs, /'Native CSS \(no VLIQ shaders\)'/);
+assert.match(prefs, /'Native CSS \(Ubuntu Black\)'/);
 assert.match(installer, /"nativeCssIntegration\.js"/);
 assert.match(release, /"nativeCssIntegration\.js"/);
 assert.match(distEffect, /this\._shadersFailed = true/);
@@ -65,13 +65,13 @@ const widgets = Array.from({length: 7}, () => ({
 }));
 const syncModeControls = new Function(
     'settings', 'frost', 'glass', 'optics', 'dateMenu',
-    'liveSceneFps', 'panelMenus', 'dock',
+    'liveSceneFps', 'panelMenus', 'dock', 'materialGroup',
     prefs.slice(sensitivityStart, sensitivityEnd) + '\nreturn syncModeControls;'
 )({get_string: key => ({
     'glass-style': mode,
     'renderer-backend': backend,
     'renderer-runtime-status': status,
-})[key]}, ...widgets);
+})[key]}, ...widgets, {set_sensitive() {}});
 const sensitivity = () => {
     syncModeControls();
     return widgets.map(widget => widget.sensitive);
@@ -97,6 +97,7 @@ const nativeClass = native
     .replace(/^export\s+/gm, '');
 const listeners = new Map();
 const host = {
+    get_children() {return [];},
     classes: new Set(),
     add_style_class_name(name) {this.classes.add(name);},
     remove_style_class_name(name) {this.classes.delete(name);},
@@ -127,7 +128,6 @@ class MockTopBar {
     setup() {return true;}
     cleanup() {cleanupCalls++;}
     updateAppearance() {}
-    setLauncherCallback(callback) {this.launcher = callback;}
     isBottomTaskbarActive() {return true;}
     ownsBottomTaskbarChrome() {return true;}
 }
@@ -146,7 +146,10 @@ const NativeIntegration = new Function('Gio', 'Main', 'TopBarIslands',
     nativeMain, MockTopBar, MockGuard, {display: {}},
     MilkyActorPainter, milkyCardActors
 );
-const nativeBackend = new NativeIntegration({vliqSettings: {}});
+const nativeBackend = new NativeIntegration({vliqSettings: {
+    connect() {return 22;}, disconnect() {},
+    get_string() {return 'liquid';}, set_string() {},
+}});
 nativeBackend.enable();
 assert.equal(topbarOptions.forceCssOnly, true);
 assert.equal(topbarOptions.vendor, null);
@@ -157,20 +160,7 @@ assert.equal(guards, 1);
 assert.equal(nativeBackend.isBottomTaskbarActive(), true);
 assert.equal(topbarOptions.getDockEntries().length, 1,
     'reuse Ubuntu Dock rather than creating another dock');
-interfaceSettings.color = 'prefer-dark';
-listeners.get(21)();
 assert.equal(host.classes.has('vliq-native-css-dark'), true);
-assert.equal(host.classes.has('vliq-native-taskbar-dark'), true);
-interfaceSettings.color = 'default';
-listeners.get(21)();
-assert.equal(host.classes.has('vliq-native-taskbar-dark'), false);
-interfaceSettings.color = 'prefer-dark';
-listeners.get(21)();
-assert.equal(host.classes.has('vliq-native-taskbar-dark'), true);
-let launches = 0;
-nativeBackend.setBottomTaskbarLauncher(() => launches++);
-nativeBackend._topPanelIslands.launcher();
-assert.equal(launches, 1);
 nativeBackend.disable();
 assert.equal(host.classes.has('vliq-native-css'), false);
 assert.equal(host.classes.has('vliq-native-css-dark'), false);
@@ -204,7 +194,6 @@ class FakeGpu {
         if (gpuGate) await gpuGate.promise;
     }
     disable() {this.disabled = true; this.disables++;}
-    setBottomTaskbarLauncher(callback) {this.launcher = callback;}
 }
 class FakeNative {
     constructor() {this.disabled = false; this.disables = 0; backendInstances.push(this);}
@@ -213,7 +202,6 @@ class FakeNative {
         if (nativeFails) throw Error('native startup failed');
     }
     disable() {this.disabled = true; this.disables++;}
-    setBottomTaskbarLauncher(callback) {this.launcher = callback;}
 }
 const validVendor = {DashManager: class {}};
 let importVendor = async () => validVendor;
@@ -237,7 +225,6 @@ function makeRuntime(selected = 'auto') {
             set_string: (key, value) => {stored[key] = value;},
         },
         _showAllApps() {},
-        _syncOrbTaskbarMode() {},
     };
     obj._publishRendererStatus = methods._publishRendererStatus;
     obj._switchRendererBackend = methods._switchRendererBackend;

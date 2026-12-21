@@ -84,7 +84,7 @@ assert.match(material, /'vliq-milky-mode'/);
 assert.match(material, /_onFrostChanged\?\.\(amount, initial, milkyMode\)/);
 assert.match(effect, /this\._milkyMode = nextMilky;/);
 assert.match(effect, /if \(this\._milkyMode >= 0\.5\)/);
-const shaderBegin = shader.indexOf('    // Milky Glass:');
+const shaderBegin = shader.indexOf('    if (vliq_milky_mode > 0.5)');
 const shaderEnd = shader.indexOf(
     '    // ══════════════════════════════════════════════════════════════════════',
     shaderBegin);
@@ -99,10 +99,6 @@ assert.match(milkyBranch, /vliq_milky_border/);
 assert.match(milkyBranch, /cogl_color_out = vec4\(body \* a, a\)/);
 assert.doesNotMatch(milkyBranch,
     /texture2D|sampleBackdrop|refract\(|shadowAlpha|new\s+/);
-assert.match(topbar, /\{cornerRadius: RADIUS, cssOnly: this\._forceCssOnly\}/,
-    '3-Part restores optical material for Liquid/Frosted in Auto, CSS when selected');
-assert.match(topbar, /cssOnly: true/,
-    '3-Part retains a native fallback when glass fails');
 assert.match(css, /rgba\(0,0,0,0\.60\)/,
     'Milky Header uses fixed 60% black paint');
 assert.match(css, /rgba\(245,249,255,0\.92\)/,

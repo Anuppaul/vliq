@@ -30,9 +30,6 @@ import {
     SharedAdaptiveTextManager,
 } from './sharedAdaptiveText.js';
 import {
-    OrbGlassManager,
-} from './orbGlass.js';
-import {
     SpotlightGlassManager,
 } from './spotlightGlass.js';
 import {
@@ -88,7 +85,6 @@ const DOCK_PANEL_MILKY_STYLE =
     'border-color: transparent; ' +
     'border-radius: 0px; ' +
     'box-shadow: inset 0 0 0 1px rgba(255,255,255,0.200);';
-const DOCK_PANEL_BACKDROP_NAME = 'vliq-dock-panel-local-backdrop';
 // Panel-local frosted glass: the blur effect is applied to Ubuntu Dock's
 // native .dash-background only, never to the whole monitor. A thin highlight
 // and the accepted milky tint add depth without another capture pass.
@@ -379,7 +375,6 @@ export function validateVendorApi(vendor) {
     }
 }
 
-
 export async function loadLiquidGlassVendorModules(vliqSettings) {
     const ensureQuickSettingsManager = async vendor => {
         if (vendor?.root && !vendor.QuickSettingsManager) {
@@ -494,7 +489,6 @@ export class LiquidGlassIntegration {
         this._appGridBackdropManager = null;
         this._overviewCloseGlassManager = null;
         this._sharedAdaptiveTextManager = null;
-        this._orbGlassManager = null;
         this._spotlightGlassManager = null;
         this._cardAppearanceSettingId = 0;
         this._cardAppearanceApplyId = 0;
@@ -510,7 +504,6 @@ export class LiquidGlassIntegration {
         this._osdManager = null;
         this._nativeDashEntries = [];
         this._topPanelIslands = null;
-        this._bottomLauncherCallback = null;
         this._fullscreenPanelChromeGuard = null;
         this._dashToDockSettings = null;
         this._dashToDockPanelModeId = 0;
@@ -544,7 +537,7 @@ export class LiquidGlassIntegration {
     _stopShaderHealthWatch() {
         if (!this._shaderHealthWatchId)
             return;
-        try { GLib.source_remove(this._shaderHealthWatchId); } catch {}
+        GLib.source_remove(this._shaderHealthWatchId);
         this._shaderHealthWatchId = 0;
     }
 
@@ -554,7 +547,7 @@ export class LiquidGlassIntegration {
             return;
         // Pure Milky already renders with native CSS. Start observing when
         // the user selects Liquid/Frosted instead.
-        if (this._vliqSettings?.get_string?.('glass-style') === 'milky')
+        if (this._vliqSettings?.get_string('glass-style') === 'milky')
             return;
 
         this._shaderHealthChecks = 0;
@@ -620,7 +613,7 @@ export class LiquidGlassIntegration {
 
     refreshAdaptiveText() {
         this._sharedAdaptiveTextManager
-            ?.refresh?.();
+            ?.refresh();
     }
 
     attachSpotlightGlass(
@@ -630,7 +623,7 @@ export class LiquidGlassIntegration {
     ) {
         const attached =
             this._spotlightGlassManager
-                ?.attach?.(
+                ?.attach(
                     target,
                     resultsTarget,
                     hostLayer
@@ -638,7 +631,7 @@ export class LiquidGlassIntegration {
 
         if (attached)
             this._sharedAdaptiveTextManager
-                ?.refresh?.();
+                ?.refresh();
 
         return attached;
     }
@@ -649,7 +642,7 @@ export class LiquidGlassIntegration {
         // Preview content/activation remains owned by the original St.Widget.
         try {
             return this._previewGlassManager
-                ?.attachPreview?.(target) ?? false;
+                ?.attachPreview(target) ?? false;
         } catch (error) {
             console.warn(
                 '[VLIQ][PreviewGlass] using translucent fallback: ' +
@@ -693,7 +686,7 @@ export class LiquidGlassIntegration {
             ]) {
                 // Old cached schemas lack this optional key. Keep the native
                 // Milky renderer functional and retain all Liquid settings.
-                if (this._settings.settings_schema?.has_key?.(key) === false)
+                if (this._settings.settings_schema?.has_key(key) === false)
                     continue;
                 try {
                     if (Math.abs(this._settings.get_double(key) - value) > 0.0001)
@@ -760,7 +753,7 @@ export class LiquidGlassIntegration {
         // Paint Milky natively from the FIRST frame, before popup/dock
         // managers start attaching; prevent a one-frame Liquid flash.
         this._syncMilkyAppearanceClass(
-            this._vliqSettings?.get_string?.('glass-style') === 'milky'
+            this._vliqSettings?.get_string('glass-style') === 'milky'
         );
 
         // Wallpaper tint is already prepared before vendor loading.
@@ -774,33 +767,6 @@ export class LiquidGlassIntegration {
         // GNOME top bar. Attach the same upstream DashManager rendering
         // pipeline to Main.panel so the top panel itself receives glass.
         this._setupTopPanelGlass();
-
-        // Orb is a VLIQ-owned surface. The upstream Liquid Glass extension
-        // never knows about vliq-layer, so it must be attached even
-        // when we reuse an already-active upstream renderer stack.
-        try {
-            this._orbGlassManager =
-                new OrbGlassManager({
-                    vendor: this._vendor,
-                    settings: this._settings,
-                    readAppearance: () =>
-                        this._readSharedCardAppearance(),
-                });
-            this._orbGlassManager.setup();
-            this._managerHealth.orbGlassManager = true;
-            console.log(
-                '[VLIQ][LiquidGlass] orbGlassManager active'
-            );
-        } catch (error) {
-            this._orbGlassManager = null;
-            this._managerHealth.orbGlassManager = false;
-            console.error(
-                '[VLIQ][LiquidGlass] orbGlassManager setup failed: ' +
-                error +
-                '\n' +
-                (error?.stack ?? '')
-            );
-        }
 
         try {
             this._spotlightGlassManager =
@@ -835,7 +801,7 @@ export class LiquidGlassIntegration {
             this._previewGlassManager.setup();
             this._managerHealth.previewGlassManager = true;
         } catch (error) {
-            try { this._previewGlassManager?.cleanup?.(); } catch {}
+            try { this._previewGlassManager?.cleanup(); } catch {}
             this._previewGlassManager = null;
             this._managerHealth.previewGlassManager = false;
             console.warn('[VLIQ][PreviewGlass] setup failed: ' + error);
@@ -979,7 +945,6 @@ export class LiquidGlassIntegration {
                 this._popupGlassManager?.updateAppearance();
                 this._shellCardGlassManager?.updateAppearance();
                 this._overviewCloseGlassManager?.updateAppearance();
-                this._orbGlassManager?.updateAppearance();
                         this._sharedAdaptiveTextManager?.refresh();
             }
         );
@@ -1686,7 +1651,7 @@ export class LiquidGlassIntegration {
             milky: this._vliqSettings.get_string('glass-style') === 'milky',
             // GNOME Quick Settings owns color-scheme; never write to it.
             // Only the Bottom Taskbar layout consumes this native flag.
-            systemDarkTaskbar: this._desktopInterfaceSettings?.get_string?.(
+            systemDarkTaskbar: this._desktopInterfaceSettings?.get_string(
                 'color-scheme') === 'prefer-dark',
             opacity,
             tint,
@@ -1716,30 +1681,13 @@ export class LiquidGlassIntegration {
             : VLIQ_GLASS_ADAPTERS.dock;
         const state = this._readSharedCardAppearance();
 
-        let brightness = null;
-        let contrast = null;
-        let saturation = null;
-        let cornerRadius = isTopPanel
+        const cornerRadius = isTopPanel
             ? (adapter.cornerRadius ?? 0)
-            : null;
+            : this._settings.get_double('dock-corner-radius');
 
-        try {
-            brightness =
-                this._settings.get_double('dock-brightness');
-            contrast =
-                this._settings.get_double('dock-contrast');
-            saturation =
-                this._settings.get_double('dock-saturation');
-
-            if (!isTopPanel) {
-                cornerRadius =
-                    this._settings.get_double(
-                        'dock-corner-radius'
-                    );
-            }
-        } catch {
-            // Keep renderer defaults if an optional dock key is unavailable.
-        }
+        const brightness = this._settings.get_double('dock-brightness');
+        const contrast = this._settings.get_double('dock-contrast');
+        const saturation = this._settings.get_double('dock-saturation');
 
         applyVLIQGlassRole(
             effect,
@@ -1768,25 +1716,19 @@ export class LiquidGlassIntegration {
 
         // DashManager owns geometry/capture semantics for both surfaces.
         // Shared material application must never change that contract.
-        effect.setIsDock?.(true);
-    }
-
-    // Drag lifecycle bridge: keep the Orb foreground actor and the separate
-    // stage-level refractive material in the same compositor update cadence.
-    // Other system glass surfaces are deliberately unaffected.
-    setOrbDragging(active) {
-        this._orbGlassManager?.setDragActive?.(active);
+        effect.setIsDock(true);
     }
 
     _syncMilkyOsdMaterial(enabled = this._milkyModeActive) {
         for (const state of this._osdManager?._osdStates ?? []) {
             try {
                 if (enabled) {
-                    state.bgActor?.hide?.();
+                    state.bgActor?.hide();
                     state.targetBox?.add_style_class_name?.('vliq-milky-osd');
                 } else {
                     state.targetBox?.remove_style_class_name?.('vliq-milky-osd');
-                    state.bgActor?.show?.();
+                    // The OSD manager reveals the background once the native OSD is mapped.
+                    this._osdManager._syncGeometry(state);
                 }
             } catch {}
         }
@@ -1802,7 +1744,7 @@ export class LiquidGlassIntegration {
         const original = osd._syncGeometry.bind(osd);
         osd._syncGeometry = state => {
             if (this._milkyModeActive) {
-                state?.bgActor?.hide?.();
+                state?.bgActor?.hide();
                 state?.targetBox?.add_style_class_name?.('vliq-milky-osd');
                 return; // Native OSD keeps its input/volume progress UI.
             }
@@ -1852,7 +1794,6 @@ export class LiquidGlassIntegration {
         this._previewGlassManager?.updateAppearance(state);
         this._appGridBackdropManager?.updateAppearance(state);
         this._overviewCloseGlassManager?.updateAppearance(state);
-        this._orbGlassManager?.updateAppearance(state);
         this._sharedAdaptiveTextManager?.refresh();
         this._applyCardAppearanceStylesheet(state);
         this._applyAllNativeNotificationAppearances(state);
@@ -1892,16 +1833,7 @@ export class LiquidGlassIntegration {
     }
 
     _readSystemAccentColor() {
-        let name = 'blue';
-
-        try {
-            name =
-                this._desktopInterfaceSettings
-                    ?.get_string?.('accent-color') ??
-                name;
-        } catch {
-            // GNOME default blue is the safe fallback.
-        }
+        const name = this._desktopInterfaceSettings?.get_string('accent-color') ?? 'blue';
 
         return {
             name,
@@ -2003,13 +1935,9 @@ export class LiquidGlassIntegration {
             this._cardAppearanceSettingId &&
             this._vliqSettings
         ) {
-            try {
-                this._vliqSettings.disconnect(
-                    this._cardAppearanceSettingId
-                );
-            } catch {
-                // Settings may already be tearing down.
-            }
+            this._vliqSettings.disconnect(
+                this._cardAppearanceSettingId
+            );
         }
         this._cardAppearanceSettingId = 0;
 
@@ -2017,30 +1945,22 @@ export class LiquidGlassIntegration {
             this._desktopInterfaceSettings &&
             this._desktopAccentChangedId
         ) {
-            try {
-                this._desktopInterfaceSettings.disconnect(
-                    this._desktopAccentChangedId
-                );
-            } catch {}
+            this._desktopInterfaceSettings.disconnect(
+                this._desktopAccentChangedId
+            );
         }
         this._desktopAccentChangedId = 0;
         if (this._desktopInterfaceSettings && this._desktopColorSchemeChangedId) {
-            try {
-                this._desktopInterfaceSettings.disconnect(
-                    this._desktopColorSchemeChangedId);
-            } catch {}
+            this._desktopInterfaceSettings.disconnect(
+                this._desktopColorSchemeChangedId);
         }
         this._desktopColorSchemeChangedId = 0;
         this._desktopInterfaceSettings = null;
 
         if (this._cardAppearanceApplyId) {
-            try {
-                GLib.source_remove(
-                    this._cardAppearanceApplyId
-                );
-            } catch {
-                // Debounce source may already be gone.
-            }
+            GLib.source_remove(
+                this._cardAppearanceApplyId
+            );
         }
         this._cardAppearanceApplyId = 0;
 
@@ -2254,40 +2174,24 @@ export class LiquidGlassIntegration {
         this._cardCssFile = file;
         this._cardCssSignature = css;
 
-        Main.messageTray?._banner?.queue_redraw?.();
+        Main.messageTray?._banner?.queue_redraw();
     }
 
     isBottomTaskbarActive() {
-        return this._topPanelIslands?.isBottomTaskbarActive?.() === true;
+        return this._topPanelIslands?.isBottomTaskbarActive() === true;
     }
 
     ownsBottomTaskbarChrome() {
         // Geometry can temporarily read "not at bottom" during a GNOME
         // 50 relayout. Paint ownership cannot: a live Bottom Taskbar must
         // suppress the old Dock shader and .dash-background throughout.
-        return this._topPanelIslands?.ownsBottomTaskbarChrome?.() === true;
-    }
-
-    setBottomTaskbarLauncher(callback, hoverCallback = null) {
-        this._bottomLauncherCallback =
-            typeof callback === 'function' ? callback : null;
-        this._bottomLauncherHover =
-            typeof hoverCallback === 'function' ? hoverCallback : null;
-        this._topPanelIslands?.setLauncherCallback?.(
-            this._bottomLauncherCallback
-        );
-        this._topPanelIslands?.setLauncherHoverCallback?.(
-            this._bottomLauncherHover
-        );
+        return this._topPanelIslands?.ownsBottomTaskbarChrome() === true;
     }
 
     _setupTopPanelGlass() {
         if (this._topPanelIslands || !Main.panel)
             return;
 
-        // One configurable native top bar: three independent islands or one
-        // full-width, square glass strip. Both use bounded PanelGlassSurface
-        // captures and leave GNOME controls and menus in place.
         let manager = null;
         try {
             manager = new TopBarIslands({
@@ -2295,8 +2199,6 @@ export class LiquidGlassIntegration {
                 settings: this._settings,
                 layoutSettings: this._vliqSettings,
                 getDockEntries: () => this._nativeDashEntries,
-                onLauncherClick: this._bottomLauncherCallback,
-                onLauncherHover: this._bottomLauncherHover,
                 onLayoutChanged: () => {
                     this._syncMilkyNativeActors(
                         this._readSharedCardAppearance());
@@ -2532,11 +2434,9 @@ export class LiquidGlassIntegration {
             this._dockVerticalOffsetSettingId &&
             this._vliqSettings
         ) {
-            try {
-                this._vliqSettings.disconnect(
-                    this._dockVerticalOffsetSettingId
-                );
-            } catch {}
+            this._vliqSettings.disconnect(
+                this._dockVerticalOffsetSettingId
+            );
         }
 
         this._dockVerticalOffsetSettingId = 0;
@@ -2578,7 +2478,7 @@ export class LiquidGlassIntegration {
             const source =
                 Gio.SettingsSchemaSource.get_default();
             const schema =
-                source?.lookup?.(
+                source?.lookup(
                     DASH_TO_DOCK_SCHEMA,
                     true
                 ) ?? null;
@@ -2692,9 +2592,7 @@ export class LiquidGlassIntegration {
 
     _cleanupDashToDockModeWatch() {
         if (this._dockAutoHideRefreshId) {
-            try {
-                GLib.source_remove(this._dockAutoHideRefreshId);
-            } catch {}
+            GLib.source_remove(this._dockAutoHideRefreshId);
             this._dockAutoHideRefreshId = 0;
         }
 
@@ -2706,33 +2604,27 @@ export class LiquidGlassIntegration {
             this._dashToDockSettings &&
             this._dashToDockPanelModeId
         ) {
-            try {
-                this._dashToDockSettings.disconnect(
-                    this._dashToDockPanelModeId
-                );
-            } catch {}
+            this._dashToDockSettings.disconnect(
+                this._dashToDockPanelModeId
+            );
         }
 
         if (
             this._dashToDockSettings &&
             this._dashToDockFixedModeId
         ) {
-            try {
-                this._dashToDockSettings.disconnect(
-                    this._dashToDockFixedModeId
-                );
-            } catch {}
+            this._dashToDockSettings.disconnect(
+                this._dashToDockFixedModeId
+            );
         }
 
         if (
             this._dashToDockSettings &&
             this._dashToDockVisibilityId
         ) {
-            try {
-                this._dashToDockSettings.disconnect(
-                    this._dashToDockVisibilityId
-                );
-            } catch {}
+            this._dashToDockSettings.disconnect(
+                this._dashToDockVisibilityId
+            );
         }
 
         this._dashToDockPanelModeId = 0;
@@ -2745,7 +2637,7 @@ export class LiquidGlassIntegration {
     _dockIsFixedMode() {
         try {
             return Boolean(
-                this._dashToDockSettings?.get_boolean?.(
+                this._dashToDockSettings?.get_boolean(
                     'dock-fixed'
                 )
             );
@@ -2758,11 +2650,9 @@ export class LiquidGlassIntegration {
         this._dockFixedSettleGeneration++;
 
         if (this._dockFixedSettleStageId) {
-            try {
-                global.stage.disconnect(
-                    this._dockFixedSettleStageId
-                );
-            } catch {}
+            global.stage.disconnect(
+                this._dockFixedSettleStageId
+            );
             this._dockFixedSettleStageId = 0;
         }
 
@@ -2934,11 +2824,9 @@ export class LiquidGlassIntegration {
                             return;
                     }
 
-                    try {
-                        global.stage.disconnect(
-                            this._dockFixedSettleStageId
-                        );
-                    } catch {}
+                    global.stage.disconnect(
+                        this._dockFixedSettleStageId
+                    );
                     this._dockFixedSettleStageId = 0;
 
                     for (const entry of this._nativeDashEntries) {
@@ -2970,7 +2858,7 @@ export class LiquidGlassIntegration {
     _dockIsPanelMode() {
         try {
             return Boolean(
-                this._dashToDockSettings?.get_boolean?.(
+                this._dashToDockSettings?.get_boolean(
                     'extend-height'
                 )
             );
@@ -3582,7 +3470,7 @@ export class LiquidGlassIntegration {
 
         while (
             actor &&
-            actor.get_parent?.() &&
+            actor.get_parent() &&
             actor.get_parent() !==
                 Main.layoutManager.uiGroup
         ) {
@@ -3591,7 +3479,7 @@ export class LiquidGlassIntegration {
         }
 
         return (
-            actor?.get_parent?.() ===
+            actor?.get_parent() ===
                 Main.layoutManager.uiGroup
         )
             ? actor
@@ -3618,12 +3506,12 @@ export class LiquidGlassIntegration {
         if (
             dockRoot &&
             bgActor &&
-            dockRoot.get_parent?.() === uiGroup &&
-            bgActor.get_parent?.() === uiGroup
+            dockRoot.get_parent() === uiGroup &&
+            bgActor.get_parent() === uiGroup
         ) {
             try {
                 const children =
-                    uiGroup.get_children?.() ?? [];
+                    uiGroup.get_children() ?? [];
                 const bgIndex =
                     children.indexOf(bgActor);
                 const dockIndex =
@@ -3634,7 +3522,7 @@ export class LiquidGlassIntegration {
                     dockIndex >= 0 &&
                     bgIndex > dockIndex
                 ) {
-                    uiGroup.set_child_below_sibling?.(
+                    uiGroup.set_child_below_sibling(
                         bgActor,
                         dockRoot
                     );
@@ -3657,15 +3545,13 @@ export class LiquidGlassIntegration {
             return false;
         // Only VLIQ Milky replaces Ubuntu Dock GPU glass. GNOME Dark
         // Style never changes the native Dock compositor ownership.
-        try {
-            if (this._vliqSettings?.get_string?.('glass-style') === 'milky')
-                return false;
-        } catch {}
+        if (this._vliqSettings?.get_string('glass-style') === 'milky')
+            return false;
 
         // The single bottom taskbar replaces Ubuntu Dock's visual strip.
         // Retain its native state, but never paint a second overlapping
         // Liquid Glass backplate until the user returns to header mode.
-        if (this._vliqSettings?.get_string?.(
+        if (this._vliqSettings?.get_string(
             'top-header-layout') === 'bottom')
             return false;
 
@@ -3787,11 +3673,11 @@ export class LiquidGlassIntegration {
         }
 
         if (!manager.bgActor.visible)
-            manager.bgActor.show?.();
+            manager.bgActor.show();
 
         const opacity =
             entry.container
-                ?.get_paint_opacity?.() ??
+                ?.get_paint_opacity() ??
             entry.container?.opacity ??
             255;
         if (manager.bgActor.opacity !== opacity)
@@ -3806,7 +3692,7 @@ export class LiquidGlassIntegration {
         // slider frame. A single redraw is enough when semantic visibility
         // changes; paint-time geometry follows the native animation thereafter.
         if (requestFrame || becameVisible)
-            manager.bgActor.queue_redraw?.();
+            manager.bgActor.queue_redraw();
     }
 
     _syncNativeDockBinding(entry) {
@@ -4132,20 +4018,16 @@ export class LiquidGlassIntegration {
         this._dockModeGeneration++;
 
         if (this._dockModeTransitionStageId) {
-            try {
-                global.stage.disconnect(
-                    this._dockModeTransitionStageId
-                );
-            } catch {}
+            global.stage.disconnect(
+                this._dockModeTransitionStageId
+            );
             this._dockModeTransitionStageId = 0;
         }
 
         if (this._dockModeHandoffId) {
-            try {
-                GLib.source_remove(
-                    this._dockModeHandoffId
-                );
-            } catch {}
+            GLib.source_remove(
+                this._dockModeHandoffId
+            );
             this._dockModeHandoffId = 0;
         }
 
@@ -4211,11 +4093,9 @@ export class LiquidGlassIntegration {
                     if (
                         this._dockModeTransitionStageId
                     ) {
-                        try {
-                            global.stage.disconnect(
-                                this._dockModeTransitionStageId
-                            );
-                        } catch {}
+                        global.stage.disconnect(
+                            this._dockModeTransitionStageId
+                        );
                         this._dockModeTransitionStageId = 0;
                     }
 
@@ -4455,7 +4335,7 @@ export class LiquidGlassIntegration {
                 return;
             }
 
-            for (const child of actor.get_children?.() ?? [])
+            for (const child of actor.get_children() ?? [])
                 walk(child);
         };
 
@@ -4470,9 +4350,9 @@ export class LiquidGlassIntegration {
     _dockChromeForContainer(container) {
         const host = Main.layoutManager.uiGroup;
         let root = container;
-        while (root && root !== host && root.get_parent?.() !== host)
-            root = root.get_parent?.();
-        return root?.get_name?.() === 'dashtodockContainer' ? root : null;
+        while (root && root !== host && root.get_parent() !== host)
+            root = root.get_parent();
+        return root?.get_name() === 'dashtodockContainer' ? root : null;
     }
 
     _removeDockPanelBlur(actor) {
@@ -4480,7 +4360,7 @@ export class LiquidGlassIntegration {
             return;
 
         try {
-            actor.remove_effect_by_name?.(
+            actor.remove_effect_by_name(
                 DOCK_PANEL_BLUR_EFFECT
             );
         } catch {}
@@ -4564,7 +4444,7 @@ export class LiquidGlassIntegration {
             if (this.ownsBottomTaskbarChrome() ||
                 source.mapped === false ||
                 source.visible === false ||
-                source.get_stage?.() !== global.stage) {
+                source.get_stage() !== global.stage) {
                 surface.hide();
                 entry.panelBackdropLastBounds = null;
                 this._setPanelLiquidReady(entry, false);
@@ -4608,9 +4488,9 @@ export class LiquidGlassIntegration {
             }
 
             const [uiX, uiY] =
-                Main.layoutManager.uiGroup.get_transformed_position?.() ??
+                Main.layoutManager.uiGroup.get_transformed_position() ??
                 [0, 0];
-            const opacity = source.get_paint_opacity?.() ??
+            const opacity = source.get_paint_opacity() ??
                 source.opacity ?? 255;
             const bounds = [
                 left - uiX, top - uiY, width, height, opacity,
@@ -4628,7 +4508,7 @@ export class LiquidGlassIntegration {
                 // A stationary native Dock still has live wallpaper/window
                 // clones. Only skip redundant setBounds/actor property probes;
                 // PanelGlassSurface keeps its own bounded scene-refresh clock.
-                surface.syncFrame?.();
+                surface.syncFrame();
             }
             this._setPanelLiquidReady(entry, surface.ready);
         } catch {
@@ -4658,7 +4538,7 @@ export class LiquidGlassIntegration {
         if (!entry)
             return;
         if (entry.panelGlassFrameSignal) {
-            try { global.stage.disconnect(entry.panelGlassFrameSignal); } catch {}
+            global.stage.disconnect(entry.panelGlassFrameSignal);
             entry.panelGlassFrameSignal = 0;
         }
         this._setPanelLiquidReady(entry, false);
@@ -4764,9 +4644,9 @@ export class LiquidGlassIntegration {
             '';
 
         // Same surfaces as Liquid: Dock background is Milky White,
-        // but the GNOME Full/3-Part/Bottom Header stays pure black 60%.
+        // but the GNOME Full/Bottom Header stays pure black 60%.
         const desired =
-            this._vliqSettings?.get_string?.('glass-style') === 'milky'
+            this._vliqSettings?.get_string('glass-style') === 'milky'
                 ? DOCK_PANEL_MILKY_STYLE
                 : (entry.panelLiquidReady
                     ? DOCK_PANEL_GLASS_STYLE
@@ -5074,14 +4954,14 @@ export class LiquidGlassIntegration {
                 return;
 
             if (
-                actor.get_name?.() ===
+                actor.get_name() ===
                 'dashtodockDashContainer'
             ) {
                 found.push(actor);
                 return;
             }
 
-            for (const child of actor.get_children?.() ?? [])
+            for (const child of actor.get_children() ?? [])
                 walk(child);
         };
 
@@ -5095,7 +4975,7 @@ export class LiquidGlassIntegration {
 
         try {
             return (
-                container.get_stage?.() === global.stage &&
+                container.get_stage() === global.stage &&
                 container.mapped &&
                 container.visible
             );
@@ -5787,9 +5667,6 @@ export class LiquidGlassIntegration {
                 sharedAdaptiveTextManager: Boolean(
                     this._sharedAdaptiveTextManager
                 ),
-                orbGlassManager: Boolean(
-                    this._orbGlassManager
-                ),
                 spotlightGlassManager: Boolean(
                     this._spotlightGlassManager
                 ),
@@ -5847,33 +5724,21 @@ export class LiquidGlassIntegration {
         this._stopShaderHealthWatch();
 
         if (this._monitorsChangedId) {
-            try {
-                Main.layoutManager.disconnect(
-                    this._monitorsChangedId
-                );
-            } catch {
-                // Layout manager may already be tearing down.
-            }
+            Main.layoutManager.disconnect(
+                this._monitorsChangedId
+            );
             this._monitorsChangedId = 0;
         }
 
         if (this._dashTimeoutId) {
-            try {
-                GLib.source_remove(this._dashTimeoutId);
-            } catch {
-                // Source may already be gone.
-            }
+            GLib.source_remove(this._dashTimeoutId);
             this._dashTimeoutId = 0;
         }
 
         if (this._dashReconnectTimeoutId) {
-            try {
-                GLib.source_remove(
-                    this._dashReconnectTimeoutId
-                );
-            } catch {
-                // Source may already be gone.
-            }
+            GLib.source_remove(
+                this._dashReconnectTimeoutId
+            );
             this._dashReconnectTimeoutId = 0;
         }
 
@@ -5912,12 +5777,12 @@ export class LiquidGlassIntegration {
                 // Shared animation cleanup is best-effort.
             }
             try {
-                this._vendor?.destroySharedBackgroundSource?.();
+                this._vendor?.destroySharedBackgroundSource();
             } catch {
                 // Shared background cleanup is best-effort.
             }
             try {
-                this._vendor?.releaseAllClonedWindowActors?.();
+                this._vendor?.releaseAllClonedWindowActors();
             } catch {
                 // Window clone cleanup is best-effort.
             }
@@ -5971,7 +5836,6 @@ export class LiquidGlassIntegration {
         );
         this._appGridBackdropManager = null;
 
-
         cleanup(
             'overviewCloseGlassManager',
             this._overviewCloseGlassManager
@@ -5983,12 +5847,6 @@ export class LiquidGlassIntegration {
             this._sharedAdaptiveTextManager
         );
         this._sharedAdaptiveTextManager = null;
-
-        cleanup(
-            'orbGlassManager',
-            this._orbGlassManager
-        );
-        this._orbGlassManager = null;
 
         cleanup(
             'spotlightGlassManager',
@@ -6004,14 +5862,14 @@ export class LiquidGlassIntegration {
 
         if (!this._externalGlobalStack) {
             try {
-                this._vendor?.setUtilsLogger?.(null);
+                this._vendor?.setUtilsLogger(null);
             } catch {
                 // Logger may already be detached.
             }
         }
 
         try {
-            this._logger?.cleanup?.();
+            this._logger?.cleanup();
         } catch {
             // Logger cleanup is best-effort.
         }

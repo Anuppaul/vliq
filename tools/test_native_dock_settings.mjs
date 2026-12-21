@@ -242,6 +242,8 @@ assert.equal(mod.addUbuntuDockPreferences(page, Gio, Gtk, Adw, native),
 assert.equal(native.calls.length, 0,
     'opening VLIQ Dock settings must never write native Ubuntu defaults');
 assert.ok(page.groups.length >= 4);
+for (const group of page.groups)
+    assert.doesNotMatch(group.title, /&\s/, "GTK markup requires escaped ampersands");
 const findRow = title => page.groups.flatMap(g => g.rows)
     .find(row => row.title === title);
 const row = title => {

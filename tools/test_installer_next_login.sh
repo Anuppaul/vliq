@@ -53,7 +53,7 @@ if [[ "$selected" == "$old_revision" || ! "$selected" =~ ^[0-9a-f]{20}$ ]]; then
     exit 1
 fi
 selected_dir="$installed/runtime-revisions/$selected"
-for file in runtime.js runtime.css orbThemeRuntime.js; do
+for file in runtime.js runtime.css; do
     cmp "$source_dir/$file" "$selected_dir/$file"
 done
 cmp "$source_dir/vendor/liquid-glass/dist/liquidEffect.js" \

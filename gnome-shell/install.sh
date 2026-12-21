@@ -25,10 +25,9 @@ HOT_AUX_FILES=(
 
 RUNTIME_FILES=(
     "runtime.js"
-    "orbThemeRuntime.js"
+
     "runtime.css"
-    "apps.js"
-    "geometry.js"
+
     "liquidGlassDock.js"
     "milkyPaint.js"
     "nativeCssIntegration.js"
@@ -46,7 +45,7 @@ RUNTIME_FILES=(
     "quickBrightness.js"
     "displayColor.js"
     "sharedAdaptiveText.js"
-    "orbGlass.js"
+
     "panelGlass.js"
     "topBarIslands.js"
     "bottomTaskbar.js"
@@ -352,7 +351,6 @@ ensure_bootstrap_active() {
               "${loaded_generation}" != "${SOURCE_BOOTSTRAP_GENERATION}" ]]; then
             return 22
         fi
-
 
         if [[ "${loaded_generation}" == "${SOURCE_BOOTSTRAP_GENERATION}" &&
               -n "${loaded_runtime_revision}" ]]; then
@@ -661,7 +659,6 @@ for source_name in "${RUNTIME_FILES[@]}"; do
     PACK_ARGS+=(--extra-source="${source_name}")
 done
 
-
 PACK_ARGS+=("${SOURCE_DIR}")
 
 echo "Building GNOME extension bundle..."
@@ -702,11 +699,10 @@ if command -v unzip >/dev/null 2>&1; then
         "prefs.js"
         "stylesheet.css"
         "runtime.js"
-        "orbThemeRuntime.js"
+
         "quickBrightness.js"
         "runtime.css"
-        "apps.js"
-        "geometry.js"
+
         "liquidGlassDock.js"
         "fullscreenPanelGuard.js"
         "notificationGlass.js"
@@ -772,7 +768,7 @@ refresh_prefs_process
 
 for installed_file in \
     metadata.json extension.js topBarIslands.js bottomTaskbar.js bottomTaskbarPreview.js prefs.js nativeDockPreferences.js stylesheet.css \
-    runtime.js orbThemeRuntime.js runtime.css apps.js geometry.js \
+    runtime.js runtime.css \
     liquidGlassDock.js notificationGlass.js popupGlass.js shellCards.js; do
     [[ -f "${TARGET_DIR}/${installed_file}" ]] ||
         fail "Installed extension is incomplete: ${installed_file} is missing."

@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 EXT = ROOT / "gnome-shell" / "vliq@wonderer.tech"
@@ -30,9 +31,19 @@ class VLIQBrandingTests(unittest.TestCase):
             '<schema id="org.gnome.shell.extensions.vliq" '
             'path="/org/gnome/shell/extensions/vliq/">', schema
         )
-        for key in ("orb-enabled", "quick-brightness-enabled",
+        for key in ("top-header-layout", "quick-brightness-enabled",
                     "spotlight-enabled"):
             self.assertIn(f'name="{key}"', schema)
+
+    def test_retired_launcher_and_panel_layout(self):
+        keys = ET.parse(SCHEMA).findall(".//key")
+        self.assertFalse(any("orb" in k.get("name") for k in keys))
+        layout = next(k for k in keys if k.get("name") == "top-header-layout")
+        self.assertEqual(layout.findtext("default"), "'full'")
+        self.assertEqual([c.get("value") for c in layout.findall("choices/choice")],
+                         ["full", "bottom"])
+        for filename in ("orbThemeRuntime.js", "orbGlass.js", "geometry.js", "apps.js"):
+            self.assertFalse((EXT / filename).exists())
 
     def test_new_installer_and_automatic_reversible_migration(self):
         script = (ROOT / "gnome-shell" / "install.sh").read_text()
@@ -57,7 +68,7 @@ class VLIQBrandingTests(unittest.TestCase):
 
     def test_preferences_runtime_and_retired_wallpaper(self):
         prefs = (EXT / "prefs.js").read_text()
-        runtime = (EXT / "orbThemeRuntime.js").read_text()
+        runtime = (EXT / "runtime.js").read_text()
         self.assertIn("Milky Glass", prefs)
         self.assertNotIn("terminal-backdrop-blur", prefs)
         self.assertIn("VLIQ", runtime)

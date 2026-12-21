@@ -394,8 +394,4 @@ assert.ok(
 assert.match(liquidCode.slice(genericFilterPos, previewOverridePos), /background-color: transparent !important/);
 assert.doesNotMatch(liquidCode, /filterOpacity\.toFixed\(3\)/);
 
-const orbSource = await readFile(new URL(
-    '../gnome-shell/vliq@wonderer.tech/orbThemeRuntime.js', import.meta.url
-), 'utf8');
-assert.match(orbSource, /attachPreviewGlass\?\.\(card\)/);
 console.log('Preview Liquid Glass-only material, no white/hover layers, scoped global CSS, lifecycle and fallback PASS.');

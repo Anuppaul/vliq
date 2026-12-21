@@ -60,11 +60,9 @@ export class SearchSurfaceManager {
         this._enabled = false;
 
         if (this._overviewSignalId) {
-            try {
-                Main.overview.disconnect(
-                    this._overviewSignalId
-                );
-            } catch {}
+            Main.overview.disconnect(
+                this._overviewSignalId
+            );
         }
         this._overviewSignalId = 0;
 

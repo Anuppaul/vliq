@@ -20,7 +20,7 @@ function fixture() {
     const nativeRect = [1450, 625, 400, 430];
     const monitor = {x: 0, y: 0, width: 1920, height: 1080};
     const events = {actorWrites: 0, redraws: 0, sceneSyncs: 0, captures: []};
-    const uiGroup = {};
+    const uiGroup = {queue_relayout() {}};
     const Main = {layoutManager: {uiGroup}};
     const GLib = {get_monotonic_time: () => nowUs};
     const Surface = new Function('Main', 'GLib', 'global',
@@ -48,6 +48,7 @@ function fixture() {
                 this.visible = this.mapped = false;
                 events.actorWrites++;
             },
+            queue_relayout() {},
             queue_redraw() {events.redraws++;},
         };
     }
@@ -64,7 +65,7 @@ function fixture() {
         setSizeIfChanged(target, ...values) {setTuple(target, 'size', values);},
         setClipIfChanged(target, ...values) {setTuple(target, 'clip', values);},
     };
-    const menu = {isOpen: true, box: {style_class: 'quick-settings'}};
+    const menu = {isOpen: true, box: {style_class: 'quick-settings', get_style_class_name() {return this.style_class;}}};
     const surface = new Surface({_vendor: vendor, _appearance: {sceneFps: 24}}, menu);
     surface._root = actor();
     surface._liquidBox = actor();
@@ -84,6 +85,7 @@ function fixture() {
     surface._measure = () => available ? {rect: nativeRect, opacity: 255, monitor} : null;
     surface._resolvePaintRoot = () => null;
     surface._syncQuickFirstPaintFallback = () => {};
+    surface._queueQuickCompositeCheck = () => {};
     surface._syncOverviewWindowCapture = () => false;
     surface._syncOverviewSceneGeometry = () => false;
     surface._suppressNativeBoxPointerBorder = () => {};

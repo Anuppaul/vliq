@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 const root = '../gnome-shell/vliq@wonderer.tech/';
-const runtime = await readFile(new URL(root + 'orbThemeRuntime.js', import.meta.url), 'utf8');
+const runtime = await readFile(new URL(root + 'runtime.js', import.meta.url), 'utf8');
 const preview = await readFile(new URL(root + 'bottomTaskbarPreview.js', import.meta.url), 'utf8');
 const taskbar = await readFile(new URL(root + 'bottomTaskbar.js', import.meta.url), 'utf8');
 
@@ -14,9 +14,8 @@ function extract(start, end) {
 }
 const methods = new Function('return ({' + [
     extract('_globalPreviewItem(app, anchorActor, preferredSide) {', '_showAppPreview('),
-    extract('_showAppPreview(app, anchorActor, preferredSide = null) {', '_createWindowPreviewTile('),
-    extract('_scheduleAppPreviewHide(anchorActor = null) {', '_cancelAppPreviewHide()'),
-    extract('_cancelAppPreviewHide() {', '_hideAppPreview('),
+    extract('_showAppPreview(app, anchorActor, preferredSide = null) {', '_scheduleAppPreviewHide('),
+    runtime.slice(runtime.indexOf('    _scheduleAppPreviewHide(anchorActor = null) {'), runtime.lastIndexOf('}')),
 ].join(',\n') + '});')();
 
 const events = [];
@@ -56,7 +55,7 @@ assert.match(runtime, /import \{BottomTaskbarPreview\} from '\.\/bottomTaskbarPr
 assert.match(runtime, /new BottomTaskbarPreview\(\{\s*layout: Main\.layoutManager/);
 assert.match(runtime, /this\._globalWindowPreview\.onButtonHover\(item, true\)/);
 assert.match(runtime, /this\._globalWindowPreview\.onButtonHover\(item, false\)/);
-assert.match(runtime, /this\._globalWindowPreview\?\.destroy\?\.\(\)/);
+assert.match(runtime, /this\._globalWindowPreview\?\.destroy\(\)/);
 assert.match(taskbar, /new BottomTaskbarPreview\(\{/);
 assert.match(preview, /new Clutter\.Clone\(\{/);
 assert.match(preview, /this\._activateWindow\(window\)/);
@@ -64,4 +63,4 @@ assert.match(preview, /window\.delete\(global\.get_current_time/);
 assert.match(preview, /this\._monitorForItem\(item\)/);
 assert.match(preview, /const placements = \{/);
 assert.doesNotMatch(preview, /new LiquidEffect|\.screenshot\(|before-update/);
-console.log('Global native live previews: Orb and Ubuntu Dock reuse Bottom Taskbar component PASS.');
+console.log('Global native live previews: Ubuntu Dock reuse Bottom Taskbar component PASS.');

@@ -111,8 +111,8 @@ popup._effect._diagCompositedPaintCount = 0;
 popup._milky = true;
 refresh.call(popup);
 assert.equal(classes.size, 0, 'Milky uses its ordinary CSS body only');
-assert.match(source, /syncFrame\(\) \{[\s\S]*?this\._syncQuickFirstPaintFallback\?\.\(\);/);
-assert.match(source, /remove_style_class_name\?\.\('vliq-quick-first-paint'\)/);
+assert.match(source, /syncFrame\(\) \{[\s\S]*?this\._syncQuickFirstPaintFallback\(\);/);
+assert.match(source, /remove_style_class_name\('vliq-quick-first-paint'\)/);
 const firstFrame = css.match(
     /\.vliq-liquid-popup-content\.quick-settings\.vliq-quick-first-paint\s*\{([^}]*)\}/
 )?.[1];
@@ -156,7 +156,7 @@ function readinessFixture() {
         add_style_class_name: name => bodyClasses.add(name),
         remove_style_class_name: name => bodyClasses.delete(name),
     };
-    const surface = new Surface({_vendor: {}, _settings: {}}, {
+    const surface = new Surface({_vendor: {}, _settings: {}, _syncStageLoopState() {}, _ensureStageSync() {}}, {
         box: body, actor: {}, isOpen: true,
     });
     const calls = {frames: 0, samples: 0, redraws: 0};
@@ -242,3 +242,31 @@ for (const cleanup of ['close', 'detach']) {
 }
 
 console.log('Quick Settings: native first click, prioritized prewarm, post-paint CSS handoff without polling, and cleanup PASS.');
+
+// Quick Settings can destroy a slider before the renderer shuts down.
+{
+    const {surface} = readinessFixture();
+    const signals = new Map();
+    const card = {
+        connect(name, fn) {signals.set(name, fn); return name;},
+        disconnect(id) {signals.delete(id);},
+    };
+    surface._dateCardActors = [card];
+    surface._quickSelectedState.set(card, true);
+    surface._dateCardTextState.set(card, true);
+    surface._dateCardResponses.set(card, 1);
+    surface._watchQuickActor(card);
+    surface._clearQuickSignalEntries();
+    assert.equal(signals.size, 0);
+    surface._watchQuickActor(card);
+    surface._quickNeedsRescan = false;
+    signals.get('destroy')();
+    signals.clear();
+    card.disconnect = () => assert.fail('disconnect after destroy');
+    surface._clearQuickSignalEntries();
+    assert.deepEqual(surface._dateCardActors, []);
+    assert.equal(surface._quickSelectedState.size, 0);
+    assert.equal(surface._dateCardTextState.size, 0);
+    assert.equal(surface._dateCardResponses.size, 0);
+    assert.equal(surface._quickNeedsRescan, true);
+}

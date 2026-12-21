@@ -896,8 +896,7 @@ void main() {
     float insideMask = 1.0 - outsideTransition;
     float outsideMask = outsideTransition;
 
-    // Milky Glass: the same 24%-opacity cool white card as the permanent
-    // 3-Part Header. Short-circuit BEFORE refraction, shadow, blur sampling,
+    // Milky Glass skips refraction, shadow, blur sampling,
     // Fresnel, RGB dispersion and specular. Only the existing signed-distance
     // rounded-rectangle coverage is used; no second pass or overlay actor.
     // Output stays premultiplied, so pixels outside the geometry are exactly

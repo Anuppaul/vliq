@@ -1,9 +1,5 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-
-// Exercise the shipped GNOME 50 three-island panel manager without a display.
-// Keep the real GNOME boxes and buttons in place: only paint bounded, rounded
-// PanelGlassSurface actors below Main.layoutManager.panelBox.
 const source = (await readFile(new URL(
     '../gnome-shell/vliq@wonderer.tech/topBarIslands.js', import.meta.url
 ), 'utf8')).replace(/^import[^\n]*\n/gm, '')
@@ -53,7 +49,7 @@ class Actor {
         this.y = y;
         this.width = width;
         this.height = height;
-        this.children = children;
+        this.children = children.map(child => Object.assign(new Actor(), child));
         this.parent = null;
         this.visible = true;
         this.mapped = true;
@@ -177,232 +173,6 @@ const TopBarIslands = new Function(
     (now, last, fps) =>
         !last || now < last || now - last >= 1000000 / fps
 );
-const instance = new TopBarIslands({
-    vendor: {}, settings: {}, readAppearance: () => ({opacity: 0.05}),
-    panel, layout, display,
-});
-assert.equal(instance.setup(), true);
-assert.equal(glassSurfaces.length, 3);
-assert.equal(stageSignals.size, 1, 'one stage sync for all three islands');
-assert.equal(layoutTimers.size, 1,
-    'only one idle-layout reconciliation watchdog is active');
-assert.equal(instance._regions.length, 3);
-assert.ok(panel.classes.has('vliq-three-islands'));
-assert.equal(instance.setup(), true, 'repeated setup is idempotent');
-assert.equal(stageSignals.size, 1, 'repeated setup never adds a frame callback');
-assert.equal(glassSurfaces.length, 3,
-    'repeated setup never creates duplicate glass actors');
-for (let i = 0; i < 3; i++) {
-    const region = instance._regions[i];
-    const group = [panel._leftBox, panel._centerBox, panel._rightBox][i];
-    assert.equal(region.actor, group);
-    assert.ok(group.classes.has('vliq-panel-island'));
-    assert.equal(region.surface.options.cornerRadius, 16);
-    assert.equal(region.surface.material.parent, uiGroup);
-    assert.ok(uiGroup.children.indexOf(region.surface.material) <
-        uiGroup.children.indexOf(panelBox),
-    'Glass must be BEHIND the native panel and must never intercept input');
-    assert.ok(region.surface.bounds.w < 500,
-        'island must not become a full-width backplate');
-    assert.ok(region.surface.bounds.h < 36,
-        'island must float inside the native top-bar height');
-    assert.deepEqual(group.children, controls[i],
-        'GNOME native panel controls must never be reparented');
-}
-const [left, center, right] = instance._regions;
-
-// A fixed top bar formerly repeated setBounds() for all 3 regions every
-// compositor frame, causing redundant GObject reads and scene relayout.
-const initialBoundsWrites = glassSurfaces.map(x => x.boundsWrites);
-stage.tick();
-assert.deepEqual(glassSurfaces.map(x => x.boundsWrites),
-    initialBoundsWrites, 'idle stage frame cannot rewrite stable bounds');
-assert.ok(glassSurfaces.every(x => x.sceneSyncChecks > 0),
-    'stable glass still receives damage-bounded scene synchronization');
-
-// Simulate a 60 FPS session for two seconds. Geometry sampling and scene
-// sync are capped at the established 24 FPS material budget; mandatory
-// fullscreen/indicator signal callbacks bypass that budget immediately.
-const checksBefore = glassSurfaces.map(x => x.sceneSyncChecks);
-for (let i = 0; i < 120; i++)
-    stage.tick(16667);
-const checks = glassSurfaces.map((x, i) =>
-    x.sceneSyncChecks - checksBefore[i]);
-assert.ok(checks.every(n => n >= 35 && n <= 52),
-    '60 FPS should perform approximately 24 geometry/scene checks per second');
-assert.deepEqual(glassSurfaces.map(x => x.boundsWrites),
-    initialBoundsWrites, 'two seconds of idle paint must not duplicate bounds writes');
-
-assert.ok(center.surface.bounds.x > left.surface.bounds.x +
-    left.surface.bounds.w + 100, 'left and center are separate');
-assert.ok(right.surface.bounds.x > center.surface.bounds.x +
-    center.surface.bounds.w + 100, 'center and right are separate');
-
-// The native CSS fallback stays until each GPU material has actually
-// composited, then independently disappears for that single island.
-left.surface._ready = true;
-instance.sync();
-assert.ok(left.actor.classes.has('vliq-panel-island-ready'));
-assert.ok(!center.actor.classes.has('vliq-panel-island-ready'));
-center.surface._ready = true;
-right.surface._ready = true;
-stage.tick();
-assert.ok(center.actor.classes.has('vliq-panel-island-ready'));
-assert.ok(right.actor.classes.has('vliq-panel-island-ready'));
-
-// A late indicator and monitor width adjustment must be accounted for
-// without a destructive rebuild or changing click ownership.
-panel._rightBox.width += 36;
-panel._rightBox.x -= 36;
-panel._rightBox.add_child({role: 'late-system-indicator'});
-panel._rightBox.emit('child-added');
-assert.ok(right.surface.bounds.w > 270);
-assert.deepEqual(panel._leftBox.children, controls[0]);
-assert.equal(glassSurfaces.length, 3, 'no new shader on indicator changes');
-layout.primaryMonitor.width = 1680;
-panel._rightBox.x = 1440;
-panel._rightBox.width = 240;
-layout.emit('monitors-changed');
-assert.ok(right.surface.bounds.x + right.surface.bounds.w <= 1674,
-    'right island must fit within resized monitor');
-
-// Individual empty boxes hide only their own material.
-panel._centerBox.children = [];
-stage.tick();
-assert.equal(center.surface.visible, false);
-assert.ok(center.actor.classes.has('vliq-panel-island-inactive'),
-    'empty indicator group must not keep a CSS glass fallback');
-assert.equal(left.surface.visible, true);
-panel._centerBox.children = [...controls[1]];
-stage.tick();
-assert.equal(center.surface.visible, true);
-assert.ok(!center.actor.classes.has('vliq-panel-island-inactive'),
-    'repopulated native controls restore only their own island');
-
-// Narrow displays and third-party indicators can make *glass padding*
-// overlap while the native GNOME controls remain independent. Keep a true
-// visible wallpaper gap without moving/click-blocking any controls.
-const originalCenter = {x: panel._centerBox.x, y: panel._centerBox.y,
-    width: panel._centerBox.width, height: panel._centerBox.height};
-const originalRight = {x: panel._rightBox.x, width: panel._rightBox.width};
-panel._centerBox.x = 1140;
-panel._centerBox.width = 170;
-panel._rightBox.x = 1250;
-panel._rightBox.width = 290;
-stage.tick();
-assert.ok(
-    right.surface.bounds.x -
-    (center.surface.bounds.x + center.surface.bounds.w) >= 7.99,
-    'overlapping native group allocations must keep an 8px glass gap'
-);
-assert.deepEqual(panel._centerBox.children, controls[1],
-    'overlap repair must not mutate native Date Menu controls');
-panel._centerBox.x = originalCenter.x;
-panel._centerBox.width = originalCenter.width;
-panel._rightBox.x = originalRight.x;
-panel._rightBox.width = originalRight.width;
-
-// A hidden GNOME indicator remains parented during session transitions.
-// Do not leave a floating orphan-glass island behind invisible controls.
-const dateControl = controls[1][0];
-dateControl.visible = false;
-stage.tick();
-assert.equal(center.surface.visible, false,
-    'hidden native controls must hide their glass immediately');
-assert.ok(center.actor.classes.has('vliq-panel-island-inactive'),
-    'hidden controls must clear their own painted fallback');
-delete dateControl.visible;
-stage.tick();
-assert.equal(center.surface.visible, true);
-assert.ok(!center.actor.classes.has('vliq-panel-island-inactive'));
-
-// GNOME can stretch a panel box when adding status indicators. Fit the
-// optical card to the real visible child allocation, not the empty box.
-const dateActor = new Actor({x: 8, y: 8, width: 120, height: 20});
-panel._centerBox.width = 410;
-panel._centerBox.add_child(dateActor);
-stage.tick();
-assert.ok(center.surface.bounds.w <= 150,
-    'glass should tightly fit the visible child, not a wide GNOME box');
-assert.equal(center.surface.bounds.h, 32,
-    'all three islands retain the native 36px panel height minus 2px inset');
-panel._centerBox.remove_child(dateActor);
-panel._centerBox.width = originalCenter.width;
-stage.tick();
-
-// Broken extensions sometimes report content extending below the panel.
-// Never let a 3-island glass material bleed onto the desktop underneath.
-panel._centerBox.y = -10;
-panel._centerBox.height = 90;
-stage.tick();
-assert.ok(center.surface.bounds.h <= panelBox.height,
-    'glass must be clipped to the real native top-panel height');
-assert.ok(center.surface.bounds.y >= 0);
-panel._centerBox.y = originalCenter.y;
-panel._centerBox.height = originalCenter.height;
-stage.tick();
-
-instance.updateAppearance();
-assert.deepEqual(glassSurfaces.map(s => s.updates), [1, 1, 1]);
-
-// A fullscreen movie on the primary monitor must hide all islands; an
-// independent visibility gate is honored even when the panel is mapped.
-fullscreen = true;
-display.emit('in-fullscreen-changed');
-assert.ok(glassSurfaces.every(s => !s.visible));
-fullscreen = false;
-instance.setVisibilityGate(() => false);
-assert.ok(glassSurfaces.every(s => !s.visible));
-instance.setVisibilityGate(() => true);
-assert.ok(glassSurfaces.every(s => s.visible));
-panelBox.visible = false;
-stage.tick();
-assert.ok(glassSurfaces.every(s => !s.visible));
-panelBox.visible = true;
-stage.tick();
-assert.ok(glassSurfaces.every(s => s.visible));
-
-instance.cleanup();
-assert.equal(stageSignals.size, 0);
-assert.ok(glassSurfaces.every(s => s.destroyed));
-assert.equal(uiGroup.children.filter(x => x !== panelBox).length, 0,
-    'hot unload must remove all three glass actors');
-for (const [index, group] of [
-    panel._leftBox, panel._centerBox, panel._rightBox,
-].entries()) {
-    assert.ok(!group.classes.has('vliq-panel-island'));
-    assert.ok(!group.classes.has('vliq-panel-island-inactive'),
-        'no stale inactive glass class after hot-reload');
-    assert.equal(group.children.length,
-        controls[index].length + (index === 2 ? 1 : 0));
-    for (let j = 0; j < controls[index].length; j++) {
-        assert.equal(group.children[j], controls[index][j],
-            'original GNOME panel input actors keep their identities');
-    }
-    if (index === 2)
-        assert.equal(group.children.at(-1).role, 'late-system-indicator');
-    assert.equal(group.signals.size, 0,
-        'hot reload must not leak native actor signal handlers');
-}
-assert.ok(!panel.classes.has('vliq-three-islands'));
-assert.equal(panel.signals.size, 0);
-assert.equal(display.signals.size, 0);
-assert.equal(layout.signals.size, 0);
-
-// Every hot reload must release old effects and frame hooks before a new
-// runtime starts, or the same three glass cards render multiple times.
-assert.equal(instance.setup(), true, 'fresh setup after cleanup must succeed');
-assert.equal(glassSurfaces.length, 6,
-    'each live runtime owns exactly three material actors');
-assert.equal(stageSignals.size, 1,
-    'hot reload must leave only one active top-bar frame callback');
-instance.cleanup();
-assert.equal(stageSignals.size, 0, 'second cleanup removes last frame hook');
-assert.equal(layoutTimers.size, 0,
-    'hot reload removes old reconciliation timer');
-assert.equal(uiGroup.children.filter(x => x !== panelBox).length, 0,
-    'no duplicate glass actors survive multiple enable/disable cycles');
-
 // FULL Header is a single panel-height square glass surface, selectable
 // via canonical VLIQ Settings while GNOME's native controls stay in place.
 const layoutSettings = new Actor();
@@ -435,6 +205,9 @@ const configurable = new TopBarIslands({
         const session = {
             options,
             active: false,
+            isActive() {return this.active;},
+            _placePanel() {},
+            ownsChrome() {return this.active;},
             setup() {
                 this.active = true;
                 panelBox.y = layout.primaryMonitor.y +
@@ -445,7 +218,6 @@ const configurable = new TopBarIslands({
                 this.active = false;
                 panelBox.y = layout.primaryMonitor.y;
             },
-            setLauncherCallback(callback) {this.callback = callback;},
         };
         bottomSessions.push(session);
         return session;
@@ -516,24 +288,6 @@ full.surface._ready = true;
 configurable.sync();
 assert.ok(panel.classes.has('vliq-top-header-ready'),
     'native fallback vanishes only after one actual glass composite');
-layoutSettings.set_string('top-header-layout', 'split');
-assert.equal(full.surface.destroyed, true,
-    'switching to 3-Part must remove full-width shader');
-assert.equal(configurable._regions.length, 3);
-assert.ok(!panel.classes.has('vliq-full-header'));
-assert.ok(!panel.classes.has('vliq-top-header-ready'));
-assert.ok(panel.classes.has('vliq-three-islands'));
-assert.ok(configurable._regions.every(r =>
-    r.surface.options.cornerRadius === 16));
-assert.equal(stageSignals.size, 1, 'mode switch cannot duplicate frame loop');
-const previousIslands = [...configurable._regions];
-layoutSettings.set_string('top-header-layout', 'full');
-assert.ok(previousIslands.every(r => r.surface.destroyed),
-    'three old shader actors must be destroyed on Full switch');
-assert.ok([panel._leftBox, panel._centerBox, panel._rightBox]
-    .every(actor => !actor.classes.has('vliq-panel-island')));
-assert.equal(configurable._regions.length, 1);
-assert.equal(stageSignals.size, 1);
 const fullAgain = configurable._regions[0];
 assert.equal(fullAgain.surface.bounds.h, panelBox.height);
 // Full Header retains the same synchronous native fullscreen semantics.
@@ -636,7 +390,7 @@ assert.equal(uiGroup.children.filter(x => x !== panelBox).length, 0,
 assert.ok(!panel.classes.has('vliq-full-header'));
 
 // Regression for a compositor/GPU allocation failure. A missing glass FBO
-// must not silently revert the entire native bottom taskbar to 3-Part.
+// must not silently revert the entire native bottom taskbar to Full Header.
 layoutSettings.mode = 'bottom';
 failNextGlassAttach = true;
 const cssFallback = new TopBarIslands({
@@ -646,6 +400,9 @@ const cssFallback = new TopBarIslands({
     bottomTaskbarFactory(options) {
         const session = {
             active: false,
+            isActive() {return this.active;},
+            _placePanel() {},
+            ownsChrome() {return this.active;},
             setup() {
                 this.active = true;
                 panelBox.y = layout.primaryMonitor.height - panelBox.height;
@@ -676,10 +433,10 @@ cssFallback.cleanup();
 assert.equal(stageSignals.size, 0);
 assert.equal(bottomSessions.at(-1).active, false);
 assert.equal(panelBox.y, 0);
-layoutSettings.mode = 'split';
+layoutSettings.mode = 'full';
 
 // Native bottom setup failures now restore the *GSettings selection*
-// to Split, instead of hiding the Orb while leaving a top panel visible.
+// to Full Header with the panel still visible.
 const failedBottom = new TopBarIslands({
     vendor: {}, settings: {},
     layoutSettings, readAppearance: () => ({}),
@@ -690,7 +447,7 @@ const failedBottom = new TopBarIslands({
 });
 assert.equal(failedBottom.setup(), true);
 layoutSettings.set_string('top-header-layout', 'bottom');
-assert.equal(failedBottom._layoutMode, 'split');
+assert.equal(failedBottom._layoutMode, 'full');
 assert.equal(layoutSettings.mode, 'bottom',
     'native failure must not overwrite the requested user preference');
 assert.match(layoutSettings.status, /Error activating bottom/,
@@ -717,7 +474,7 @@ assert.equal(stageSignals.size, 0);
 
 // If GNOME starts with 'bottom' requested before native indicators
 // become available, keep the preference AND manager active rather than
-// rewriting it to split and losing the change listener permanently.
+// rewriting it to full and losing the change listener permanently.
 layoutSettings.mode = 'bottom';
 const startupAttempts = [];
 const recovering = new TopBarIslands({
@@ -739,7 +496,8 @@ const recovering = new TopBarIslands({
                 attempt.active = false;
                 panelBox.y = monitor.y;
             },
-            get active() {return attempt.active;},
+            isActive() {return attempt.active;},
+            ownsChrome() {return attempt.active;},
         };
     },
 });
@@ -747,7 +505,7 @@ assert.equal(recovering.setup(), true,
     'startup with unavailable Bottom controls keeps the manager alive');
 assert.equal(layoutSettings.mode, 'bottom',
     'transient startup failure must preserve saved bottom selection');
-assert.equal(recovering._layoutMode, 'split',
+assert.equal(recovering._layoutMode, 'full',
     'native GNOME remains operational until retry');
 assert.match(layoutSettings.status, /Error activating bottom at startup/,
     'user sees a real failure instead of a stale Full Header status');
@@ -764,34 +522,7 @@ assert.equal(startupAttempts.length, 2,
 recovering.cleanup();
 assert.equal(layoutTimers.size, 0);
 assert.equal(panelBox.y, 0);
-layoutSettings.mode = 'split';
-
-// The shader-independent path must retain every real GNOME layout, but
-// MUST NOT allocate shader actors or run the 24fps glass stage callback.
-const beforeCssControls = [panel._leftBox.children.slice(),
-    panel._centerBox.children.slice(), panel._rightBox.children.slice()];
-const cssOnly = new TopBarIslands({
-    vendor: null, settings: null, forceCssOnly: true,
-    layoutSettings, readAppearance: () => ({milky: false}),
-    panel, layout, display,
-});
-const shaderActorsBefore = uiGroup.children.length;
-assert.equal(cssOnly.setup(), true);
-assert.equal(stageSignals.size, 0,
-    'CSS-only 3-Part layout installs no compositor glass frame loop');
-assert.equal(uiGroup.children.length, shaderActorsBefore,
-    'CSS-only 3-Part layout allocates no offscreen actor');
-assert.ok(cssOnly._regions.every(region =>
-    region.cssOnly && region.surface.options.cssOnly));
-assert.ok(cssOnly._regions.every(region => !region.ready));
-for (const region of cssOnly._regions)
-    assert.ok(region.actor.classes.has('vliq-panel-island-css-fallback'));
-cssOnly.cleanup();
-assert.equal(stageSignals.size, 0);
-assert.equal(layoutTimers.size, 0);
-assert.deepEqual([panel._leftBox.children, panel._centerBox.children,
-    panel._rightBox.children], beforeCssControls,
-    'CSS renderer does not change native GNOME controls from their prior state');
+layoutSettings.mode = 'full';
 
 // Full Header in CSS-only mode must also retain a visible CSS backplate;
 // previously full-header fallback could fail or become transparent.
@@ -834,29 +565,6 @@ assert.equal(panel.classes.has('vliq-bottom-taskbar-glass-attached'), false);
 nativeBottom.cleanup();
 assert.equal(panel.classes.has('vliq-bottom-taskbar-css-fallback'), false);
 assert.equal(layoutTimers.size, 0);
-layoutSettings.mode = 'split';
-
-const css = await readFile(new URL(
-    '../gnome-shell/vliq@wonderer.tech/runtime.css', import.meta.url
-), 'utf8');
-assert.match(css, /#panel\.vliq-liquid-top-panel\.vliq-three-islands/);
-assert.match(css, /#panel\.vliq-liquid-top-panel\.vliq-full-header/);
-assert.match(css, /#panel\.vliq-liquid-top-panel\.vliq-bottom-taskbar/);
-assert.match(css, /\.vliq-taskbar-app-button/);
-assert.match(css, /#panel\.vliq-liquid-top-panel\.vliq-full-header\.vliq-top-header-ready/);
-assert.match(css, /#panelLeft\.vliq-panel-island/);
-assert.match(css, /#panelCenter\.vliq-panel-island/);
-assert.match(css, /#panelRight\.vliq-panel-island/);
-assert.match(css, /#panelLeft\.vliq-panel-island-ready/);
-assert.match(css, /vliq-panel-island\.vliq-panel-island-inactive/,
-    'inactive native glass islands need a transparent fallback');
-for (const id of ['panelLeft', 'panelCenter', 'panelRight']) {
-    const override = '#panel.vliq-three-islands #' + id +
-        '.vliq-panel-island.vliq-panel-island-inactive';
-    assert.ok(css.includes(override),
-        'hidden island must outrank native fallback via both ID selectors: ' + id);
-}
-
 const integration = await readFile(new URL(
     '../gnome-shell/vliq@wonderer.tech/liquidGlassDock.js',
     import.meta.url
@@ -866,13 +574,13 @@ const finish = integration.indexOf('    _setupNativeNotificationStyler() {', beg
 assert.ok(begin >= 0 && finish > begin);
 const topSetup = integration.slice(begin, finish);
 assert.match(topSetup, /layoutSettings: this\._vliqSettings/,
-    'full/split setting must come from canonical VLIQ schema');
+    'full/bottom setting must come from canonical VLIQ schema');
 assert.match(topSetup, /new TopBarIslands\(/,
-    'new top bar must use the three-island manager');
+    'new top bar must use the panel layout manager');
 assert.doesNotMatch(topSetup, /new this\._vendor\.DashManager\(/,
     'do not recreate the old single full-width glass strip');
 assert.match(integration, /this\._topPanelIslands\?\.updateAppearance\(\)/,
-    'global Material Appearance must refresh all three island shaders');
+    'global Material Appearance must refresh the panel shader');
 const dynamicPanel = integration.indexOf(
     "'#panel.vliq-liquid-top-panel {"
 );
@@ -891,58 +599,9 @@ const prefs = await readFile(new URL(
     '../gnome-shell/vliq@wonderer.tech/prefs.js', import.meta.url
 ), 'utf8');
 assert.match(schema, /name="top-header-layout" type="s"/);
-assert.match(schema, /<default>'split'<\/default>/,
-    'original three-part look is default');
-assert.match(prefs, /'Desktop Panel Position'/);
-assert.match(prefs, /'Desktop Layout',/,
-    'layout selector has a dedicated desktop layout page');
-assert.match(prefs, /headerPage.add\(topHeader\)/,
-    'Header layout controls belong in the Top Header page');
-assert.match(prefs, /'Full Header'/);
-assert.match(prefs, /'3-Part Header'/);
-assert.match(prefs, /'Bottom Taskbar'/);
-assert.match(schema, /name="top-header-runtime-status" type="s"/);
-assert.match(prefs, /'Active desktop layout'/,
-    'Preferences displays effective Shell mode, not only user selection');
-assert.match(schema, /<choice value="bottom"\s*\/>/,
-    'bottom layout persisted in canonical schema');
-
 const installer = await readFile(new URL(
     '../gnome-shell/install.sh', import.meta.url
 ), 'utf8');
 assert.match(installer, /"topBarIslands\.js"/,
-    'split top bar must be included in hot-reload and Store ZIP packaging');
-console.log('Top Bar: 3 rounded native glass islands, geometry, fullscreen, input ownership and teardown PASS.');
-
-
-// Both layout builds may fail while native indicators are replaced.
-{
-    const retry = new TopBarIslands({
-        vendor: {}, settings: {}, layoutSettings,
-        readAppearance: () => ({}), panel, layout, display,
-    });
-    layoutSettings.mode = 'full';
-    assert.equal(retry.setup(), true);
-    const before = glassSurfaces.length;
-    const addClass = panel._rightBox.add_style_class_name;
-    panel._rightBox.add_style_class_name = function(name) {
-        if (name === 'vliq-panel-island-right')
-            throw Error('disposed native indicator');
-        return addClass.call(this, name);
-    };
-    layoutSettings.set_string('top-header-layout', 'split');
-    assert.equal(retry._layoutMode, null);
-    assert.equal(retry._regions.length, 0);
-    assert.equal(panel.classes.has('vliq-liquid-top-panel'), false);
-    assert.ok(glassSurfaces.slice(before).every(surface => surface.destroyed));
-    assert.match(layoutSettings.status, /split fallback failed/);
-    panel._rightBox.add_style_class_name = addClass;
-    reconcileAfter(5000000);
-    assert.equal(retry._layoutMode, 'split');
-    assert.equal(retry._regions.length, 3);
-    assert.match(layoutSettings.status, /3-Part Header active/);
-    retry.cleanup();
-    assert.equal(stageSignals.size + layoutTimers.size, 0);
-    assert.equal(panel.classes.has('vliq-liquid-top-panel'), false);
-}
-console.log('Layout double-failure recovery and native panel restoration PASS.');
+    'panel manager must be included in hot-reload and Store ZIP packaging');
+console.log("Full Header and Bottom Taskbar lifecycle PASS");

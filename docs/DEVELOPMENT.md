@@ -75,7 +75,7 @@ For most runtime changes, check:
 6. Re-enable VLIQ.
 7. Repeat the changed path.
 
-If the change touches Dock/Orb/Spotlight, also test the relevant pointer and keyboard path.
+If the change touches Dock/Spotlight, also test the relevant pointer and keyboard path.
 
 ## Visual changes
 

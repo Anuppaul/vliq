@@ -66,7 +66,7 @@ export class SpotlightGlassManager {
         for (const {actor, id} of attachment.signals) {
             if (actor === destroyed)
                 continue;
-            try { actor.disconnect?.(id); } catch {}
+            try { actor.disconnect(id); } catch {}
         }
         for (const {actor, name} of attachment.classes) {
             if (actor === destroyed)

@@ -6,15 +6,9 @@ export const UBUNTU_DOCK_SCHEMA =
     'org.gnome.shell.extensions.dash-to-dock';
 
 export function openUbuntuDockSettings(Gio) {
-    try {
-        const source = Gio.SettingsSchemaSource.get_default();
-        const schema = source?.lookup?.(UBUNTU_DOCK_SCHEMA, true);
-        return schema
-            ? new Gio.Settings({settings_schema: schema})
-            : null;
-    } catch {
-        return null;
-    }
+    const source = Gio.SettingsSchemaSource.get_default();
+    const schema = source?.lookup(UBUNTU_DOCK_SCHEMA, true);
+    return schema ? new Gio.Settings({settings_schema: schema}) : null;
 }
 
 export function addUbuntuDockPreferences(
@@ -39,13 +33,8 @@ export function addUbuntuDockPreferences(
         return null;
     }
 
-    const schema = native.settings_schema ??
-        native.get_property?.('settings-schema') ??
-        Gio.SettingsSchemaSource.get_default()?.lookup?.(
-            UBUNTU_DOCK_SCHEMA, true
-        ) ??
-        null;
-    const has = key => Boolean(schema?.has_key?.(key));
+    const schema = native.settings_schema;
+    const has = key => schema.has_key(key);
     const bindSwitch = (g, key, title, subtitle) => {
         if (!has(key))
             return null;
@@ -155,8 +144,8 @@ export function addUbuntuDockPreferences(
     };
 
     const visibility = group(
-        'Native Ubuntu Dock — Visibility & Auto-hide',
-        'These are Ubuntu Dock’s real settings, shared with system Settings. Intelligent hide (window overlap) and edge auto-hide can both be on. Always visible takes priority; native Ubuntu Dock handles reveal/pressure/animation.'
+        'Native Ubuntu Dock — Visibility and Auto-hide',
+        'Changes also appear in Ubuntu Settings. Intelligent hide and edge auto-hide can work together. Always visible overrides both.'
     );
     const fixed = bindSwitch(
         visibility, 'dock-fixed', 'Always visible',
@@ -211,7 +200,7 @@ export function addUbuntuDockPreferences(
         'Duration of Ubuntu Dock’s own hide/reveal animation.',
         0, 1.5, 0.05, 2
     );
-    const manualHide = bindSwitch(
+    bindSwitch(
         visibility, 'manualhide', 'Manual hide',
         'Hide the dock entirely until this switch is disabled.'
     );
@@ -242,7 +231,7 @@ export function addUbuntuDockPreferences(
             ];
             let transaction = null;
             try {
-                if (changes.some(([key]) => native.is_writable?.(key) === false))
+                if (changes.some(([key]) => !native.is_writable(key)))
                     throw new Error('One or more native Dock settings are locked');
                 const params = {settings_schema: schema};
                 if (native.backend)
@@ -259,7 +248,7 @@ export function addUbuntuDockPreferences(
                 restore.subtitle = restoreDescription;
             } catch (error) {
                 // Discard staged changes; never apply a half-written profile.
-                try { transaction?.revert(); } catch {}
+                transaction?.revert();
                 restore.subtitle = 'Restore failed: ' + (error?.message ?? error);
                 console.warn('[VLIQ][DockPreferences] ' + error);
             }
@@ -300,7 +289,7 @@ export function addUbuntuDockPreferences(
     syncVisibility();
 
     const layout = group(
-        'Position, Size & Layout',
+        'Position, Size and Layout',
         'Ubuntu Dock’s original layout; extended Panel mode remains square and uses VLIQ’s existing panel material.'
     );
     nativeEnum(
@@ -343,8 +332,8 @@ export function addUbuntuDockPreferences(
     );
 
     const apps = group(
-        'Applications & Content',
-        'Control which native Ubuntu Dock icons appear. VLIQ’s own Orb app source remains separate.'
+        'Applications and Content',
+        'Control which native Ubuntu Dock icons appear.'
     );
     for (const [key, title, subtitle] of [
         ['show-favorites', 'Show favorites', 'Display pinned applications.'],
@@ -365,7 +354,7 @@ export function addUbuntuDockPreferences(
     }
 
     const interactions = group(
-        'Actions & Indicators',
+        'Actions and Indicators',
         'Ubuntu Dock’s built-in icon behavior and native running indicators.'
     );
     nativeEnum(

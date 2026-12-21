@@ -81,7 +81,7 @@ export function getFullDesktopBrightnessHost() {
 }
 
 function isChildOf(actor, parent) {
-    return Boolean(actor && parent && actor.get_parent?.() === parent);
+    return Boolean(actor && parent && actor.get_parent() === parent);
 }
 
 export class QuickBrightnessManager {
@@ -192,12 +192,8 @@ export class QuickBrightnessManager {
         if (this._status === status)
             return;
         this._status = status;
-        try {
-            if (this._settings.get_string('quick-brightness-status') !== status)
-                this._settings.set_string('quick-brightness-status', status);
-        } catch {
-            // Status is informational, not a reason to break Quick Settings.
-        }
+        if (this._settings.get_string('quick-brightness-status') !== status)
+            this._settings.set_string('quick-brightness-status', status);
     }
 
     _queueSync() {
@@ -226,7 +222,7 @@ export class QuickBrightnessManager {
         if (!isChildOf(item, grid) || !isChildOf(output, grid))
             return false;
 
-        const siblings = grid.get_children?.() ?? [];
+        const siblings = grid.get_children() ?? [];
         const outputIndex = siblings.indexOf(output);
         if (outputIndex < 0 || siblings[outputIndex + 1] === item)
             return false;
@@ -450,7 +446,7 @@ export class QuickBrightnessManager {
         if (!this._effect) {
             let occupied = false;
             try {
-                occupied = Boolean(host.get_effect?.(SOFTWARE_EFFECT_NAME));
+                occupied = Boolean(host.get_effect(SOFTWARE_EFFECT_NAME));
             } catch {
                 // A destroyed/replaced GNOME host must never leave behind
                 // a compositor-wide direct-scanout inhibition lease.
@@ -478,7 +474,7 @@ export class QuickBrightnessManager {
             try {
                 // Recheck after acquisition in case another extension raced
                 // us between the initial lookup and shader attachment.
-                if (host.get_effect?.(SOFTWARE_EFFECT_NAME)) {
+                if (host.get_effect(SOFTWARE_EFFECT_NAME)) {
                     this._removeEffect();
                     this._publishStatus('Unavailable: existing brightness effect');
                     return false;
@@ -520,7 +516,7 @@ export class QuickBrightnessManager {
         this._effectHost = null;
         if (host && effect) {
             try {
-                if (host.get_effect?.(SOFTWARE_EFFECT_NAME) === effect)
+                if (host.get_effect(SOFTWARE_EFFECT_NAME) === effect)
                     host.remove_effect(effect);
             } catch (error) {
                 console.warn(
@@ -615,7 +611,7 @@ export class QuickBrightnessManager {
         const idleId = this._idleId;
         this._idleId = 0;
         if (idleId) {
-            try { GLib.source_remove(idleId); } catch {}
+            GLib.source_remove(idleId);
         }
         this._removeEffect();
         this._removeSoftwareSlider();
@@ -636,10 +632,10 @@ export class QuickBrightnessManager {
         this._brightnessChangedId = 0;
 
         if (this._enabledChangedId) {
-            try { this._settings.disconnect(this._enabledChangedId); } catch {}
+            this._settings.disconnect(this._enabledChangedId);
         }
         if (this._percentChangedId) {
-            try { this._settings.disconnect(this._percentChangedId); } catch {}
+            this._settings.disconnect(this._percentChangedId);
         }
         this._enabledChangedId = 0;
         this._percentChangedId = 0;

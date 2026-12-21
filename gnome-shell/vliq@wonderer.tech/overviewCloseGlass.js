@@ -180,15 +180,13 @@ export class OverviewCloseGlassManager {
         if (!this._stageId)
             return;
 
-        try {
-            global.stage.disconnect(this._stageId);
-        } catch {}
+        global.stage.disconnect(this._stageId);
         this._stageId = 0;
     }
 
     _setupOverviewFrameLoop() {
         const stop = () => {
-            this._root?.hide?.();
+            this._root?.hide();
             this._stopStageSync();
             this._stopTreeWatch();
         };
@@ -280,7 +278,7 @@ export class OverviewCloseGlassManager {
             name: 'vliq-window-close-glass-root',
             reactive: false,
         });
-        root.set_no_layout?.(true);
+        root.set_no_layout(true);
         root.set_position(0, 0);
         root.set_size(1, 1);
         root.hide();
@@ -289,7 +287,7 @@ export class OverviewCloseGlassManager {
             name: 'vliq-window-close-liquid-box',
             reactive: false,
         });
-        liquidBox.set_no_layout?.(true);
+        liquidBox.set_no_layout(true);
         liquidBox.set_position(0, 0);
         liquidBox.set_size(1, 1);
         liquidBox.set_clip_to_allocation(true);
@@ -299,18 +297,18 @@ export class OverviewCloseGlassManager {
             name: 'vliq-window-close-scene',
             reactive: false,
         });
-        sceneRoot.set_no_layout?.(true);
+        sceneRoot.set_no_layout(true);
         sceneRoot.set_position(0, 0);
         sceneRoot.set_size(1, 1);
         liquidBox.add_child(sceneRoot);
 
         const wallpaper =
-            this._vendor.createBackgroundMirror?.(
+            this._vendor.createBackgroundMirror(
                 'vliq-window-close-wallpaper'
             ) ?? null;
         if (wallpaper) {
-            wallpaper.set_no_layout?.(true);
-            wallpaper.set_position?.(0, 0);
+            wallpaper.set_no_layout(true);
+            wallpaper.set_position(0, 0);
             sceneRoot.add_child(wallpaper);
         }
 
@@ -318,7 +316,7 @@ export class OverviewCloseGlassManager {
             name: 'vliq-window-close-breaker',
             reactive: false,
         });
-        breaker.set_no_layout?.(true);
+        breaker.set_no_layout(true);
         breaker.set_size(1, 1);
         breaker.set_opacity(0);
         liquidBox.add_child(breaker);
@@ -328,19 +326,19 @@ export class OverviewCloseGlassManager {
             settings: this._settings,
             owner: 'vliq-overview-window-close',
         });
-        effect.setPadding?.(PAD);
-        effect.setIsDock?.(false);
-        effect.setMultiRegionMode?.(true);
+        effect.setPadding(PAD);
+        effect.setIsDock(false);
+        effect.setMultiRegionMode(true);
         effect.setShadowMaxRadius?.(0);
         // Actor destruction must also release the vendor's strong effect registry.
-        liquidBox.connect?.('destroy', () => effect.cleanup?.());
+        liquidBox.connect('destroy', () => effect.cleanup?.());
         liquidBox.add_effect(effect);
 
         const iconLayer = new this._vendor.UnpickableActor({
             name: 'vliq-window-close-icon-layer',
             reactive: false,
         });
-        iconLayer.set_no_layout?.(true);
+        iconLayer.set_no_layout(true);
         iconLayer.set_position(0, 0);
         iconLayer.set_size(1, 1);
         root.add_child(iconLayer);
@@ -370,20 +368,9 @@ export class OverviewCloseGlassManager {
         this._appearance = state;
         const role = VLIQ_GLASS_ROLES.shellCard;
 
-        let brightness = null;
-        let contrast = null;
-        let saturation = null;
-
-        try {
-            brightness =
-                this._settings.get_double('menu-brightness');
-            contrast =
-                this._settings.get_double('menu-contrast');
-            saturation =
-                this._settings.get_double('menu-saturation');
-        } catch {
-            // Shared material defaults are valid.
-        }
+        const brightness = this._settings.get_double('menu-brightness');
+        const contrast = this._settings.get_double('menu-contrast');
+        const saturation = this._settings.get_double('menu-saturation');
 
         applyVLIQGlassRole(
             this._effect,
@@ -405,7 +392,7 @@ export class OverviewCloseGlassManager {
             }
         );
 
-        this._root?.queue_redraw?.();
+        this._root?.queue_redraw();
     }
 
     updateAppearance(
@@ -425,7 +412,7 @@ export class OverviewCloseGlassManager {
             }
         }
         if (state?.milky)
-            this._root?.hide?.();
+            this._root?.hide();
         else
             this._applyAppearance(state);
         this._lastRegionKey = '';
@@ -437,7 +424,7 @@ export class OverviewCloseGlassManager {
 
         // Renderer/clone subtrees are not native Overview controls. Do not
         // count their internal mutations as reasons to rebuild the registry.
-        const name = actor.get_name?.() ?? '';
+        const name = actor.get_name() ?? '';
         return name.startsWith('vliq-') ||
             name.startsWith('lg-');
     }
@@ -494,7 +481,7 @@ export class OverviewCloseGlassManager {
             });
         } catch {}
 
-        for (const child of actor.get_children?.() ?? [])
+        for (const child of actor.get_children() ?? [])
             this._watchTreeNode(child);
     }
 
@@ -502,7 +489,7 @@ export class OverviewCloseGlassManager {
         if (!actor || !this._watchedActors.has(actor))
             return;
 
-        for (const child of actor.get_children?.() ?? [])
+        for (const child of actor.get_children() ?? [])
             this._unwatchTreeNode(child);
 
         const entry = this._watchedActors.get(actor);
@@ -577,7 +564,7 @@ export class OverviewCloseGlassManager {
                 return;
             }
 
-            for (const child of actor.get_children?.() ?? [])
+            for (const child of actor.get_children() ?? [])
                 walk(child);
         };
         walk(this._overview);
@@ -604,18 +591,18 @@ export class OverviewCloseGlassManager {
                     source: actor,
                     reactive: false,
                 });
-                clone.set_name?.(
+                clone.set_name(
                     kind === 'icon'
                         ? 'vliq-window-app-icon-clone'
                         : 'vliq-window-close-icon-clone'
                 );
-                clone.set_no_layout?.(true);
-                clone.remove_transition?.('position');
-                clone.remove_transition?.('size');
-                clone.remove_transition?.('scale-x');
-                clone.remove_transition?.('scale-y');
-                clone.set_pivot_point?.(0, 0);
-                clone.set_scale?.(1, 1);
+                clone.set_no_layout(true);
+                clone.remove_transition('position');
+                clone.remove_transition('size');
+                clone.remove_transition('scale-x');
+                clone.remove_transition('scale-y');
+                clone.set_pivot_point(0, 0);
+                clone.set_scale(1, 1);
                 this._iconLayer.add_child(clone);
             } catch {
                 clone = null;
@@ -692,7 +679,7 @@ export class OverviewCloseGlassManager {
                 try { actor.opacity = entry.nativeOpacity ?? 255; } catch {}
             }
         }
-        try { entry.clone?.destroy?.(); } catch {}
+        try { entry.clone?.destroy(); } catch {}
     }
 
     _releaseCaption(actor, state) {
@@ -716,7 +703,7 @@ export class OverviewCloseGlassManager {
             if (
                 !actor?.visible ||
                 !actor?.mapped ||
-                (actor.get_paint_opacity?.() ??
+                (actor.get_paint_opacity() ??
                     actor.opacity ??
                     255) <= 0
             ) {
@@ -809,7 +796,7 @@ export class OverviewCloseGlassManager {
                             });
                         } catch {
                             try {
-                                stream?.close?.(null);
+                                stream?.close(null);
                             } catch {}
                             resolve(null);
                         }
@@ -817,7 +804,7 @@ export class OverviewCloseGlassManager {
                 );
             } catch {
                 try {
-                    stream?.close?.(null);
+                    stream?.close(null);
                 } catch {}
                 resolve(null);
             }
@@ -1102,7 +1089,7 @@ export class OverviewCloseGlassManager {
         if (this._appearance?.milky) {
             // Keep native Overview controls and window icons clickable;
             // do not capture their backdrop or composite a glass layer.
-            this._root.hide?.();
+            this._root.hide();
             this._scan(false);
             return;
         }
@@ -1129,7 +1116,7 @@ export class OverviewCloseGlassManager {
             searchActive
         ) {
             if (this._root.visible)
-                this._root.hide?.();
+                this._root.hide();
             return;
         }
 
@@ -1192,12 +1179,12 @@ export class OverviewCloseGlassManager {
         );
 
         if (this._wallpaper) {
-            this._vendor.setPositionIfChanged?.(
+            this._vendor.setPositionIfChanged(
                 this._wallpaper,
                 0,
                 0
             );
-            this._vendor.setSizeIfChanged?.(
+            this._vendor.setSizeIfChanged(
                 this._wallpaper,
                 global.stage.width,
                 global.stage.height
@@ -1212,21 +1199,21 @@ export class OverviewCloseGlassManager {
                 actor?.mapped &&
                 (
                     entry.kind === 'icon' ||
-                    (actor.get_paint_opacity?.() ??
+                    (actor.get_paint_opacity() ??
                         actor.opacity ??
                         255) > 0
                 )
             );
 
             if (!visible) {
-                entry.clone?.hide?.();
+                entry.clone?.hide();
                 continue;
             }
 
             const rect =
                 this._vendor.getTransformedRect(actor);
             if (!finiteRect(rect)) {
-                entry.clone?.hide?.();
+                entry.clone?.hide();
                 continue;
             }
 
@@ -1301,7 +1288,7 @@ export class OverviewCloseGlassManager {
                         localH
                     );
                     const cloneOpacity =
-                        actor.get_paint_opacity?.() ??
+                        actor.get_paint_opacity() ??
                         actor.opacity ??
                         255;
                     if (entry.clone.opacity !== cloneOpacity)
@@ -1309,7 +1296,7 @@ export class OverviewCloseGlassManager {
                 }
 
                 if (!entry.clone.visible)
-                    entry.clone.show?.();
+                    entry.clone.show();
             }
 
             if (regions.length >= MAX_REGIONS)
@@ -1321,11 +1308,11 @@ export class OverviewCloseGlassManager {
             // Clear the geometry cache too so a newly revealed button uploads
             // its regions even if its rectangle is unchanged.
             if (this._lastRegionGeometry.length) {
-                this._effect.setGlassRegions?.([]);
+                this._effect.setGlassRegions([]);
                 this._lastRegionGeometry = [];
             }
             if (this._root.visible)
-                this._root.hide?.();
+                this._root.hide();
             return;
         }
 
@@ -1364,18 +1351,18 @@ export class OverviewCloseGlassManager {
                 nextGeometry[index++] = Math.round(region.h);
             }
             this._lastRegionGeometry = nextGeometry;
-            this._effect.setCornerRadius?.(SHARED_RADIUS);
-            this._effect.setResolution?.(
+            this._effect.setCornerRadius(SHARED_RADIUS);
+            this._effect.setResolution(
                 rootW,
                 rootH
             );
-            this._effect.setGlassRegions?.(
+            this._effect.setGlassRegions(
                 regions
             );
         }
 
         if (!this._root.visible)
-            this._root.show?.();
+            this._root.show();
     }
 
     cleanup() {
@@ -1409,7 +1396,7 @@ export class OverviewCloseGlassManager {
         this._lastCaptionSampleUs = 0;
 
         try {
-            this._root?.destroy?.();
+            this._root?.destroy();
         } catch {}
 
         this._overview = null;

@@ -164,7 +164,7 @@ export class WindowCloneManager {
      * content behind Calendar. Keep the background mirror rendered and
      * leave clones allocated to avoid black-first-frame on restoration.
      *
-     * The default remains enabled for Dock, Orb, Spotlight and all other
+     * The default remains enabled for Dock, Spotlight and all other
      * existing callers; the popup alone toggles this from stage before-update.
      */
     setWindowCaptureEnabled(enabled) {

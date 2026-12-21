@@ -9,7 +9,7 @@ VLIQ prioritizes **stability, native GNOME behavior, performance and maintainabi
 ### 1. GNOME Shell 50 stability
 
 - expand compatibility evidence across GNOME Shell 50 environments;
-- improve regression coverage for Dock, PopupMenu, notifications, Overview, Orb and Spotlight;
+- improve regression coverage for Dock, PopupMenu, notifications, Overview, Spotlight;
 - strengthen enable/disable/re-enable lifecycle testing;
 - reduce environment-specific assumptions.
 
@@ -23,7 +23,7 @@ VLIQ prioritizes **stability, native GNOME behavior, performance and maintainabi
 
 ### 3. Accessibility
 
-- keyboard/focus QA for Spotlight and Orb;
+- keyboard/focus QA for Spotlight;
 - reduced-animation behavior;
 - adaptive text/readability validation;
 - preserve native GNOME accessibility ownership.

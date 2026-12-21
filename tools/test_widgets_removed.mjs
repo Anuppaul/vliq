@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 const root = new URL('../', import.meta.url);
 const read = relative => readFile(new URL(relative, root), 'utf8');
 const ext = 'gnome-shell/vliq@wonderer.tech/';
-const runtime = await read(ext + 'orbThemeRuntime.js');
+const runtime = await read(ext + 'runtime.js');
 const integration = await read(ext + 'liquidGlassDock.js');
 const prefs = await read(ext + 'prefs.js');
 const css = await read(ext + 'runtime.css');
@@ -28,10 +28,6 @@ assert.doesNotMatch(prefs, /['"]Widgets['"]\s*,/,
     'retired Widgets page must not appear in Preferences');
 assert.match(prefs, /['"]Performance['"]\s*,/,
     'performance controls must remain');
-assert.match(runtime, /this\._setOrbEnabled\(/,
-    'Orb launcher startup is preserved');
-assert.match(integration, /setOrbDragging\(active\)/,
-    'Orb drag/glass bridge remains');
 assert.match(integration, /this\._topPanelIslands/,
     'top-bar panel islands remain');
 assert.match(integration, /this\._popupGlassManager/,
@@ -44,8 +40,6 @@ assert.doesNotMatch(panel, /_clockCard|vliq_clock_straight_edge_guard/,
     'Clock-only optical tuning must not leak to native panel');
 assert.match(schema, /name="date-menu-glass-blur"/,
     'native Date Menu material settings remain');
-assert.match(schema, /name="orb-enabled"/,
-    'existing Orb settings remain');
 
 // Installer must no longer ship either widget but must remove the old
 // on-disk JS modules during both hot-deploy and full installs.
@@ -72,4 +66,4 @@ assert.match(ci, /tools\/test_widgets_removed\.mjs/,
 assert.match(ci, /tools\/test_top_bar_islands\.mjs/,
     'native GNOME panel tests must remain');
 
-console.log('Desktop widget removal and native GNOME Date Menu/Orb/Dock retention PASS.');
+console.log('Desktop widget removal and native GNOME Date Menu/Dock retention PASS.');

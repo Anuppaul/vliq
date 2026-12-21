@@ -16,7 +16,6 @@ const MAX_RESULTS = 6;
 const CARD_MAX_WIDTH = 860;
 const CARD_MARGIN = 40;
 const SEARCH_BAR_HEIGHT = 68;
-const DEFAULT_VERTICAL_POSITION = 18;
 
 function isSuperSpace(accelerator) {
     return String(accelerator ?? '')
@@ -27,7 +26,7 @@ function isSuperSpace(accelerator) {
 function safeDescription(app) {
     try {
         return (
-            app?.get_app_info?.()?.get_description?.() ??
+            app?.get_app_info()?.get_description() ??
             ''
         ).trim();
     } catch {
@@ -191,11 +190,9 @@ export class SpotlightSearchController {
         if (!this._prewarmSourceId)
             return;
 
-        try {
-            GLib.source_remove(
-                this._prewarmSourceId
-            );
-        } catch {}
+        GLib.source_remove(
+            this._prewarmSourceId
+        );
         this._prewarmSourceId = 0;
     }
 
@@ -427,11 +424,9 @@ export class SpotlightSearchController {
         if (!this._adaptiveRefreshSourceId)
             return;
 
-        try {
-            GLib.source_remove(
-                this._adaptiveRefreshSourceId
-            );
-        } catch {}
+        GLib.source_remove(
+            this._adaptiveRefreshSourceId
+        );
         this._adaptiveRefreshSourceId = 0;
     }
 
@@ -489,7 +484,7 @@ export class SpotlightSearchController {
             if (!grab ||
                 (all !== undefined && typeof grab.get_seat_state === 'function' &&
                     grab.get_seat_state() !== all) ||
-                (focus !== this._layer && !this._layer.contains?.(focus))) {
+                (focus !== this._layer && !this._layer.contains(focus))) {
                 this.close(true);
                 return;
             }
@@ -500,7 +495,7 @@ export class SpotlightSearchController {
         }
         this._entry.grab_key_focus();
         this._entry.clutter_text
-            ?.set_cursor_visible?.(true);
+            ?.set_cursor_visible(true);
 
         this._scheduleAdaptiveTextRefresh();
 
@@ -523,11 +518,9 @@ export class SpotlightSearchController {
         this._cancelAdaptiveTextRefresh();
 
         if (this._overviewHiddenId) {
-            try {
-                Main.overview.disconnect(
-                    this._overviewHiddenId
-                );
-            } catch {}
+            Main.overview.disconnect(
+                this._overviewHiddenId
+            );
             this._overviewHiddenId = 0;
         }
 
@@ -552,8 +545,8 @@ export class SpotlightSearchController {
             return;
 
         if (immediate) {
-            this._layer.remove_all_transitions?.();
-            this._card?.remove_all_transitions?.();
+            this._layer.remove_all_transitions();
+            this._card?.remove_all_transitions();
             this._layer.hide();
             this._clearSearch();
             return;
@@ -565,7 +558,7 @@ export class SpotlightSearchController {
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () => {
                 if (!this._visible) {
-                    this._layer?.hide?.();
+                    this._layer?.hide();
                     this._clearSearch();
                 }
             },
@@ -596,7 +589,7 @@ export class SpotlightSearchController {
             reactive: true,
             orientation: Clutter.Orientation.VERTICAL,
         });
-        this._card.set_pivot_point?.(0.5, 0.5);
+        this._card.set_pivot_point(0.5, 0.5);
 
         this._entry = new St.Entry({
             // Paint the dark rounded search field independently of whether
@@ -702,7 +695,7 @@ export class SpotlightSearchController {
 
                 if (
                     target &&
-                    this._card?.contains?.(target)
+                    this._card?.contains(target)
                 ) {
                     return Clutter.EVENT_PROPAGATE;
                 }
@@ -808,15 +801,15 @@ export class SpotlightSearchController {
             return;
 
         const appId =
-            app.get_id?.() ??
-            app.get_name?.() ??
+            app.get_id() ??
+            app.get_name() ??
             '';
 
         if (slot.appId !== appId) {
             slot.app = app;
             slot.appId = appId;
             slot.title.text =
-                app.get_name?.() ?? '';
+                app.get_name() ?? '';
 
             let description =
                 this._descriptionCache.get(appId);
@@ -834,13 +827,7 @@ export class SpotlightSearchController {
             slot.subtitle.visible =
                 Boolean(description);
 
-            let icon = null;
-            try {
-                icon =
-                    app.create_icon_texture(32);
-            } catch {}
-
-            slot.iconBin.child = icon;
+            slot.iconBin.child = app.create_icon_texture(32);
         } else {
             slot.app = app;
         }
@@ -853,11 +840,9 @@ export class SpotlightSearchController {
         if (!this._searchUpdateSourceId)
             return;
 
-        try {
-            GLib.source_remove(
-                this._searchUpdateSourceId
-            );
-        } catch {}
+        GLib.source_remove(
+            this._searchUpdateSourceId
+        );
         this._searchUpdateSourceId = 0;
     }
 
@@ -908,8 +893,8 @@ export class SpotlightSearchController {
         this._resultButtons = [];
         this._selectedIndex = -1;
 
-        this._emptyLabel?.hide?.();
-        this._resultsBox?.hide?.();
+        this._emptyLabel?.hide();
+        this._resultsBox?.hide();
     }
 
     _updateResults() {
@@ -952,12 +937,7 @@ export class SpotlightSearchController {
         for (const rawGroup of groups) {
             const group = [...rawGroup];
 
-            try {
-                group.sort(
-                    (a, b) =>
-                        this._usage.compare(a, b)
-                );
-            } catch {}
+            group.sort((a, b) => this._usage.compare(a, b));
 
             for (const id of group) {
                 if (
@@ -974,16 +954,9 @@ export class SpotlightSearchController {
                 if (!app)
                     continue;
 
-                try {
-                    const appInfo =
-                        app.get_app_info?.();
-                    if (
-                        appInfo?.should_show &&
-                        !appInfo.should_show()
-                    ) {
-                        continue;
-                    }
-                } catch {}
+                const appInfo = app.get_app_info();
+                if (appInfo && !appInfo.should_show())
+                    continue;
 
                 apps.push(app);
             }
@@ -1155,23 +1128,8 @@ export class SpotlightSearchController {
             )
         );
 
-        let verticalPosition =
-            DEFAULT_VERTICAL_POSITION;
-        try {
-            verticalPosition =
-                this._settings.get_int(
-                    'spotlight-vertical-position'
-                );
-        } catch {}
-
-        verticalPosition =
-            Math.max(
-                8,
-                Math.min(
-                    55,
-                    verticalPosition
-                )
-            );
+        const verticalPosition = Math.max(8, Math.min(55,
+            this._settings.get_int('spotlight-vertical-position')));
 
         const x =
             monitor.x +
@@ -1270,20 +1228,16 @@ export class SpotlightSearchController {
             this._settings &&
             this._settingsChangedId
         ) {
-            try {
-                this._settings.disconnect(
-                    this._settingsChangedId
-                );
-            } catch {}
+            this._settings.disconnect(
+                this._settingsChangedId
+            );
         }
         this._settingsChangedId = 0;
 
         if (this._monitorsChangedId) {
-            try {
-                Main.layoutManager.disconnect(
-                    this._monitorsChangedId
-                );
-            } catch {}
+            Main.layoutManager.disconnect(
+                this._monitorsChangedId
+            );
         }
         this._monitorsChangedId = 0;
 
@@ -1291,11 +1245,9 @@ export class SpotlightSearchController {
             this._appSystem &&
             this._installedChangedId
         ) {
-            try {
-                this._appSystem.disconnect(
-                    this._installedChangedId
-                );
-            } catch {}
+            this._appSystem.disconnect(
+                this._installedChangedId
+            );
         }
         this._installedChangedId = 0;
 
@@ -1303,16 +1255,14 @@ export class SpotlightSearchController {
             this._wmKeySettings &&
             this._wmKeyChangedId
         ) {
-            try {
-                this._wmKeySettings.disconnect(
-                    this._wmKeyChangedId
-                );
-            } catch {}
+            this._wmKeySettings.disconnect(
+                this._wmKeyChangedId
+            );
         }
         this._wmKeyChangedId = 0;
 
         try {
-            this._layer?.destroy?.();
+            this._layer?.destroy();
         } catch {}
 
         this._layer = null;
