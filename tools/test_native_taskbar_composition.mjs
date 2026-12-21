@@ -263,6 +263,11 @@ function fixture({missingPanel = false, missingRight = false,
 
 test('Native CSS composes one functional bottom taskbar and restores native controls on handoff', () => {
     const f = fixture();
+    const dock = {actor: f.dockRoot, affectsStruts: true};
+    const panelChrome = {actor: f.panelBox, affectsStruts: true};
+    f.layout._trackedActors = [panelChrome, dock];
+    let updates = 0;
+    f.layout._queueUpdateRegions = () => updates++;
     const originalSignals = f.nativeSignalCount();
     f.backend.enable();
     const panel = f.backend._topPanelIslands;
@@ -278,6 +283,11 @@ test('Native CSS composes one functional bottom taskbar and restores native cont
     assert.equal(f.quick.menu._boxPointer._userArrowSide, 1);
     assert.equal(bar._appItems.size, 2);
     assert.equal(f.dockRoot.visible, false);
+    assert.equal(dock.affectsStruts, false, "hidden fixed Dock must not reserve window space");
+    assert.equal(panelChrome.affectsStruts, true);
+    const before = updates;
+    bar._hideOriginalDock();
+    assert.equal(updates, before);
     assert.equal(panel._regions[0].surface._effect, null, 'CSS composition creates no GPU effect');
     f.activity.emit('clicked');
     f.quick.container.emit('clicked');
@@ -298,11 +308,14 @@ test('Native CSS composes one functional bottom taskbar and restores native cont
     assert.equal(f.backend.ownsBottomTaskbarChrome(), false);
     assert.ok(f.date.container.get_parent() === f.center);
     assert.equal(f.dockRoot.visible, true);
+    assert.equal(dock.affectsStruts, true, "restore the fixed Dock on layout change");
+    dock.affectsStruts = false;
     f.settings.set_string('top-header-layout', 'bottom');
     assert.equal(f.backend.ownsBottomTaskbarChrome(), true);
     assert.equal(f.center.get_children().filter(child =>
         child.has_style_class_name('vliq-taskbar-center-group')).length, 1);
     f.backend.disable();
+    assert.equal(dock.affectsStruts, false, "leave auto-hide Dock unreserved");
     assert.equal(f.panelBox.y, 0);
     assert.equal(f.activity.visible, false);
     assert.ok(f.date.container.get_parent() === f.center);

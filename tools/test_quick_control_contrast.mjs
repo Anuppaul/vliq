@@ -166,13 +166,9 @@ for (const fill of ['#ffffff', '#36373b']) {
     const nativeButton = actor('StButton', 'icon-button flat', nativeSlider);
     assert.equal(computed(nativeButton, sheet)['background-color'], fill,
         'the GPU glass override cannot repaint the native CSS backend');
-    const nativeMilky = menu('dark', {native: true, milky: true});
-    const milkySlider = actor('StWidget', 'quick-slider', nativeMilky.grid);
-    const milkyButton = actor('StButton', 'icon-button flat', milkySlider, ['focus']);
-    assert.equal(computed(milkyButton, sheet)['background-color'], 'transparent',
-        'fixed-white native Milky cannot retain a dark circle behind its dark glyph');
-    assert.equal(computed(milkyButton, sheet)['box-shadow'], 'inset 0 0 0 2px -st-accent-color');
-    assert.equal(computed(actor('StIcon', '', milkyButton), sheet).color, '#32343b');
+    assert.deepEqual(computed(nativeButton, sheet), computed(nativeButton, rules(nativeTheme(fill))));
+    const glyph = actor("StIcon", "", nativeButton);
+    assert.deepEqual(computed(glyph, sheet), computed(glyph, rules(nativeTheme(fill))));
 }
 
 const sheet = rules(css);
@@ -296,8 +292,8 @@ function testBottomTaskbarContrast(css) {
             assert.equal(computed(panel, sheet)['background-color'], 'rgba(245,249,255,0.60)', name + ' Milky background');
         if (hostClasses.includes('vliq-native-taskbar-dark')) {
             const popup = actor('StBoxLayout', 'popup-menu-content quick-settings', host);
-            assert.equal(computed(popup, sheet)['background-color'], '#000000', 'Native Dark Quick Settings background stays unchanged');
-            assert.equal(computed(actor('StLabel', '', popup), sheet).color, '#F9F6F2', 'Native Dark Quick Settings text stays unchanged');
+            assert.equal(computed(popup, sheet)['background-color'], undefined, 'Shell owns the popup background');
+            assert.equal(computed(actor('StLabel', '', popup), sheet).color, undefined, 'Shell owns the popup foreground');
         }
     }
 }

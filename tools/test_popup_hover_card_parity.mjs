@@ -152,8 +152,7 @@ assert.equal(response.call(ctx, actor, 'quick-toggle',
 assert.equal(ctx._dateCardResponses.get(actor), 0,
 'shader hover response resets to neutral base without changing checked state');
 
-assert.match(css, /\.vliq-native-css \.quick-settings \.quick-toggle:checked,[\s\S]*?background-color: rgba\(127,127,127,0\.30\)/,
-    'native checked state retains neutral tile selection');
+assert.doesNotMatch(css, /\.vliq-native-css \.quick-settings \.quick-toggle:checked/);
 assert.ok(css.includes(
     '.vliq-liquid-popup-content.datemenu-popover .calendar-day.calendar-today'),
     'calendar today accent remains intact');

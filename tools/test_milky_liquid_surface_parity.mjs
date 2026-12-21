@@ -112,8 +112,8 @@ const blackRule = css.split('}').find(rule =>
     rule.includes('background-color: #000000 !important'));
 assert.ok(blackRule);
 for (const selector of ['.vliq-bottom-taskbar', '.notification-banner',
-    '.popup-menu-content', '.switcher-list', '.osd-window', '.datemenu-popover',
-    '.quick-settings', '.dash-background'])
+    '.switcher-list', '.osd-window',
+    '.dash-background'])
     assert.ok(blackRule.includes(selector), selector);
 
 console.log('Milky parity: notifications, popup/app menus, dialogs, previews, Spotlight, Dock, OSD and overview; headers black, all other Liquid surfaces white PASS.');

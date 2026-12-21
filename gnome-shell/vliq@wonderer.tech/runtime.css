@@ -1844,13 +1844,7 @@
 .vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:focus,
 .vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:active,
 .vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:checked,
-.vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:insensitive,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:hover,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:focus,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:active,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:checked,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:insensitive {
+.vliq-liquid-popup-content.quick-settings .quick-slider .icon-button:insensitive {
     background-color: transparent !important;
     background-image: none !important;
     border-color: transparent !important;
@@ -1895,8 +1889,6 @@
 .vliq-liquid-popup-content.quick-settings .quick-settings-system-item .icon-button:focus,
 .vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle:focus,
 .vliq-liquid-popup-content.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:focus,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .icon-button:focus,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .slider-bin:focus,
 .vliq-liquid-quick-menu-root .quick-toggle-menu .popup-menu-item:focus {
     box-shadow: inset 0 0 0 2px -st-accent-color !important;
 }
@@ -2030,9 +2022,7 @@
     color: #32343b !important;
 }
 .vliq-global-milky .popup-menu-content.quick-settings StLabel,
-.vliq-global-milky .popup-menu-content.datemenu-popover StLabel,
-.vliq-native-css.vliq-native-css-dark.vliq-global-milky .popup-menu-content.quick-settings StLabel,
-.vliq-native-css.vliq-native-css-dark.vliq-global-milky .popup-menu-content.datemenu-popover StLabel {
+.vliq-global-milky .popup-menu-content.datemenu-popover StLabel {
     color: #32343b !important;
 }
 
@@ -2067,9 +2057,7 @@
 .vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu StLabel,
 .vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu StIcon,
 .vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .popup-menu-item,
-.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .popup-inactive-menu-item,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu StLabel,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu StIcon {
+.vliq-global-milky .vliq-liquid-quick-menu-root .quick-toggle-menu .popup-inactive-menu-item {
     color: #32343b !important;
 }
 
@@ -2310,19 +2298,11 @@
     border: 0 !important;
     border-radius: 0 !important;
 }
-.vliq-native-css.vliq-native-css-dark .popup-menu-content StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-settings StLabel,
-.vliq-native-css.vliq-native-css-dark .datemenu-popover StLabel,
 .vliq-native-css.vliq-native-css-dark .modal-dialog StLabel {
     color: #F9F6F2 !important;
 }
 /* Checked native tiles use GNOME's accent background, so their labels
  * and icons need the paired foreground in Light, Dark and Milky. */
-.vliq-native-css .popup-menu-content.quick-settings .quick-toggle:checked StLabel,
-.vliq-native-css .popup-menu-content.quick-settings .quick-toggle:checked StIcon,
-.vliq-native-css .popup-menu-content.quick-settings .quick-toggle-menu-button:checked StIcon {
-    color: -st-accent-fg-color !important;
-}
 
 /* The native GNOME panel's existing indicators are always click targets.
  * In Bottom mode the taskbar is already the one full-width panel owner. */
@@ -2351,12 +2331,6 @@
 .vliq-global-milky #panel.vliq-bottom-taskbar .clock {
     color: #32343b !important;
 }
-.vliq-native-css .datemenu-popover .calendar .calendar-day.calendar-today,
-.vliq-native-css.vliq-global-milky .datemenu-popover .calendar .calendar-day.calendar-today {
-    background-color: -st-accent-color !important;
-    color: #ffffff !important;
-    border-radius: 999px !important;
-}
 
 /* Clock palette is material-based, never accent- or wallpaper-derived.
  * Also applies when the native CSS backend owns the taskbar. */
@@ -2376,64 +2350,7 @@
     color: #32343b !important;
 }
 
-/* Single Quick Settings foreground: no desktop accent in text or sliders. */
-.vliq-native-css .quick-settings,
-.vliq-native-css .quick-settings StLabel,
-.vliq-native-css .quick-settings StIcon,
-.vliq-native-css .quick-settings .quick-toggle-title,
-.vliq-native-css .quick-settings .quick-toggle-subtitle,
-.vliq-native-css .quick-settings .device-subtitle,
-.vliq-native-css .quick-settings .popup-menu-item,
-.vliq-native-css .quick-settings .popup-menu-icon,
-.vliq-native-css .quick-settings .popup-menu-ornament,
-.vliq-native-css .quick-settings .header .title,
-.vliq-native-css .quick-settings .header .subtitle,
-.vliq-native-css .quick-settings .quick-toggle:checked StLabel,
-.vliq-native-css .quick-settings .quick-toggle:checked StIcon,
-.vliq-native-css .quick-settings .quick-toggle-menu-button:checked StIcon,
-.vliq-native-css .quick-settings .vliq-quick-card-text-light StLabel,
-.vliq-native-css .quick-settings .vliq-quick-card-text-light StIcon,
-.vliq-native-css .quick-settings .vliq-quick-card-text-dark StLabel,
-.vliq-native-css .quick-settings .vliq-quick-card-text-dark StIcon,
-.vliq-native-css .quick-settings .vliq-quick-active StLabel,
-.vliq-native-css .quick-settings .vliq-quick-active .quick-toggle-title,
-.vliq-native-css .quick-settings .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-native-css .quick-settings .quick-toggle-menu .vliq-quick-active StIcon,
-.vliq-native-css .quick-toggle-menu,
-.vliq-native-css .quick-toggle-menu StLabel,
-.vliq-native-css .quick-toggle-menu StIcon,
-.vliq-native-css .quick-toggle-menu .quick-toggle-title,
-.vliq-native-css .quick-toggle-menu .quick-toggle-subtitle,
-.vliq-native-css .quick-toggle-menu .device-subtitle,
-.vliq-native-css .quick-toggle-menu .popup-menu-item,
-.vliq-native-css .quick-toggle-menu .popup-menu-icon,
-.vliq-native-css .quick-toggle-menu .popup-menu-ornament,
-.vliq-native-css .quick-toggle-menu .header .title,
-.vliq-native-css .quick-toggle-menu .header .subtitle,
-.vliq-native-css .quick-toggle-menu .quick-toggle:checked StLabel,
-.vliq-native-css .quick-toggle-menu .quick-toggle:checked StIcon,
-.vliq-native-css .quick-toggle-menu .quick-toggle-menu-button:checked StIcon,
-.vliq-native-css .quick-toggle-menu .vliq-quick-card-text-light StLabel,
-.vliq-native-css .quick-toggle-menu .vliq-quick-card-text-light StIcon,
-.vliq-native-css .quick-toggle-menu .vliq-quick-card-text-dark StLabel,
-.vliq-native-css .quick-toggle-menu .vliq-quick-card-text-dark StIcon,
-.vliq-native-css .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-native-css .quick-toggle-menu .vliq-quick-active .quick-toggle-title,
-.vliq-native-css .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-native-css .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StIcon {
-    color: #32343b !important;
-}
-.vliq-native-css .quick-settings .slider,
-.vliq-native-css .quick-settings .quick-slider .slider,
-.vliq-native-css .quick-toggle-menu .slider,
-.vliq-native-css .quick-toggle-menu .quick-slider .slider {
-    color: #32343b !important;
-    -barlevel-active-background-color: #32343b !important;
-    -barlevel-background-color: rgba(50,52,59,0.20) !important;
-    -barlevel-overdrive-color: #32343b !important;
-    -barlevel-active-border-color: #32343b !important;
-    -slider-handle-border-color: #32343b !important;
-}
+/* Native CSS leaves popup colors and control states to the Shell theme. */
 .vliq-quick-foreground-light,
 .vliq-quick-foreground-light StLabel,
 .vliq-quick-foreground-light StIcon,
@@ -2455,59 +2372,11 @@
 .vliq-quick-foreground-light .vliq-quick-active StLabel,
 .vliq-quick-foreground-light .vliq-quick-active .quick-toggle-title,
 .vliq-quick-foreground-light .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-quick-foreground-light .quick-toggle-menu .vliq-quick-active StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-settings,
-.vliq-native-css.vliq-native-css-dark .quick-settings StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-settings StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle-title,
-.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle-subtitle,
-.vliq-native-css.vliq-native-css-dark .quick-settings .device-subtitle,
-.vliq-native-css.vliq-native-css-dark .quick-settings .popup-menu-item,
-.vliq-native-css.vliq-native-css-dark .quick-settings .popup-menu-icon,
-.vliq-native-css.vliq-native-css-dark .quick-settings .popup-menu-ornament,
-.vliq-native-css.vliq-native-css-dark .quick-settings .header .title,
-.vliq-native-css.vliq-native-css-dark .quick-settings .header .subtitle,
-.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle:checked StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle:checked StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle-menu-button:checked StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-card-text-light StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-card-text-light StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-card-text-dark StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-card-text-dark StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-active StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-settings .vliq-quick-active .quick-toggle-title,
-.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-settings .quick-toggle-menu .vliq-quick-active StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle-title,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle-subtitle,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .device-subtitle,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .popup-menu-item,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .popup-menu-icon,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .popup-menu-ornament,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .header .title,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .header .subtitle,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle:checked StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle:checked StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle-menu-button:checked StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-card-text-light StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-card-text-light StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-card-text-dark StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-card-text-dark StIcon,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .vliq-quick-active .quick-toggle-title,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StIcon {
+.vliq-quick-foreground-light .quick-toggle-menu .vliq-quick-active StIcon {
     color: #F9F6F2 !important;
 }
 .vliq-quick-foreground-light .slider,
-.vliq-quick-foreground-light .quick-slider .slider,
-.vliq-native-css.vliq-native-css-dark .quick-settings .slider,
-.vliq-native-css.vliq-native-css-dark .quick-settings .quick-slider .slider,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .slider,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu .quick-slider .slider {
+.vliq-quick-foreground-light .quick-slider .slider {
     color: #F9F6F2 !important;
     -barlevel-active-background-color: #F9F6F2 !important;
     -barlevel-background-color: rgba(249,246,242,0.22) !important;
@@ -2558,61 +2427,13 @@
 .vliq-global-milky .vliq-quick-foreground-dark .vliq-quick-active StLabel,
 .vliq-global-milky .vliq-quick-foreground-dark .vliq-quick-active .quick-toggle-title,
 .vliq-global-milky .vliq-quick-foreground-dark .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-global-milky .vliq-quick-foreground-dark .quick-toggle-menu .vliq-quick-active StIcon,
-.vliq-native-css.vliq-global-milky .quick-settings,
-.vliq-native-css.vliq-global-milky .quick-settings StLabel,
-.vliq-native-css.vliq-global-milky .quick-settings StIcon,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle-title,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle-subtitle,
-.vliq-native-css.vliq-global-milky .quick-settings .device-subtitle,
-.vliq-native-css.vliq-global-milky .quick-settings .popup-menu-item,
-.vliq-native-css.vliq-global-milky .quick-settings .popup-menu-icon,
-.vliq-native-css.vliq-global-milky .quick-settings .popup-menu-ornament,
-.vliq-native-css.vliq-global-milky .quick-settings .header .title,
-.vliq-native-css.vliq-global-milky .quick-settings .header .subtitle,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle:checked StLabel,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle:checked StIcon,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle-menu-button:checked StIcon,
-.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-card-text-light StLabel,
-.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-card-text-light StIcon,
-.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-card-text-dark StLabel,
-.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-card-text-dark StIcon,
-.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-active StLabel,
-.vliq-native-css.vliq-global-milky .quick-settings .vliq-quick-active .quick-toggle-title,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-toggle-menu .vliq-quick-active StIcon,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu StLabel,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu StIcon,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle-title,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle-subtitle,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .device-subtitle,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .popup-menu-item,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .popup-menu-icon,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .popup-menu-ornament,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .header .title,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .header .subtitle,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle:checked StLabel,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle:checked StIcon,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle-menu-button:checked StIcon,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-card-text-light StLabel,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-card-text-light StIcon,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-card-text-dark StLabel,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-card-text-dark StIcon,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .vliq-quick-active .quick-toggle-title,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StLabel,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-toggle-menu .vliq-quick-active StIcon {
+.vliq-global-milky .vliq-quick-foreground-dark .quick-toggle-menu .vliq-quick-active StIcon {
     color: #32343b !important;
 }
 .vliq-quick-foreground-dark .slider,
 .vliq-quick-foreground-dark .quick-slider .slider,
 .vliq-global-milky .vliq-quick-foreground-dark .slider,
-.vliq-global-milky .vliq-quick-foreground-dark .quick-slider .slider,
-.vliq-native-css.vliq-global-milky .quick-settings .slider,
-.vliq-native-css.vliq-global-milky .quick-settings .quick-slider .slider,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .slider,
-.vliq-native-css.vliq-global-milky .quick-toggle-menu .quick-slider .slider {
+.vliq-global-milky .vliq-quick-foreground-dark .quick-slider .slider {
     color: #32343b !important;
     -barlevel-active-background-color: #32343b !important;
     -barlevel-background-color: rgba(50,52,59,0.20) !important;
@@ -2660,13 +2481,6 @@
     -barlevel-overdrive-color: #32343b !important;
     -barlevel-active-border-color: #32343b !important;
     -slider-handle-border-color: #32343b !important;
-}
-
-/* Native checked tiles retain an unmistakable neutral selected state. */
-.vliq-native-css .quick-settings .quick-toggle:checked,
-.vliq-native-css .quick-settings .quick-toggle-has-menu:checked,
-.vliq-native-css .quick-settings .quick-toggle-menu-button:checked {
-    background-color: rgba(127,127,127,0.30) !important;
 }
 
 /* Native panel Quick Settings indicators: one ink polarity for the cluster.
@@ -3035,12 +2849,6 @@
 /* Native CSS uses Ubuntu black regardless of the saved GPU material. */
 .vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-full-header,
 .vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar,
-.vliq-native-css.vliq-native-css-dark .popup-menu-content,
-.vliq-native-css.vliq-native-css-dark .quick-settings,
-.vliq-native-css.vliq-native-css-dark .datemenu-popover,
-.vliq-native-css.vliq-native-css-dark .popup-menu-content.quick-settings,
-.vliq-native-css.vliq-native-css-dark .popup-menu-content.datemenu-popover,
-.vliq-native-css.vliq-native-css-dark .quick-toggle-menu,
 .vliq-native-css.vliq-native-css-dark .notification-banner,
 .vliq-native-css.vliq-native-css-dark .osd-window,
 .vliq-native-css.vliq-native-css-dark .switcher-list,
