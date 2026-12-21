@@ -60,7 +60,6 @@ def apply(payload, root):
                 "")
     s = replace_once(s, "        if (globalThis[RUNTIME_SINGLETON_KEY] === this)\n            delete globalThis[RUNTIME_SINGLETON_KEY];\n",
                 "")
-    s = replace_once(s, "import Gio from 'gi://Gio';\n", "")
     write(name, s)
 
     # Own a dedicated Spotlight shortcut without replacing GNOME input
