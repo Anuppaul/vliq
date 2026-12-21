@@ -26,7 +26,7 @@ export class BottomTaskbar {
     constructor({panel = Main.panel, layout = Main.layoutManager,
         display = global.display, appSystem = Shell.AppSystem.get_default(),
         shellSettings = null, getDockEntries = null,
-        onLauncherClick = null, onLauncherHover = null}) {
+        settings = null}) {
         this._panel = panel;
         this._layout = layout;
         this._display = display;
@@ -34,8 +34,7 @@ export class BottomTaskbar {
         this._shellSettings = shellSettings;
         this._ownsShellSettings = !shellSettings;
         this._getDockEntries = getDockEntries;
-        this._onLauncherClick = onLauncherClick;
-        this._onLauncherHover = onLauncherHover;
+        this._settings = settings;
         this._enabled = false;
         this._start = null;
         this._appStrip = null;
@@ -94,9 +93,8 @@ export class BottomTaskbar {
             // determine the panel's real chrome/strut location. During a
             // relayout the local position may already be updated while the
             // painted actor is still at the previous location.
-            const [x, y] = box.get_transformed_position?.() ??
-                box.get_position?.() ?? [box.x, box.y];
-            const [, drawnHeight] = box.get_transformed_size?.() ?? [];
+            const [x, y] = box.get_transformed_position();
+            const [, drawnHeight] = box.get_transformed_size() ?? [];
             const height = Number.isFinite(drawnHeight) && drawnHeight > 1
                 ? drawnHeight : (box.height > 1
                     ? box.height : (this._panel?.height || 36));
@@ -107,16 +105,6 @@ export class BottomTaskbar {
         } catch {
             return false;
         }
-    }
-
-    setLauncherCallback(callback) {
-        this._onLauncherClick = typeof callback === 'function'
-            ? callback : null;
-    }
-
-    setLauncherHoverCallback(callback) {
-        this._onLauncherHover = typeof callback === 'function'
-            ? callback : null;
     }
 
     _hookNativePanelRelayout() {
@@ -230,9 +218,9 @@ export class BottomTaskbar {
             if (this._activity) {
                 try {
                     if (this._activityWasVisible)
-                        this._activity.show?.();
+                        this._activity.show();
                     else
-                        this._activity.hide?.();
+                        this._activity.hide();
                 } catch {}
             }
             safeDisconnect(this._activity, this._activityDestroyId);
@@ -248,7 +236,7 @@ export class BottomTaskbar {
                     }
                 });
             }
-            activity?.show?.();
+            activity?.show();
             changed = true;
         }
 
@@ -257,7 +245,7 @@ export class BottomTaskbar {
             ? null : currentDate;
         if (date !== this._date && this._date) {
             try {
-                if (this._date.get_parent?.() === panel._rightBox)
+                if (this._date.get_parent() === panel._rightBox)
                     this._moveNativeDate(this._date, this._dateParent,
                         this._dateIndex);
             } catch {}
@@ -271,18 +259,14 @@ export class BottomTaskbar {
 
         // Only move GNOME's current Date Menu from its native center box.
         // The same check repairs a session update that moved it back.
-        const original = date?.get_parent?.();
+        const original = date?.get_parent();
         if (date && original === panel._centerBox) {
             const index = date === this._date ? this._dateIndex :
                 Math.max(0, original.get_children().indexOf(date));
             if (this._moveNativeDate(date, panel._rightBox)) {
                 if (date !== this._date) {
-                    const pointer = panel.statusArea.dateMenu?.menu?._boxPointer;
                     this._dateDestroyId = date.connect('destroy', () => {
                         this._destroyedNativeControls.add(date);
-                        // PanelMenu destroys its popup before its container.
-                        // Never restore an arrow on that disposed popup.
-                        this._menuSides.delete(pointer);
                         if (this._date === date) {
                             this._date = null;
                             this._dateDestroyId = 0;
@@ -326,7 +310,7 @@ export class BottomTaskbar {
                     );
                 }
             }
-            this._originalPanelPosition = box.get_position?.() ?? [
+            this._originalPanelPosition = box.get_position() ?? [
                 box.x ?? 0, box.y ?? 0,
             ];
             this._originalCenterTranslation =
@@ -370,27 +354,14 @@ export class BottomTaskbar {
                     child: icon,
                 });
                 this._start.connect('clicked', () => {
-                    if (this._onLauncherClick)
-                        this._onLauncherClick();
-                    else
-                        Main.overview?.showApps?.();
-                });
-                // The standalone VLIQ Orb is deliberately hidden when the
-                // bottom taskbar owns GNOME chrome. Forward native Start
-                // hover to the same Orb radial launcher instead of leaving
-                // that feature inaccessible in Windows-style layout.
-                this._start.connect('notify::hover', () => {
-                    this._onLauncherHover?.(
-                        this._start,
-                        this._start.get_hover?.() ?? this._start.hover === true
-                    );
+                    Main.overview.showApps();
                 });
                 (this._centerGroup ?? panel._centerBox)
                     .insert_child_at_index(this._start, 0);
             } catch (error) {
                 console.warn('[VLIQ][Taskbar] launcher unavailable: ' +
                     error);
-                try { this._start?.destroy?.(); } catch {}
+                try { this._start?.destroy(); } catch {}
                 this._start = null;
             }
 
@@ -399,7 +370,7 @@ export class BottomTaskbar {
                 // They are independent of the pinned/running app strip and
                 // do not add a second compositor-time paint loop.
                 this._previewManager = new BottomTaskbarPreview({
-                    layout: this._layout,
+                    layout: this._layout, settings: this._settings,
                 });
                 this._appStrip = new St.BoxLayout({
                     style_class: 'vliq-taskbar-apps',
@@ -415,7 +386,7 @@ export class BottomTaskbar {
             } catch (error) {
                 console.warn('[VLIQ][Taskbar] app strip unavailable: ' +
                     error);
-                try { this._appStrip?.destroy?.(); } catch {}
+                try { this._appStrip?.destroy(); } catch {}
                 this._appStrip = null;
             }
 
@@ -536,7 +507,7 @@ export class BottomTaskbar {
         const y = monitor.y + monitor.height - h;
         if (![x, y, h].every(Number.isFinite))
             return;
-        const [currentX, currentY] = box.get_position?.() ?? [box.x, box.y];
+        const [currentX, currentY] = box.get_position() ?? [box.x, box.y];
         if (Math.abs(currentX - x) > 0.1 ||
             Math.abs(currentY - y) > 0.1) {
             try {
@@ -572,7 +543,7 @@ export class BottomTaskbar {
             // monitor.width. When Ubuntu Dock reserves left-hand work
             // area, that moves Start/apps away from the actual monitor
             // midpoint. Cancel only THAT known native offset.
-            const area = this._layout?.getWorkAreaForMonitor?.(
+            const area = this._layout?.getWorkAreaForMonitor(
                 monitor.index);
             if (area && Number.isFinite(area.x) &&
                 Number.isFinite(area.width) &&
@@ -601,11 +572,18 @@ export class BottomTaskbar {
             if (this._destroyedNativeControls.has(indicator?.container))
                 continue;
             const pointer = indicator?.menu?._boxPointer;
-            if (!pointer?.updateArrowSide)
+            if (!pointer || this._destroyedNativeControls.has(pointer) ||
+                !pointer.updateArrowSide || !pointer.connect)
                 continue;
-            if (!this._menuSides.has(pointer))
-                this._menuSides.set(pointer,
-                    pointer._userArrowSide ?? St.Side.TOP);
+            if (!this._menuSides.has(pointer)) {
+                // Panel indicators can replace their popup before leaving statusArea.
+                const side = pointer._userArrowSide ?? St.Side.TOP;
+                const destroyId = pointer.connect('destroy', () => {
+                    this._destroyedNativeControls.add(pointer);
+                    this._menuSides.delete(pointer);
+                });
+                this._menuSides.set(pointer, {side, destroyId});
+            }
             if (pointer._userArrowSide !== St.Side.BOTTOM) {
                 try { pointer.updateArrowSide(St.Side.BOTTOM); }
                 catch (error) {
@@ -736,7 +714,7 @@ export class BottomTaskbar {
             } catch {}
         }
         try {
-            for (const source of tray.getSources?.() ?? [])
+            for (const source of tray.getSources() ?? [])
                 this._watchNotificationSource(source);
         } catch {}
         this._refreshNotificationBadges();
@@ -774,7 +752,7 @@ export class BottomTaskbar {
             const count = counts.get(this._notificationAppId(item.app)) ?? 0;
             if (!count) {
                 if (badge.visible)
-                    badge.hide?.();
+                    badge.hide();
                 continue;
             }
             const label = count > 99 ? '99+' : String(count);
@@ -793,12 +771,9 @@ export class BottomTaskbar {
             if (badge.translation_y !== -offset)
                 badge.translation_y = -offset;
             if (badge.text !== label)
-                badge.set_text?.(label);
-            // The simple field assignment is also supported by St.Label.
-            if (badge.text !== label)
                 badge.text = label;
             if (!badge.visible)
-                badge.show?.();
+                badge.show();
         }
     }
 
@@ -819,9 +794,9 @@ export class BottomTaskbar {
         if (host?.has_style_class_name?.('vliq-native-css'))
             return host.has_style_class_name('vliq-native-css-dark')
                 ? '#F9F6F2' : '#32343b';
-        if (panel?.has_style_class_name?.('vliq-system-dark-taskbar'))
+        if (panel?.has_style_class_name('vliq-system-dark-taskbar'))
             return '#F9F6F2';
-        if (panel?.has_style_class_name?.('vliq-status-ink-dark'))
+        if (panel?.has_style_class_name('vliq-status-ink-dark'))
             return '#32343b';
         return '#F9F6F2';
     }
@@ -848,22 +823,16 @@ export class BottomTaskbar {
     _refreshApps() {
         if (!this._enabled || !this._appStrip)
             return;
-        let favoriteIds = [];
-        try {
-            favoriteIds = this._shellSettings?.get_strv('favorite-apps') ?? [];
-        } catch {}
-        let running = [];
-        try { running = this._appSystem?.get_running?.() ?? []; } catch {}
+        const favoriteIds = this._shellSettings?.get_strv('favorite-apps') ?? [];
+        const running = this._appSystem?.get_running() ?? [];
         // GNOME centers panelCenter using its NATURAL width. Measure the
         // real right side including the relocated Date/Quick Settings, not
         // a guessed 320px budget which caused icon/tray overlap.
         const monitorWidth = this._layout?.primaryMonitor?.width ?? 1280;
         const naturalWidth = actor => {
-            try {
-                const [, natural] = actor?.get_preferred_width?.(-1) ?? [];
-                if (Number.isFinite(natural) && natural >= 0)
-                    return natural;
-            } catch {}
+            const [, natural] = actor?.get_preferred_width(-1) ?? [];
+            if (Number.isFinite(natural) && natural >= 0)
+                return natural;
             return Math.max(0, actor?.width ?? 0);
         };
         const sideWidth = Math.max(
@@ -880,7 +849,7 @@ export class BottomTaskbar {
         const add = app => {
             if (!app || ordered.length >= maxApps)
                 return;
-            const id = app.get_id?.();
+            const id = app.get_id();
             if (!id || seen.has(id))
                 return;
             seen.add(id);
@@ -890,14 +859,14 @@ export class BottomTaskbar {
         // the user has more favorites than the available icon slots.
         const favoriteSet = new Set(favoriteIds);
         const unpinnedRunning = running.filter(app =>
-            app?.get_id?.() && !favoriteSet.has(app.get_id()));
+            app?.get_id() && !favoriteSet.has(app.get_id()));
         const reserved = Math.min(3, unpinnedRunning.length,
             Math.max(0, maxApps - 2));
         const favoriteBudget = maxApps - reserved;
         for (const id of favoriteIds) {
             if (ordered.length >= favoriteBudget)
                 break;
-            try { add(this._appSystem?.lookup_app?.(id)); } catch {}
+            add(this._appSystem?.lookup_app(id));
         }
         for (const app of running)
             add(app);
@@ -929,7 +898,7 @@ export class BottomTaskbar {
                     vertical: true,
                     x_align: Clutter.ActorAlign.CENTER,
                 });
-                const icon = app.create_icon_texture?.(APP_ICON_SIZE) ??
+                const icon = app.create_icon_texture(APP_ICON_SIZE) ??
                     new St.Icon({icon_name: 'application-x-executable-symbolic',
                         icon_size: APP_ICON_SIZE});
                 // Overlay the native unread/task-completion count ON the
@@ -969,7 +938,7 @@ export class BottomTaskbar {
                 content.add_child(dot);
                 const button = new St.Button({
                     style_class: 'vliq-taskbar-app-button',
-                    accessible_name: app.get_name?.() ?? id,
+                    accessible_name: app.get_name() ?? id,
                     child: content,
                     can_focus: true,
                     reactive: true,
@@ -984,7 +953,7 @@ export class BottomTaskbar {
                 });
                 button.connect('notify::hover', () =>
                     this._previewManager?.onButtonHover(item,
-                        button.get_hover?.() ?? button.hover ?? false));
+                        button.get_hover() ?? button.hover ?? false));
                 this._appItems.set(id, item);
                 this._appStrip.insert_child_at_index(button, index);
             } else {
@@ -992,14 +961,11 @@ export class BottomTaskbar {
                 // Reorder existing actors in-place, without reparenting or
                 // destroying them; GNOME 50 exposes set_child_at_index().
                 if (orderChanged &&
-                    this._appStrip.get_children?.()[index] !== item.button)
+                    this._appStrip.get_children()[index] !== item.button)
                     this._appStrip.set_child_at_index(item.button, index);
             }
 
-            let runningApp = false;
-            try {
-                runningApp = (app.get_windows?.()?.length ?? 0) > 0;
-            } catch {}
+            const runningApp = app.get_windows().length > 0;
             const opacity = runningApp ? 255 : 0;
             if (item.dot.opacity !== opacity)
                 item.dot.opacity = opacity;
@@ -1014,17 +980,17 @@ export class BottomTaskbar {
         if (!app)
             return;
         try {
-            const windows = (app.get_windows?.() ?? []).filter(window =>
+            const windows = (app.get_windows() ?? []).filter(window =>
                 window && typeof window === 'object' &&
                 (typeof window.activate === 'function' ||
                  typeof Main.activateWindow === 'function')
             );
             if (windows.length) {
                 const focused = windows.find(window =>
-                    window.has_focus?.() === true);
+                    window.has_focus() === true);
                 const latest = windows.slice().sort((a, b) =>
-                    (b.get_user_time?.() ?? 0) -
-                    (a.get_user_time?.() ?? 0)
+                    (b.get_user_time() ?? 0) -
+                    (a.get_user_time() ?? 0)
                 )[0];
                 const window = focused ?? latest;
                 // Windows 11 behavior: second click minimizes a focused
@@ -1034,18 +1000,18 @@ export class BottomTaskbar {
                     return;
                 }
                 if (window.minimized)
-                    window.unminimize?.();
+                    window.unminimize();
                 if (typeof Main.activateWindow === 'function') {
                     Main.activateWindow(window);
                     return;
                 }
                 if (typeof app.activate_window === 'function') {
                     app.activate_window(window,
-                        global.get_current_time?.() ?? 0);
+                        global.get_current_time() ?? 0);
                     return;
                 }
                 if (typeof window.activate === 'function') {
-                    window.activate(global.get_current_time?.() ?? 0);
+                    window.activate(global.get_current_time() ?? 0);
                     return;
                 }
             }
@@ -1054,10 +1020,10 @@ export class BottomTaskbar {
                 return;
             }
             console.warn('[VLIQ][Taskbar] no launch method for ' +
-                (app.get_id?.() ?? 'unknown app'));
+                (app.get_id() ?? 'unknown app'));
         } catch (error) {
             console.warn('[VLIQ][Taskbar] application click: ' + error);
-            try { app.activate?.(); } catch (fallbackError) {
+            try { app.activate(); } catch (fallbackError) {
                 console.warn('[VLIQ][Taskbar] launch fallback: ' +
                     fallbackError);
             }
@@ -1073,11 +1039,11 @@ export class BottomTaskbar {
         // called from before-update, and repeatedly climbing GNOME's actor
         // hierarchy/performing descendant checks every frame is unnecessary.
         // Invalidate if the container or top-level chrome parent changes.
-        const directParent = container.get_parent?.() ?? null;
+        const directParent = container.get_parent() ?? null;
         const cached = this._dockRootCache.get(container);
         if (cached &&
             cached.parent === directParent &&
-            cached.root.get_parent?.() === host &&
+            cached.root.get_parent() === host &&
             cached.root.contains(container))
             return cached.root;
         this._dockRootCache.delete(container);
@@ -1088,17 +1054,17 @@ export class BottomTaskbar {
         // the VLIQ Start/app buttons (and can intercept their hover input).
         let root = container;
         let depth = 0;
-        while (root && root.get_parent?.() !== host && depth++ < 12)
-            root = root.get_parent?.() ?? null;
+        while (root && root.get_parent() !== host && depth++ < 12)
+            root = root.get_parent() ?? null;
 
         // A temporary Shell/Overview parent can contain windows as well as
         // the Dock. Only Dash-to-Dock's own chrome actor can be concealed.
-        if (root?.get_name?.() !== 'dashtodockContainer' ||
-            root.get_parent?.() !== host)
+        if (root?.get_name() !== 'dashtodockContainer' ||
+            root.get_parent() !== host)
             return null;
         const panelBox = this._layout?.panelBox;
         if (root === panelBox || root === this._panel ||
-            root.contains?.(panelBox) || root.contains?.(this._panel))
+            root.contains(panelBox) || root.contains(this._panel))
             return null;
         this._dockRootCache.set(container, {
             parent: directParent,
@@ -1138,7 +1104,7 @@ export class BottomTaskbar {
                 const ids = [];
                 for (const signal of ['notify::visible', 'notify::opacity', 'notify::reactive']) {
                     try {
-                        const id = actor.connect?.(signal, () => {
+                        const id = actor.connect(signal, () => {
                             if (this._enabled &&
                                 (actor.visible !== false ||
                                  actor.opacity !== 0 || actor.reactive !== false))
@@ -1152,7 +1118,7 @@ export class BottomTaskbar {
                 // monitors or extensions change. Do not retain disposed
                 // actors in these otherwise long-lived tracking Maps.
                 try {
-                    const id = actor.connect?.('destroy', () => {
+                    const id = actor.connect('destroy', () => {
                         this._dockPaint.delete(actor);
                         this._dockVisibilityWatchers.delete(actor);
                         this._dockConcealingActors.delete(actor);
@@ -1163,7 +1129,7 @@ export class BottomTaskbar {
                 this._dockVisibilityWatchers.set(actor, ids);
             }
             if (actor.visible !== false)
-                actor.hide?.();
+                actor.hide();
             if (actor.opacity !== 0)
                 actor.opacity = 0;
             if (actor.reactive !== false)
@@ -1202,7 +1168,7 @@ export class BottomTaskbar {
                     this._concealDockActor(glass);
 
                 // Panel Mode glass has a separate stage-level surface.
-                entry?.panelLiquidSurface?.hide?.();
+                entry?.panelLiquidSurface?.hide();
             } catch (error) {
                 if (!this._dockWarning) {
                     this._dockWarning = true;
@@ -1218,32 +1184,35 @@ export class BottomTaskbar {
         try { this._cleanupNotificationBadges(); } catch {}
         this._unhookNativePanelRelayout();
         if (this._stageId) {
-            try { global.stage.disconnect(this._stageId); } catch {}
+            global.stage.disconnect(this._stageId);
             this._stageId = 0;
         }
         for (const {actor, id} of this._signals)
             safeDisconnect(actor, id);
         this._signals = [];
-        for (const [pointer, side] of this._menuSides) {
+        for (const [pointer, {side, destroyId}] of this._menuSides) {
+            pointer.disconnect(destroyId);
             try {
                 if (pointer._userArrowSide === St.Side.BOTTOM)
-                    pointer.updateArrowSide?.(side);
-            } catch {}
+                    pointer.updateArrowSide(side);
+            } catch (error) {
+                console.warn('[VLIQ][Taskbar] popup arrow restore: ' + error);
+            }
         }
         this._menuSides.clear();
 
-        try { this._previewManager?.destroy?.(); } catch {}
+        try { this._previewManager?.destroy(); } catch {}
         this._previewManager = null;
-        try { this._start?.destroy?.(); } catch {}
-        try { this._appStrip?.destroy?.(); } catch {}
+        try { this._start?.destroy(); } catch {}
+        try { this._appStrip?.destroy(); } catch {}
         this._appItems.clear();
         this._runningDotInk = null;
-        try { this._centerGroup?.destroy?.(); } catch {}
+        try { this._centerGroup?.destroy(); } catch {}
         this._start = null;
         this._appStrip = null;
         this._centerGroup = null;
         try {
-            if (this._date && this._date.get_parent?.() === this._panel?._rightBox)
+            if (this._date && this._date.get_parent() === this._panel?._rightBox)
                 this._moveNativeDate(this._date, this._panel?._centerBox ?? this._dateParent,
                     this._dateIndex);
         } catch {}
@@ -1255,9 +1224,9 @@ export class BottomTaskbar {
         if (this._activity) {
             // Restore original GNOME visibility when leaving Bottom mode.
             if (this._activityWasVisible)
-                this._activity.show?.();
+                this._activity.show();
             else
-                this._activity.hide?.();
+                this._activity.hide();
         }
         safeDisconnect(this._activity, this._activityDestroyId);
         this._activityDestroyId = 0;
@@ -1278,7 +1247,7 @@ export class BottomTaskbar {
                 if (actor.reactive === false)
                     actor.reactive = old.reactive;
                 if (old.visible !== false && actor.visible === false)
-                    actor.show?.();
+                    actor.show();
             } catch {}
         }
         this._dockPaint.clear();

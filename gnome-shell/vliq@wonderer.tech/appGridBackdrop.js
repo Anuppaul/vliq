@@ -129,7 +129,7 @@ export class AppGridBackdropManager {
         );
         layer.hide();
 
-        overview.insert_child_at_index?.(layer, 0);
+        overview.insert_child_at_index(layer, 0);
         this._layer = layer;
         this._rebuildBackgrounds();
     }
@@ -143,7 +143,7 @@ export class AppGridBackdropManager {
         this._backgroundManagers = [];
 
         try {
-            this._layer?.destroy_all_children?.();
+            this._layer?.destroy_all_children();
         } catch {}
 
         // Monitor rebuild replaces the BlurEffect objects; initialize the
@@ -192,13 +192,10 @@ export class AppGridBackdropManager {
     _updateBlur(radius = this._currentBlurRadius) {
         this._currentBlurRadius = radius;
 
-        let scale = 1;
-        try {
-            scale =
-                St.ThemeContext
-                    .get_for_stage(global.stage)
-                    .scale_factor ?? 1;
-        } catch {}
+        const scale =
+            St.ThemeContext
+                .get_for_stage(global.stage)
+                .scale_factor ?? 1;
 
         // Appearance refresh and lifecycle signals may request identical
         // blur properties repeatedly. Avoid unnecessary effect invalidation.
@@ -210,12 +207,12 @@ export class AppGridBackdropManager {
         }
 
         const widgets =
-            this._layer?.get_children?.() ?? [];
+            this._layer?.get_children() ?? [];
         let allApplied = widgets.length > 0;
 
         for (const widget of widgets) {
             const effect =
-                widget.get_effect?.(
+                widget.get_effect(
                     'vliq-overview-native-blur'
                 );
             if (!effect) {
@@ -262,31 +259,18 @@ export class AppGridBackdropManager {
 
             if (
                 !searchResults &&
-                actor.get_name?.() === SEARCH_RESULTS_NAME
+                actor.get_name() === SEARCH_RESULTS_NAME
             ) {
                 searchResults = actor;
             }
 
-            for (const child of actor.get_children?.() ?? [])
+            for (const child of actor.get_children() ?? [])
                 walk(child);
         };
 
         walk(overview);
         this._appGrid = appGrid;
         this._searchResults = searchResults;
-    }
-
-    _surfaceVisible(actor) {
-        if (!actor)
-            return false;
-
-        return Boolean(
-            actor.visible &&
-            actor.mapped &&
-            (actor.get_paint_opacity?.() ??
-                actor.opacity ??
-                255) > 8
-        );
     }
 
     _syncVisibility(phase = null) {
@@ -315,13 +299,13 @@ export class AppGridBackdropManager {
             // radius jump after the "shown" idle callback caused a visible
             // flash and invalidated a monitor-sized blur FBO.
             if (!this._layer.visible)
-                this._layer.show?.();
+                this._layer.show();
         } else {
             overview?.remove_style_class_name?.(
                 OVERVIEW_WALLPAPER_CLASS
             );
             if (this._layer.visible)
-                this._layer.hide?.();
+                this._layer.hide();
         }
     }
 
@@ -344,16 +328,12 @@ export class AppGridBackdropManager {
         this._visibilitySignals = [];
 
         if (this._monitorsId) {
-            try {
-                Main.layoutManager.disconnect(this._monitorsId);
-            } catch {}
+            Main.layoutManager.disconnect(this._monitorsId);
             this._monitorsId = 0;
         }
 
         if (this._scaleId && this._themeContext) {
-            try {
-                this._themeContext.disconnect(this._scaleId);
-            } catch {}
+            this._themeContext.disconnect(this._scaleId);
         }
         this._scaleId = 0;
         this._themeContext = null;
@@ -372,7 +352,7 @@ export class AppGridBackdropManager {
         this._backgroundManagers = [];
 
         try {
-            this._layer?.destroy?.();
+            this._layer?.destroy();
         } catch {}
         this._layer = null;
         this._appGrid = null;

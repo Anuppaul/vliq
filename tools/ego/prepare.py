@@ -11,18 +11,15 @@ OLD_SCHEMA = "org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.c
 STORE_SCHEMA = "org.gnome.shell.extensions.vliq.renderer"
 VENDOR = "vendor/liquid-glass/dist/"
 
-
 def replace_once(source, old, new):
     if source.count(old) != 1:
         raise ValueError("Store profile anchor changed: " + old[:100])
     return source.replace(old, new, 1)
 
-
 def section(source, start, end, replacement):
     a = source.index(start)
     b = source.index(end, a + len(start))
     return source[:a] + replacement + source[b:]
-
 
 def apply(payload, root):
     def read(name):
@@ -45,12 +42,12 @@ def apply(payload, root):
   </schema>"""))
 
     # Package-relative paths also work for distro/system installations.
-    name = "orbThemeRuntime.js"
+    name = "runtime.js"
     s = read(name)
     s = section(s, "function createCanonicalVLIQSettings(uuid) {",
                 "export default class VLIQRuntime", "")
     s = section(s, "        // Runtime revisions are hot-swapped",
-                "        this._shellSettings =", "        this._settings = this.getSettings();\n\n")
+                "        this._appSystem =", "        this._settings = this.getSettings();\n\n")
     s = replace_once(s, "const VLIQ_SCHEMA_ID = 'org.gnome.shell.extensions.vliq';\n", "")
     # GNOME owns the Store instance; no development global singleton or
     # name-based destruction of unrelated actors.
@@ -63,11 +60,7 @@ def apply(payload, root):
                 "")
     s = replace_once(s, "        if (globalThis[RUNTIME_SINGLETON_KEY] === this)\n            delete globalThis[RUNTIME_SINGLETON_KEY];\n",
                 "")
-    s = replace_once(s, "        this._removeStaleLayers();\n",
-                "")
-    s = section(s, "    _removeStaleLayers() {",
-                "    _createLayer() {",
-                "")
+    s = replace_once(s, "import Gio from 'gi://Gio';\n", "")
     write(name, s)
 
     # Own a dedicated Spotlight shortcut without replacing GNOME input
@@ -149,7 +142,8 @@ export function loadLiquidGlassVendorModules() {
             externalRoot &&
             externalRoot === this._vendor.root
         );""", "        this._externalGlobalStack = false;")
-    s = replace_once(s, "import GObject from 'gi://GObject';\n", "")
+    for namespace in ("GObject", "Meta", "Shell"):
+        s = replace_once(s, f"import {namespace} from 'gi://{namespace}';\n", "")
     # Ubuntu Dock compatibility uses the active manager, not an external
     # dynamic module import. Actor discovery remains available as fallback.
     s = section(s, "    async _setupUbuntuDockBridge() {",
@@ -285,15 +279,22 @@ export function loadLiquidGlassVendorModules() {
         if not name.endswith('.js') or name in ('storeLogging.js', 'extension.js'):
             continue
         s = read(name)
-        s, exceptions = re.subn(r'\blogError\s*\(', 'storeException(', s)
-        s, count = re.subn(r'\bconsole\.(log|debug|warn|error)\s*\(',
-                           lambda m: {'log': 'storeLog', 'debug': 'storeLog',
-                                      'warn': 'storeWarn', 'error': 'storeError'}[m[1]] + '(', s)
-        if count or exceptions:
+        helpers = set()
+
+        def logging_call(match):
+            helper = {"log": "storeLog", "debug": "storeLog",
+                      "warn": "storeWarn", "error": "storeError",
+                      None: "storeException"}[match[1]]
+            helpers.add(helper)
+            return helper + "("
+
+        s = re.sub(r"\b(?:logError|console\.(log|debug|warn|error))\s*\(", logging_call, s)
+        if helpers:
             relative = posixpath.relpath('storeLogging.js', posixpath.dirname(name) or '.')
             if not relative.startswith('.'):
                 relative = './' + relative
-            s = 'import {storeLog, storeWarn, storeError, storeException} from ' + repr(relative) + ';\n' + s
+            bindings = ", ".join(sorted(helpers))
+            s = f"import {{{bindings}}} from {relative!r};\n" + s
             write(name, s)
 
     # Drop unreachable JS only after following actual package-local import

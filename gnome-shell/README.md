@@ -2,13 +2,11 @@
 
 VLIQ keeps the native Ubuntu/GNOME desktop UI and replaces supported Shell surface materials with Liquid Glass.
 
-The separate floating dock is removed. The VLIQ Orb keeps its full behavior: click toggles GNOME Applications and hover opens the radial launcher with previews, tooltips and running indicators.
 
 ## Active runtime
 
     vliq@wonderer.tech/
       runtime.js
-      orbThemeRuntime.js
       liquidGlassDock.js
       popupGlass.js
       notificationGlass.js
@@ -48,7 +46,7 @@ When a popup is first converted:
 
     gnome-extensions prefs vliq@wonderer.tech
 
-The main VLIQ page contains only the shared system-glass profile and Orb controls. Advanced renderer controls come from the vendored Liquid Glass preference pages.
+The main VLIQ page contains only the shared system-glass profile. Advanced renderer controls come from the vendored Liquid Glass preference pages.
 
 ## Architecture
 

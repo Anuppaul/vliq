@@ -50,7 +50,6 @@ body:
         - label: Notifications
         - label: Panel/status popups
         - label: App Grid / Overview
-        - label: VLIQ Orb
         - label: Spotlight
         - label: Disable / re-enable cleanup
   - type: textarea

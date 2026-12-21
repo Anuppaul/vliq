@@ -10,7 +10,6 @@ Run these commands from the repository root, one at a time. A five-second delay 
 python3 tools/vliq_perf.py capture --label desktop-idle --seconds 20
 python3 tools/vliq_perf.py capture --label overview --seconds 20
 python3 tools/vliq_perf.py capture --label app-grid --seconds 20
-python3 tools/vliq_perf.py capture --label orb-all-apps --seconds 20
 # Use Ubuntu Dock Panel Mode with its Liquid Glass backdrop enabled:
 python3 tools/vliq_perf.py capture --label panel-idle --seconds 20
 # While recording, repeatedly reveal/hide the native dock panel:
@@ -21,7 +20,7 @@ python3 tools/vliq_perf.py capture --label bottom-taskbar-idle --seconds 20
 python3 tools/vliq_perf.py capture --label bottom-taskbar-clicks --seconds 20
 ```
 
-During idle, keep the desktop still. During Overview/App Grid, leave the surface open. For Orb All Apps, keep a representative page open and still. Record a separate run for paging or rapid transitions. All reports are local at dist/vliq-perf/ (ignored by Git) as CSV and summary JSON.
+During idle, keep the desktop still. During Overview/App Grid, leave the surface open. Record a separate run for paging or rapid transitions. All reports are local at dist/vliq-perf/ (ignored by Git) as CSV and summary JSON.
 
 ## Comparison
 
@@ -46,7 +45,6 @@ Use --pid PID if multiple same-user gnome-shell processes exist, --delay 10 to g
 ## Rendering budgets (source-level, not measured benchmarks)
 
 - The native panel follows its geometry every compositor frame. A stationary panel skips repeated transformed-position queries until its existing 24 FPS window-clone deadline; geometry changes (autohide/reveal or mode handoff) bypass the shortcut so capture bounds stay aligned. No extra background GLib timer is installed.
-- Orb's small, single-batch surface still samples every compositor frame. Expanded, **stationary** All Apps pages (>16 visible regions) cap geometry/hover scans at 30 FPS; while translation/scale/opacity transitions are active, region placement follows **every compositor frame**. The window-clone scene keeps its original 24 FPS cap. Newly scanned/revealed regions get an immediate pass.
 - The existing native-Dock 180 px monitor-thickness guard, stage clipping, fallback veil and no-fullscreen-panel-FBO architecture are unchanged. This optimization does not claim measured CPU, GPU, FPS or latency gains: capture the same desktop scenarios and compositor traces before attributing improvements.
 
 ### Bottom Taskbar rendering safeguards (source-level)
@@ -63,16 +61,13 @@ Runtime guard checks: `node tools/test_frame_budget.mjs` and `node tools/test_bo
 
 ## Transition blink / jump regression checklist
 
-The app launcher uses fixed Clutter slot positions and paint-only `translation_x/y` animations to eliminate per-frame FixedLayout invalidation. Orb page changes reuse cached actor pages without replaying the radial entrance. Creating new shader batches updates the new effects only, keeping the existing Orb-face material intact.
 
 GNOME Overview / Home → Applications keeps a single native wallpaper BlurEffect at the same radius throughout showing, shown, and hiding. No deferred zero-blur-to-full-blur switch runs during the first menu-grid paint.
 
 **Manual GNOME 50 acceptance:**
-1. Hover Orb and reveal a short app list; repeat 10 times and verify no initial blink or geometry jump.
-2. Select Orb app source = All and open an expanded list with >16 apps. Test each geometry, then move between available pages via scroll. Check that icon glass and the icon themselves move in sync.
 3. Open/close Home (Activities) → Show Applications repeatedly. Verify no one-frame sharp-to-blurred pulse, black panel, or overlay flash.
 4. Verify dock autohide, native Panel Mode and panel↔dock switching remain unchanged.
-5. Switch VLIQ Desktop Layout between 3-Part, Full and Bottom repeatedly. Confirm no duplicate dark Dock pill, and no optical border on Bottom. Use a fast app-icon click/focus/minimize cycle: icons must stay painted without a blink while the running dot changes.
+5. Switch VLIQ Desktop Layout between Full and Bottom repeatedly. Confirm no duplicate dark Dock pill, and no optical border on Bottom. Use a fast app-icon click/focus/minimize cycle: icons must stay painted without a blink while the running dot changes.
 6. While Bottom mode is active, rebuild GNOME monitor/work-area geometry and verify Activities on the left, Start/apps centered, Date/Quick Settings on the right, and menus opening above the bar.
 7. Use the performance sampler from above under matching conditions. A CI syntax/unit test alone cannot prove frame-perfect rendering on a real compositor.
 
@@ -95,9 +90,9 @@ The richer Liquid Glass look is a **material-uniform tune**, not a new rendering
 | glass-rim-light-color-intensity | 1.18 | 1.24 |
 | glass-sheen-intensity | 0.10 | 0.15 |
 
-Orb hover response rises 0.38 → 0.48; Spotlight hover/focus responses increase modestly. Neutral white body shade, texture grain, user tint and filter, blur radius, GLSL implementation, FBO allocations, capture clipping, native window geometry, and the 24 FPS expensive-scene cap are unchanged. The same shader code executes with different constant uniforms, so no additional pass or texture is introduced; **this is not a measured FPS or GPU-power result**.
+Spotlight hover/focus responses increase modestly. Neutral white body shade, texture grain, user tint and filter, blur radius, GLSL implementation, FBO allocations, capture clipping, native window geometry, and the 24 FPS expensive-scene cap are unchanged. The same shader code executes with different constant uniforms, so no additional pass or texture is introduced; **this is not a measured FPS or GPU-power result**.
 
-For visual acceptance on GNOME Shell 50, compare the exact same wallpaper and window arrangement before and after installing. Check Orb icon edges, Date/Quick Settings cards, Spotlight, Top Panel, and the native Ubuntu Dock in panel/floating modes; verify legibility and that there is no black-frame flash or shimmer. Run:
+For visual acceptance on GNOME Shell 50, compare the exact same wallpaper and window arrangement before and after installing. Check Date/Quick Settings cards, Spotlight, Top Panel, and the native Ubuntu Dock in panel/floating modes; verify legibility and that there is no black-frame flash or shimmer. Run:
 ```bash
 node tools/test_liquid_optics.mjs
 ```
@@ -108,7 +103,7 @@ This verifies migration and custom-setting preservation, not on-screen rendering
 PR #42's v9 look is the baseline. v10 increases the visual liquidity by
 tuning the same GPU material uniforms and hover response, not by changing the
 render pipeline. The glass remains clear and the accepted milky shade, grain,
-blur radius, tint, panel geometry, and Orb/App Grid animation remain intact.
+blur radius, tint, panel geometry, and App Grid animation remain intact.
 
 | Optical parameter | v9 | v10 |
 | --- | ---: | ---: |
@@ -124,7 +119,7 @@ blur radius, tint, panel geometry, and Orb/App Grid animation remain intact.
 | Rim light color intensity | 1.24 | 1.28 |
 | Sheen | 0.15 | 0.21 |
 
-Orb hover optical response is 0.48 → 0.62; Spotlight hover/focus is
+Spotlight hover/focus is
 0.40/0.20 → 0.52/0.28; the shared engagement response is slightly stronger
 and smoother. Material v9 migration targets are pinned to their historical
 values, so older installs can advance through v9 to v10 deterministically.
@@ -136,7 +131,7 @@ benchmark.** Check real GNOME Shell 50 transitions, all glass surfaces,
 readability and GPU usage before concluding visually or operationally perfect.
 Run `node tools/test_liquid_optics.mjs` to verify migration behavior.
 
-## Orb and Ubuntu Dock live-window preview glass
+## Ubuntu Dock live-window preview glass
 
 The shared running-window preview card previously used a nearly opaque
 `rgba(8, 9, 12, 0.94)` black background. It now uses the same bounded
@@ -155,13 +150,13 @@ remains instead of the former opaque black rectangle.
 
 Regression check: `node tools/test_preview_glass.mjs`. On a real
 GNOME Shell 50 desktop, test one-, two-, three-, and four-window previews,
-Orb hover and native Ubuntu Dock hover; switch windows, close/reopen previews,
+native Ubuntu Dock hover; switch windows, close/reopen previews,
 drag near each screen edge, and check that glass never turns into a
 full-monitor black surface, that the previews remain clickable, and that
 idle resource use returns after closing a preview. Mock tests do not
 replace compositor/GPU measurement.
 
-## Enlarged Orb and Ubuntu Dock window preview rectangle
+## Enlarged Ubuntu Dock window preview rectangle
 
 The shared running-window preview card is now approximately 25% larger:
 both the live native window thumbnails and their surrounding v10 Liquid Glass
@@ -182,13 +177,13 @@ click behavior and composited open/close animation are unchanged; the same
 bounded preview LiquidEffect handles the larger material.
 
 Run `node tools/test_preview_layout.mjs` for layout, size preference and
-multi-monitor fit checks, and verify actual Orb/Dock previews visually on
+multi-monitor fit checks, and verify actual Dock previews visually on
 GNOME Shell 50. Larger rectangles paint more pixels, so real GPU usage and
 glass refresh timing should be measured before making performance claims.
 
 ## Edge-to-edge preview revision — larger, without side layers
 
-Window preview cards (Orb radial launcher and native Ubuntu Dock hover) now
+Window preview cards (native Ubuntu Dock hover) now
 use a **1.65×** tile multiplier at the existing App Preview Size preference
 instead of 1.25×. Their v10 Liquid Glass outer surface remains one material;
 the duplicate painted CSS border/shadow and each native thumbnail's frosted
@@ -216,7 +211,7 @@ hover and focus visibility, screen-edge fit and larger-preview GPU budget.
 
 ## Native preview geometry correction (portrait Terminal / wide Files)
 
-Previously every Orb or Ubuntu Dock live-window preview was laid out in a
+Previously every Ubuntu Dock live-window preview was laid out in a
 **fixed landscape card** (single-window maximum 474 × 302 px), regardless of
 the real source window's aspect ratio. A tall Terminal could occupy a narrow
 strip in the middle of a huge glass plate and its compositor buffer/decoration
@@ -256,7 +251,7 @@ app with mixed portrait/landscape windows, and the native Dock hover path.
 ## Running-window preview: exact 16:9 and visible Liquid Glass
 
 The owner requested **one fixed 16:9 outer frame** for Terminal, Files and
-other running-window previews (Orb and native Ubuntu Dock). Previous v47
+other running-window previews (native Ubuntu Dock). Previous v47
 followed each source window's aspect ratio; v48 deliberately makes only the
 *outer* glass and each thumbnail tile 16:9. The live
 `Shell.WindowPreviewLayout` clone still preserves the source window's
@@ -285,8 +280,7 @@ before its asynchronous GPU shader loads or if attachment fails. Neither is
 a second overlay actor, border, or new shader pass. The shader still drives
 the v10 refractive rim, blur and background distortion.
 
-The Orb app-region scanner ignores these nested preview clone subtrees to
-avoid expensive recursive walks during hover. Preview destruction still
+Preview destruction still
 releases the bounded window-clone manager and its compositor frame callback.
 
 Run `node tools/test_preview_layout.mjs` and
@@ -347,7 +341,7 @@ Liquid optics, tint, blur, or Date Menu settings.
   amount and grain/glow values to new vendored GSettings keys. Every existing
   `MaterialSettings` instance binds them to three added uniforms in the
   **same** LiquidEffect fragment shader. This includes native Dock/Panel,
-  Orb, Spotlight, popups, Quick Settings, and the bounded window-preview card.
+  Spotlight, popups, Quick Settings, and the bounded window-preview card.
 - **Liquid amount=0 is the identity path**: the original v10 blur radius and
   shader body/highlight/grain are unchanged. Selecting Liquid again uses the
   original saved values, not a reconstructed approximation.
@@ -369,7 +363,7 @@ Run `node tools/test_frosted_crystal.mjs`, plus existing
 tests. CI also validates both GSettings schema files and modified vendored
 module syntax. Test on GNOME Shell 50:
 1. Switch `Liquid → Frosted → Liquid` repeatedly with Quick Settings,
-   Calendar, Orb, Spotlight, and native Ubuntu Dock visible, checking that
+   Calendar, Spotlight, and native Ubuntu Dock visible, checking that
    no black frame or one-frame white flash appears.
 2. Compare identical wallpapers/settings and verify Liquid v10 optics return
    exactly; test custom Advanced optics and explicit blur=0, along with
@@ -451,7 +445,7 @@ saved user setting.
 - **Performance caveat:** a larger radius can select more levels in the
   *existing* Kawase pipeline. Previously light Liquid-only surfaces may
   consume more GPU time. On-device GNOME Shell 50 measurements of normal
-  Dock/Panel, Orb hover, Spotlight, Quick Settings, Calendar and window
+  Dock/Panel, Spotlight, Quick Settings, Calendar and window
   previews are still required before claiming equivalent performance.
 
 This section supersedes earlier notes claiming that re-selecting Liquid
@@ -492,7 +486,7 @@ The source/contrast regression is `node tools/test_adaptive_blue_edge.mjs`.
 It checks estimated luminance separation on both white and dark backdrops,
 Frosted-matte body contrast, existing edge geometry and masking, and absence
 of a second CSS frame. It does **not** prove final GPU pixels. On GNOME 50,
-inspect the Dock, Orb, Spotlight, Calendar, Quick Settings, notifications
+inspect the Dock, Spotlight, Calendar, Quick Settings, notifications
 and the mini 480×270 running-window preview on both bright and dark wallpapers.
 Look for invisible white edges, over-bold blue strokes, corner seams,
 shadow halos and FPS regressions; measure GPU frame time before claiming
@@ -604,7 +598,7 @@ adaptive text, keyboard/mouse input, frame budget and popup opening/closing
 remain unmodified.
 
 The new `WindowCloneManager.setWindowCaptureEnabled()` defaults to `true`
-for **all other consumers** (Dock, Orb, Spotlight, notifications and other
+for **all other consumers** (Dock, Spotlight, notifications and other
 instances) and retains clones in memory, so an Overview transition does not
 force a tear-down/recreate or black-first-frame. The gate is a state-change
 operation, not a new polling loop, screenshot request or GPU texture. It

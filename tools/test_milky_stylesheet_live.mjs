@@ -53,10 +53,9 @@ apply.call(host,state);
 const first=host._cardCssSignature,firstFile=host._cardCssFile.path;
 assert.match(first,/rgba\(0,0,0,0\.600\)/);
 assert.match(first,/rgba\(245,249,255,0\.920\)/);
-assert.match(first,/vliq-global-milky #panel\.vliq-three-islands/);
+assert.match(first,/vliq-global-milky #panel\.vliq-liquid-top-panel/);
 assert.match(first,/vliq-global-milky .popup-menu-content.quick-settings/);
 assert.match(first,/vliq-global-milky .vliq-native-notification-glass/);
-assert.match(first,/vliq-global-milky .vliq-orb-face-v2/);
 assert.doesNotMatch(first,/grain-|url\(/);
 state.milkyOpacity=1;state.milkyBlack=true;state.milkyGrain=100;
 apply.call(host,state);
@@ -75,5 +74,5 @@ assert.equal(host._cardCssFile,preserved,
 assert.equal(host._cardCssSignature,valid);
 apply.call(host,state);
 assert.ok(!host._cardCssSignature.includes(
-    'vliq-global-milky #panel.vliq-three-islands'));
+    'vliq-global-milky #panel.vliq-liquid-top-panel'));
 console.log('Fixed Milky: actual CSS theme load/unload scoped to all Liquid-backed cards, no grain, accent updates and rollback PASS.');

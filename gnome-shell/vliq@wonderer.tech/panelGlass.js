@@ -16,8 +16,7 @@ export class PanelGlassSurface {
     constructor(vendor, settings, readAppearance, options = {}) {
         this._cornerRadius = Math.max(0, options.cornerRadius ?? 0);
         this._borderless = options.borderless === true;
-        // True 3-Part milky cards: CSS alone paints the native GNOME
-        // island boxes. No LiquidEffect/Clutter actor is allocated.
+        // Native CSS paints the panel without a LiquidEffect actor.
         this._cssOnly = options.cssOnly === true;
         // Only Bottom Taskbar follows the GNOME native Dark Style.
         this._systemDarkTaskbar = options.systemDarkTaskbar === true;
@@ -52,7 +51,7 @@ export class PanelGlassSurface {
                 name: 'vliq-native-panel-liquid-glass',
                 reactive: false,
             });
-            material.set_no_layout?.(true);
+            material.set_no_layout(true);
             material.set_clip_to_allocation(true);
             material.set_size(1, 1);
             material.set_opacity(0);
@@ -61,7 +60,7 @@ export class PanelGlassSurface {
                 name: 'vliq-native-panel-liquid-scene',
                 reactive: false,
             });
-            scene.set_no_layout?.(true);
+            scene.set_no_layout(true);
             material.add_child(scene);
 
             // Nonempty capture during the first GL paint/allocation.
@@ -69,7 +68,7 @@ export class PanelGlassSurface {
                 name: 'vliq-panel-capture-breaker',
                 reactive: false,
             });
-            breaker.set_no_layout?.(true);
+            breaker.set_no_layout(true);
             breaker.set_size(1, 1);
             breaker.set_opacity(0);
             material.add_child(breaker);
@@ -79,13 +78,13 @@ export class PanelGlassSurface {
                 settings: this._settings,
                 owner: 'vliq-panel-local',
             });
-            effect.setPadding?.(0);
+            effect.setPadding(0);
             effect.setShadowMaxRadius?.(0);
-            effect.setIsDock?.(false);
-            effect.setMultiRegionMode?.(false);
-            effect.setCornerRadius?.(this._cornerRadius);
+            effect.setIsDock(false);
+            effect.setMultiRegionMode(false);
+            effect.setCornerRadius(this._cornerRadius);
             // Actor destruction must also release the vendor's strong effect registry.
-            material.connect?.('destroy', () => effect.cleanup?.());
+            material.connect('destroy', () => effect.cleanup?.());
             material.add_effect(effect);
 
             // The material is at most as large as the native panel, and
@@ -107,8 +106,8 @@ export class PanelGlassSurface {
         } catch (error) {
             // A setter can fail before the actor takes effect ownership.
             try { effect?.setLiveGeometryHook?.(null); } catch {}
-            try { manager?.destroy?.(); } catch {}
-            try { material?.destroy?.(); } catch {}
+            try { manager?.destroy(); } catch {}
+            try { material?.destroy(); } catch {}
             try { effect?.cleanup?.(); } catch {}
             this._material = null;
             this._sceneRoot = null;
@@ -133,14 +132,9 @@ export class PanelGlassSurface {
         }
         if (!this._effect)
             return;
-        let brightness = null;
-        let contrast = null;
-        let saturation = null;
-        try {
-            brightness = this._settings.get_double('dock-brightness');
-            contrast = this._settings.get_double('dock-contrast');
-            saturation = this._settings.get_double('dock-saturation');
-        } catch {}
+        const brightness = this._settings.get_double('dock-brightness');
+        const contrast = this._settings.get_double('dock-contrast');
+        const saturation = this._settings.get_double('dock-saturation');
         applyVLIQGlassRole(
             this._effect,
             VLIQ_GLASS_ROLES.dock,
@@ -159,10 +153,10 @@ export class PanelGlassSurface {
                 multiRegion: false,
             }
         );
-        this._effect.setIsDock?.(false);
-        this._effect.setPadding?.(0);
+        this._effect.setIsDock(false);
+        this._effect.setPadding(0);
         this._effect.setShadowMaxRadius?.(0);
-        this._effect.setCornerRadius?.(this._cornerRadius);
+        this._effect.setCornerRadius(this._cornerRadius);
         if (this._borderless) {
             // Bottom mode only: disable shader rim, contour, specular light,
             // inner AO and shadow; leave tint, blur and refraction intact.
@@ -170,7 +164,7 @@ export class PanelGlassSurface {
             this._effect._uniforms?.set?.('ao_intensity', 0.0);
             this._effect._uniforms?.set?.('shadow_intensity', 0.0);
         }
-        this._material?.queue_redraw?.();
+        this._material?.queue_redraw();
     }
 
     setBounds(x, y, width, height, opacity = 255) {
@@ -199,7 +193,7 @@ export class PanelGlassSurface {
             this._boundsDirty = true;
         }
         if (!actor.visible)
-            actor.show?.();
+            actor.show();
         this._requestedOpacity = Math.max(0, Math.min(255, opacity));
         const nextOpacity = this._milky ? 0 : this._requestedOpacity;
         if (actor.opacity !== nextOpacity)
@@ -228,14 +222,14 @@ export class PanelGlassSurface {
     _syncPaint() {
         if (this._destroyed || !this._material || !this._effect)
             return;
-        const [width, height] = this._material.get_size?.() ?? [0, 0];
+        const [width, height] = this._material.get_size() ?? [0, 0];
         if (width <= 1 || height <= 1 ||
             (this._lastPaint && this._lastPaint[0] === width &&
                 this._lastPaint[1] === height))
             return;
         this._lastPaint = [width, height];
-        this._effect.setResolution?.(width, height);
-        this._effect.setGlassGeometry?.(
+        this._effect.setResolution(width, height);
+        this._effect.setGlassGeometry(
             MARGIN_LIMIT, MARGIN_LIMIT, width, height
         );
     }
@@ -255,12 +249,12 @@ export class PanelGlassSurface {
             !frameDue(nowUs, this._lastSceneUs, SCENE_FPS))
             return;
 
-        const [width, height] = this._material.get_size?.() ?? [0, 0];
+        const [width, height] = this._material.get_size() ?? [0, 0];
         if (width <= 1 || height <= 1)
             return;
 
         const [absX, absY] =
-            this._material.get_transformed_position?.() ?? [NaN, NaN];
+            this._material.get_transformed_position() ?? [NaN, NaN];
         if (!Number.isFinite(absX) || !Number.isFinite(absY))
             return;
 
@@ -278,10 +272,10 @@ export class PanelGlassSurface {
             scene.set_position(0, 0);
         this._vendor.setTranslationIfChanged(scene, -absX, -absY);
         if (changed) {
-            this._sceneManager.setCullRect?.(rectangle);
+            this._sceneManager.setCullRect(rectangle);
             this._sceneManager.applyBgCloneClip?.(rectangle);
         }
-        this._sceneManager.sync?.();
+        this._sceneManager.sync();
         this._lastCapture = rectangle;
         this._lastSceneUs = nowUs;
         this._boundsDirty = false;
@@ -292,8 +286,8 @@ export class PanelGlassSurface {
             return;
         this._destroyed = true;
         try { this._effect?.setLiveGeometryHook?.(null); } catch {}
-        try { this._sceneManager?.destroy?.(); } catch {}
-        try { this._material?.destroy?.(); } catch {}
+        try { this._sceneManager?.destroy(); } catch {}
+        try { this._material?.destroy(); } catch {}
         this._material = null;
         this._sceneRoot = null;
         this._sceneManager = null;

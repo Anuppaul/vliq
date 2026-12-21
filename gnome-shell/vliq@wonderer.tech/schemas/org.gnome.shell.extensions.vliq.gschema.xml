@@ -22,133 +22,10 @@
       <summary>Runtime hot-swap error status</summary>
     </key>
 
-    <key name="orb-enabled" type="b">
-      <default>true</default>
-      <summary>Show the VLIQ Orb</summary>
-    </key>
-    <key name="orb-size" type="i">
-      <default>44</default>
-      <range min="20" max="80"/>
-      <summary>VLIQ Orb size</summary>
-    </key>
-    <key name="orb-opacity" type="i">
-      <default>100</default>
-      <range min="0" max="100"/>
-      <summary>VLIQ Orb opacity percentage</summary>
-    </key>
-    <key name="orb-icon" type="s">
-      <default>'start-here-symbolic'</default>
-      <summary>Themed icon name or absolute SVG/PNG path used by the Orb</summary>
-    </key>
-    <key name="orb-x" type="d">
-      <default>0.015</default>
-      <range min="0.0" max="1.0"/>
-      <summary>Normalized horizontal Orb position</summary>
-    </key>
-    <key name="orb-y" type="d">
-      <default>0.065</default>
-      <range min="0.0" max="1.0"/>
-      <summary>Normalized vertical Orb position</summary>
-    </key>
-    <key name="auto-hide-orb" type="b">
-      <default>false</default>
-      <summary>Slide the Orb to the nearest monitor edge while idle</summary>
-    </key>
-    <key name="auto-hide-delay" type="i">
-      <default>1400</default>
-      <range min="0" max="10000"/>
-      <summary>Milliseconds before the idle Orb auto-hides</summary>
-    </key>
-    <key name="auto-fade-orb" type="b">
-      <default>true</default>
-      <summary>Fade the Orb while idle when auto-hide is disabled</summary>
-    </key>
-    <key name="auto-fade-delay" type="i">
-      <default>5000</default>
-      <range min="0" max="30000"/>
-      <summary>Milliseconds before the idle Orb fades</summary>
-    </key>
-    <key name="orb-app-source" type="s">
-      <default>'dock'</default>
-      <choices>
-        <choice value="dock"/>
-        <choice value="custom"/>
-        <choice value="all"/>
-      </choices>
-      <summary>Application source for the Orb radial launcher</summary>
-      <description>Dock uses favorites plus running apps, Custom uses the selected desktop application IDs, and All uses every visible installed application.</description>
-    </key>
-    <key name="orb-custom-apps" type="as">
-      <default>@as []</default>
-      <summary>Custom application IDs shown by the Orb</summary>
-      <description>Ordered desktop application IDs used when Orb app source is Custom.</description>
-    </key>
-
-    <key name="orb-geometry" type="s">
-      <default>'orbit'</default>
-      <choices>
-        <choice value="orbit"/>
-        <choice value="star"/>
-        <choice value="molecule"/>
-        <choice value="spiral"/>
-        <choice value="petal"/>
-      </choices>
-      <summary>Geometry used by the Orb application launcher</summary>
-      <description>Orbit preserves the classic circular launcher. Star, Molecule, Spiral and Petal use monitor-safe alternative slot generators while preserving the same application buttons and interactions.</description>
-    </key>
-
-    <key name="ring-mode" type="s">
-      <default>'auto'</default>
-      <choices>
-        <choice value="auto"/>
-        <choice value="2"/>
-        <choice value="3"/>
-        <choice value="4"/>
-      </choices>
-      <summary>Orb launcher layout depth</summary>
-    </key>
-    <key name="icon-size" type="i">
-      <default>52</default>
-      <range min="20" max="80"/>
-      <summary>Orb radial launcher icon size</summary>
-    </key>
-    <key name="icon-gap" type="i">
-      <default>12</default>
-      <range min="0" max="64"/>
-      <summary>Minimum gap between Orb launcher icons</summary>
-    </key>
-    <key name="ring-gap" type="i">
-      <default>80</default>
-      <range min="0" max="160"/>
-      <summary>Spacing between Orb launcher geometry levels</summary>
-    </key>
-    <key name="hover-delay" type="i">
-      <default>100</default>
-      <range min="0" max="1200"/>
-      <summary>Hover delay before the Orb radial launcher opens</summary>
-    </key>
-    <key name="close-delay" type="i">
-      <default>420</default>
-      <range min="0" max="1800"/>
-      <summary>Delay before the Orb radial launcher closes</summary>
-    </key>
-    <key name="animation-ms" type="i">
-      <default>160</default>
-      <range min="0" max="600"/>
-      <summary>Orb radial launcher animation duration</summary>
-    </key>
-    <key name="show-tooltips" type="b">
-      <default>true</default>
-      <summary>Show application names around the Orb launcher</summary>
-    </key>
-    <key name="show-running-indicator" type="b">
-      <default>true</default>
-      <summary>Show running indicators on Orb launcher applications</summary>
-    </key>
     <key name="app-preview-size" type="i">
       <default>100</default>
       <range min="50" max="180"/>
-      <summary>Live Orb application preview size percentage</summary>
+      <summary>Live application preview size percentage</summary>
     </key>
 
     <key name="spotlight-enabled" type="b">
@@ -188,14 +65,13 @@
     </key>
 
     <key name="top-header-layout" type="s">
-      <default>'split'</default>
+      <default>'full'</default>
       <choices>
-        <choice value="split"/>
         <choice value="full"/>
         <choice value="bottom"/>
       </choices>
       <summary>GNOME desktop panel layout</summary>
-      <description>Split and Full use the top header. Bottom moves GNOME's original panel to the primary monitor bottom, preserving menu actors and providing taskbar app launchers.</description>
+      <description>Full keeps the panel at the top. Bottom moves GNOME's original panel to the primary monitor bottom, preserving menu actors and providing taskbar app launchers.</description>
     </key>
 
     <key name="top-header-runtime-status" type="s">

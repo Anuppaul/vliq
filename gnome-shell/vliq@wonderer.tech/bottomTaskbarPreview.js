@@ -21,16 +21,17 @@ function clamp(value, low, high) {
 
 export class BottomTaskbarPreview {
     constructor({layout = Main.layoutManager,
-        stage = global.stage, activateWindow = null} = {}) {
+        stage = global.stage, settings = null, activateWindow = null} = {}) {
         this._layout = layout;
         this._stage = stage;
+        this._settings = settings;
         this._activateWindow = activateWindow ?? (window => {
             if (window.minimized)
-                window.unminimize?.();
+                window.unminimize();
             if (typeof Main.activateWindow === 'function')
                 Main.activateWindow(window);
             else
-                window.activate?.(global.get_current_time?.() ?? 0);
+                window.activate(global.get_current_time() ?? 0);
         });
         this._enabled = true;
         this._showTimer = 0;
@@ -47,7 +48,7 @@ export class BottomTaskbarPreview {
         const id = this[name];
         this[name] = 0;
         if (id) {
-            try { GLib.source_remove(id); } catch {}
+            GLib.source_remove(id);
         }
     }
 
@@ -86,7 +87,7 @@ export class BottomTaskbarPreview {
             return;
         this._schedule(() => {
             if (this._enabled && this._hoverItem === item &&
-                item.button?.get_parent?.() && item.button?.visible !== false)
+                item.button?.get_parent() && item.button?.visible !== false)
                 this._open(item);
         }, HOVER_DELAY_MS, '_showTimer');
     }
@@ -101,8 +102,7 @@ export class BottomTaskbarPreview {
     }
 
     _getWindows(item) {
-        let windows = [];
-        try { windows = item.app?.get_windows?.() ?? []; } catch {}
+        const windows = item.app?.get_windows() ?? [];
         return windows.filter(window => {
             try {
                 return window &&
@@ -120,13 +120,13 @@ export class BottomTaskbarPreview {
         const source = window.get_compositor_private();
         if (!source)
             throw new Error('window compositor actor is unavailable');
-        const rect = window.get_frame_rect?.() ?? null;
+        const rect = window.get_frame_rect() ?? null;
         const sourceWidth = Math.max(1,
             rect?.width ?? source.width ?? THUMB_WIDTH);
         const sourceHeight = Math.max(1,
             rect?.height ?? source.height ?? THUMB_HEIGHT);
         const scale = Math.min(1,
-            THUMB_WIDTH / sourceWidth, THUMB_HEIGHT / sourceHeight);
+            this._thumbWidth / sourceWidth, this._thumbHeight / sourceHeight);
 
         const clone = new Clutter.Clone({
             source,
@@ -138,8 +138,8 @@ export class BottomTaskbarPreview {
         const frame = new St.Widget({
             style_class: 'vliq-taskbar-preview-thumbnail',
             layout_manager: new Clutter.BinLayout(),
-            width: THUMB_WIDTH,
-            height: THUMB_HEIGHT,
+            width: this._thumbWidth,
+            height: this._thumbHeight,
         });
         frame.add_child(clone);
         return frame;
@@ -153,10 +153,10 @@ export class BottomTaskbarPreview {
         content.add_child(this._thumbnail(window));
 
         const title = new St.Label({
-            text: window.get_title?.() || item.app?.get_name?.() || 'Window',
+            text: window.get_title() || item.app?.get_name() || 'Window',
             style_class: 'vliq-taskbar-preview-title',
             x_expand: true,
-            width: TILE_WIDTH - 32,
+            width: this._tileWidth - 32,
         });
         if (title.clutter_text)
             title.clutter_text.ellipsize = Pango.EllipsizeMode.END;
@@ -168,9 +168,9 @@ export class BottomTaskbarPreview {
         const activate = new St.Button({
             style_class: 'vliq-taskbar-preview-activate',
             child: content,
-            width: TILE_WIDTH - 14,
+            width: this._tileWidth - 14,
             reactive: true, can_focus: true, track_hover: true,
-            accessible_name: window.get_title?.() || 'Activate window',
+            accessible_name: window.get_title() || 'Activate window',
         });
         activate.connect('clicked', () => {
             this.close();
@@ -182,7 +182,7 @@ export class BottomTaskbarPreview {
         const tile = new St.Widget({
             style_class: 'vliq-taskbar-preview-tile',
             layout_manager: new Clutter.BinLayout(),
-            width: TILE_WIDTH,
+            width: this._tileWidth,
             reactive: true, track_hover: true,
         });
         tile.add_child(activate);
@@ -199,7 +199,7 @@ export class BottomTaskbarPreview {
             });
             close.connect('clicked', () => {
                 this.close();
-                try { window.delete(global.get_current_time?.() ?? 0); }
+                try { window.delete(global.get_current_time() ?? 0); }
                 catch (error) {
                     console.warn('[VLIQ][TaskbarPreview] close: ' + error);
                 }
@@ -218,8 +218,13 @@ export class BottomTaskbarPreview {
         const monitor = this._monitorForItem(item);
         if (!monitor)
             return;
+        const scale = Math.min((this._settings?.get_int('app-preview-size') ?? 100) / 100,
+            (monitor.width - GAP * 4) / TILE_WIDTH);
+        this._thumbWidth = Math.max(1, Math.round(THUMB_WIDTH * scale));
+        this._thumbHeight = Math.max(1, Math.round(THUMB_HEIGHT * scale));
+        this._tileWidth = this._thumbWidth + TILE_WIDTH - THUMB_WIDTH;
         const fit = Math.max(1, Math.floor(
-            (monitor.width - GAP * 3) / (TILE_WIDTH + GAP)));
+            (monitor.width - GAP * 3) / (this._tileWidth + GAP)));
         const shown = windows.slice(0, Math.min(MAX_WINDOWS, fit));
 
         this._hidePopup();
@@ -245,7 +250,7 @@ export class BottomTaskbarPreview {
                 });
             } else {
                 this._popupAddedAsChrome = false;
-                this._layout?.uiGroup?.add_child?.(popup);
+                this._layout?.uiGroup?.add_child(popup);
             }
             if (!this._popupOnStage(popup))
                 throw Error('preview chrome is not attached to the stage');
@@ -262,7 +267,7 @@ export class BottomTaskbarPreview {
             if (displayed === 0) {
                 popup.add_child(new St.Label({
                     style_class: 'vliq-taskbar-preview-empty',
-                    text: item.app?.get_name?.() ?? 'Application',
+                    text: item.app?.get_name() ?? 'Application',
                 }));
             }
             if (windows.length > shown.length) {
@@ -294,7 +299,7 @@ export class BottomTaskbarPreview {
                 this._queuePosition(popup, item);
             });
             this._placePopup(popup, item);
-            popup.show?.();
+            popup.show();
         } catch (error) {
             this._hidePopup();
             console.warn('[VLIQ][TaskbarPreview] attach failed: ' + error);
@@ -303,7 +308,7 @@ export class BottomTaskbarPreview {
 
     _popupOnStage(popup) {
         try {
-            return this._popup === popup && Boolean(popup.get_parent?.()) &&
+            return this._popup === popup && Boolean(popup.get_parent()) &&
                 (typeof popup.get_stage !== 'function' ||
                     popup.get_stage() === this._stage);
         } catch {
@@ -327,8 +332,8 @@ export class BottomTaskbarPreview {
     }
 
     _monitorForItem(item) {
-        const [x, y] = item?.button?.get_transformed_position?.() ?? [NaN, NaN];
-        const [w, h] = item?.button?.get_transformed_size?.() ??
+        const [x, y] = item?.button?.get_transformed_position() ?? [NaN, NaN];
+        const [w, h] = item?.button?.get_transformed_size() ??
             [item?.button?.width ?? 0, item?.button?.height ?? 0];
         const cx = x + w / 2, cy = y + h / 2;
         return (this._layout?.monitors ?? []).find(m =>
@@ -348,19 +353,19 @@ export class BottomTaskbarPreview {
         if (!monitor || !host)
             return;
 
-        const [buttonX, buttonY] = item.button.get_transformed_position?.() ??
+        const [buttonX, buttonY] = item.button.get_transformed_position() ??
             [monitor.x, monitor.y];
-        const [buttonW, buttonH] = item.button.get_transformed_size?.() ??
+        const [buttonW, buttonH] = item.button.get_transformed_size() ??
             [item.button.width ?? 36, item.button.height ?? 36];
-        const [, panelY] = panelBox?.get_transformed_position?.() ??
+        const [, panelY] = panelBox?.get_transformed_position() ??
             [0, monitor.y + monitor.height - 44];
-        const [hostX, hostY] = host.get_transformed_position?.() ?? [0, 0];
+        const [hostX, hostY] = host.get_transformed_position() ?? [0, 0];
 
-        const [, naturalWidth] = popup.get_preferred_width?.(-1) ?? [];
-        const [, naturalHeight] = popup.get_preferred_height?.(-1) ?? [];
+        const [, naturalWidth] = popup.get_preferred_width(-1) ?? [];
+        const [, naturalHeight] = popup.get_preferred_height(-1) ?? [];
         const width = Number.isFinite(naturalWidth) && naturalWidth > 0
-            ? naturalWidth : Math.max(TILE_WIDTH,
-                popup.get_children?.().length * (TILE_WIDTH + GAP));
+            ? naturalWidth : Math.max(this._tileWidth,
+                popup.get_children().length * (this._tileWidth + GAP));
         const height = Number.isFinite(naturalHeight) && naturalHeight > 0
             ? naturalHeight : 174;
         const centerX = buttonX + buttonW / 2;
@@ -393,7 +398,7 @@ export class BottomTaskbarPreview {
                 break;
             }
         }
-        // The original taskbar remains panel-anchored. Orb/Dock are anchored
+        // The original taskbar remains panel-anchored. Dock previews are anchored
         // to their icon's live position and fitted to their monitor.
         if (!side &&
             panelY >= monitor.y + monitor.height / 2 &&
@@ -436,11 +441,11 @@ export class BottomTaskbarPreview {
         for (const id of signals) {
             try { popup.disconnect(id); } catch {}
         }
-        try { popup.remove_all_transitions?.(); } catch {}
-        try { popup.hide?.(); } catch {}
+        try { popup.remove_all_transitions(); } catch {}
+        try { popup.hide(); } catch {}
         try {
             if (wasChrome)
-                this._layout?.removeChrome?.(popup);
+                this._layout?.removeChrome(popup);
         } catch {}
         try { popup.destroy(); } catch {}
     }

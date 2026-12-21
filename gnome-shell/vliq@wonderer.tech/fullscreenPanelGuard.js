@@ -16,23 +16,11 @@ export function primaryPanelIsFullscreen(layout, display) {
     const index = layout.primaryMonitor?.index ?? layout.primaryIndex;
     if (!Number.isInteger(index) || index < 0)
         return false;
-    try {
-        if (display.get_monitor_in_fullscreen?.(index))
-            return true;
-    } catch {}
-    try {
-        const focused = display.focus_window;
-        if (
-            focused?.is_fullscreen?.() &&
-            focused.get_monitor?.() === index
-        )
-            return true;
-    } catch {}
-    try {
-        return Boolean(layout.primaryMonitor?.inFullscreen);
-    } catch {
-        return false;
-    }
+    if (display.get_monitor_in_fullscreen(index))
+        return true;
+    const focused = display.focus_window;
+    return Boolean(layout.primaryMonitor?.inFullscreen ||
+        (focused?.is_fullscreen() && focused.get_monitor() === index));
 }
 
 export class FullscreenPanelChromeGuard {
@@ -109,7 +97,7 @@ export class FullscreenPanelChromeGuard {
                 // A full-desktop BrightnessContrastEffect is an offscreen
                 // postprocessing pass. Invalidate its scene once per state
                 // transition so a cached top-panel glass frame cannot linger.
-                this._layout?.uiGroup?.queue_redraw?.();
+                this._layout?.uiGroup?.queue_redraw();
             }
             const box = this._layout?.panelBox;
 
@@ -152,10 +140,10 @@ export class FullscreenPanelChromeGuard {
             // another system hid the glass, leave its state untouched.
             if (this._glassSuppressed) {
                 this._glassSuppressed = false;
-                const opacity = this._panel?.get_paint_opacity?.() ??
+                const opacity = this._panel?.get_paint_opacity() ??
                     this._panel?.opacity ?? 255;
                 background.opacity = opacity;
-                background.queue_redraw?.();
+                background.queue_redraw();
             }
         } catch (error) {
             console.warn(

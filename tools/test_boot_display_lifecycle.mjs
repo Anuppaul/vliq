@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const read = name => readFile(new URL('../gnome-shell/vliq@wonderer.tech/' + name, import.meta.url), 'utf8');
-const [display, runtime, cards] = await Promise.all(['displayColor.js','orbThemeRuntime.js','shellCards.js'].map(read));
+const [display, runtime, cards] = await Promise.all(['displayColor.js','runtime.js','shellCards.js'].map(read));
 class Signals {
     constructor(){this.handlers=new Map();this.seq=0;}
     connect(name,cb){const id=++this.seq;this.handlers.set(id,{name,cb});return id;}
@@ -70,6 +70,7 @@ const OverviewGlass = new Function('Main', 'GLASS_TEXT_PALETTE', 'console',
 )(Main, {light: '#ffffff', dark: '#000000'}, {log() {}});
 let disposedDisconnects = 0;
 class SignalActor extends Signals {
+    hide() {this.visible = false;}
     connectObject(...args) {
         const owner = args.pop();
         this._ownedIds = [];

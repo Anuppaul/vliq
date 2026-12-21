@@ -18,24 +18,6 @@ assert.doesNotMatch(spotlight, /LiquidEffect|WindowCloneManager|before-update|_c
     'native-only Spotlight must not have any shader scene allocation path');
 console.log('Native Spotlight allocation regression PASS');
 
-const orb = await readFile(new URL('orbGlass.js', root), 'utf8');
-const sampleStart = orb.indexOf('    _maybeSampleGlyph() {');
-const sampleEnd = orb.indexOf('    cleanup() {', sampleStart);
-assert.ok(sampleStart >= 0 && sampleEnd > sampleStart);
-const OrbSample = new Function('VLIQ_GLASS_ADAPTERS', 'GLib', 'finiteRect',
-    'return class {' + orb.slice(sampleStart, sampleEnd) + '}')(
-    {orb: {adaptiveText: true}}, {get_monotonic_time: () => 10000000}, () => false);
-const hiddenOrb = Object.assign(new OrbSample(), {
-    _orbFace: {visible: false, mapped: false}, _orbGlyph: {},
-    _lastSampleUs: 0, reads: 0,
-    _vendor: {getTransformedRect() {hiddenOrb.reads++; return null;}},
-});
-hiddenOrb._maybeSampleGlyph();
-assert.equal(hiddenOrb.reads, 0, 'hidden Orb must not request screenshot geometry');
-hiddenOrb._orbFace = {visible: true, mapped: true, opacity: 255};
-hiddenOrb._maybeSampleGlyph();
-assert.equal(hiddenOrb.reads, 1, 'visible Orb keeps normal adaptive contrast');
-console.log('Orb hidden sampling regression PASS');
 
 const effectSource = await readFile(new URL('vendor/liquid-glass/dist/liquidEffect.js', root), 'utf8');
 const paintStart = effectSource.indexOf('    vfunc_paint_target(_paintNode, paintContext) {');
@@ -164,10 +146,10 @@ assert.equal(banner.classes.size, 0);
 assert.equal(notificationManager._materials.size, 0);
 console.log('Notification allocation rollback regression PASS');
 
-for (const name of ['panelGlass.js','popupGlass.js','notificationGlass.js','orbGlass.js',
+for (const name of ['panelGlass.js','popupGlass.js','notificationGlass.js',
     'overviewCloseGlass.js','shellCards.js','overviewSearchGlass.js']) {
     const code = await readFile(new URL(name, root), 'utf8');
-    assert.match(code, /(material|liquidBox)\.connect\?\.\('destroy', \(\) => effect\.cleanup\?\.\(\)\);\s*\1\.add_effect\(effect\)/,
+    assert.match(code, /(material|liquidBox)\.connect\('destroy', \(\) => effect\.cleanup\?\.\(\)\);\s*\1\.add_effect\(effect\)/,
         name + ' must release effect registration and GPU resources on actor teardown');
 }
 const cleanupStart = effectSource.indexOf('    cleanup() {');
@@ -206,9 +188,9 @@ console.log('100-cycle effect teardown and asynchronous load regression PASS');
 
 
 
-const orbRuntime = await readFile(new URL('orbThemeRuntime.js', root), 'utf8');
-const scanStart = orbRuntime.indexOf('    _collectDockPreviewContainers() {');
-const scanEnd = orbRuntime.indexOf('    _dockPreviewSide(', scanStart);
+const runtimeSource = await readFile(new URL('runtime.js', root), 'utf8');
+const scanStart = runtimeSource.indexOf('    _collectDockPreviewContainers() {');
+const scanEnd = runtimeSource.indexOf('    _dockPreviewSide(', scanStart);
 let captureReads = 0;
 const node = (name, children = []) => ({get_name: () => name, get_children: () => children});
 const nativeDock = node('dashtodockDashContainer');
@@ -218,7 +200,13 @@ const vendorRoot = {get_name: () => 'lg-dock-background',
     get_children() {captureReads++; return [node('dashtodockDashContainer')];}};
 const uiRoot = node('uiGroup', [captureRoot, vendorRoot, node('native-wrapper', [nativeDock])]);
 const Scanner = new Function('Main','global','return class {' +
-    orbRuntime.slice(scanStart, scanEnd) + '}')({layoutManager:{uiGroup:uiRoot}}, {window_group:{}});
+    runtimeSource.slice(scanStart, scanEnd) + '}')({layoutManager:{uiGroup:uiRoot}}, {window_group:{}});
 assert.deepEqual(new Scanner()._collectDockPreviewContainers(), [nativeDock]);
-assert.equal(captureReads, 0, 'native Dock scan never walks managed capture trees');
+const concealed = {...captureRoot, mapped: false, get_name: () => 'hidden'};
+const autoHide = {...node('dashtodockContainer', [
+    {...node('slide', [nativeDock]), mapped: false},
+]), mapped: false};
+uiRoot.get_children = () => [concealed, autoHide];
+assert.deepEqual(new Scanner()._collectDockPreviewContainers(), [nativeDock]);
+assert.equal(captureReads, 0, 'skip managed and hidden trees while retaining auto-hide docks');
 console.log('Dock discovery capture-tree pruning PASS');

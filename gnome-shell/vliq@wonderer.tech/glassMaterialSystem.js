@@ -79,7 +79,6 @@ export const VLIQ_GLASS_ROLES = Object.freeze({
     osdCard: PREMIUM_CARD_ROLE,
     topPanel: PREMIUM_CARD_ROLE,
     dock: PREMIUM_CARD_ROLE,
-    orbCard: PREMIUM_CARD_ROLE,
 });
 
 export const VLIQ_GLASS_ADAPTERS = Object.freeze({
@@ -188,16 +187,6 @@ export const VLIQ_GLASS_ADAPTERS = Object.freeze({
         inheritGlobalBlur: true,
         preserveNativeGeometry: true,
     }),
-    orb: Object.freeze({
-        multiRegion: true,
-        sceneFpsCap: 24,
-        adaptiveText: true,
-        adaptiveDebounceMs: 180,
-        adaptiveResampleMs: 4000,
-        // Interactive refraction brightens gently under the cursor; shader
-        // response is bounded [0,1] and does not schedule extra GPU passes.
-        hoverResponse: 0.62,
-    }),
     spotlight: Object.freeze({
         multiRegion: true,
         sceneFpsCap: 24,
@@ -277,34 +266,34 @@ export function applyVLIQGlassRole(
 
     const [r, g, b] = tintColor;
 
-    effect.setTintColor?.(r, g, b);
-    effect.setTintStrength?.(tintStrength);
-    effect.setBlurRadius?.(
+    effect.setTintColor(r, g, b);
+    effect.setTintStrength(tintStrength);
+    effect.setBlurRadius(
         blurRadius ?? resolveRoleBlur(baseBlur, role)
     );
 
     if (cornerRadius !== null)
-        effect.setCornerRadius?.(cornerRadius);
+        effect.setCornerRadius(cornerRadius);
 
     effect.setSurfaceLightEnabled?.(role.surfaceLight);
     effect.setBlurMethod?.(role.blurMethod);
-    effect.setMultiRegionMode?.(multiRegion);
+    effect.setMultiRegionMode(multiRegion);
 
     if (brightness !== null)
-        effect.setBrightness?.(brightness);
+        effect.setBrightness(brightness);
     if (contrast !== null)
-        effect.setContrast?.(
+        effect.setContrast(
             Math.max(role.contrastFloor ?? 0, contrast)
         );
     if (saturation !== null)
-        effect.setSaturation?.(saturation);
+        effect.setSaturation(saturation);
 
     if (!role.settingsOwnOptics) {
         try {
             const uniforms = effect._uniforms;
             for (const [name, value] of Object.entries(role.optics))
                 uniforms?.set?.(name, value);
-            effect.queue_repaint?.();
+            effect.queue_repaint();
         } catch {
             // The public renderer API remains sufficient if internals change.
         }

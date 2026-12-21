@@ -69,6 +69,6 @@ assert.equal(effect.compositeReady, false);
 assert.equal(effect.compositeSerial, 2);
 geometry.regions = [[1200, 40, 150, 50]];
 paint();
-assert.equal(effect.compositeReady, true, 'multi-region Orb and Quick Settings can become ready');
+assert.equal(effect.compositeReady, true, 'multi-region Quick Settings can become ready');
 assert.equal(effect.compositeSerial, 3);
 console.log('GPU composite readiness tracks valid frames and recovers after skipped capture PASS');

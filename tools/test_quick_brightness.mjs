@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 
 const root = new URL('../gnome-shell/vliq@wonderer.tech/', import.meta.url);
 const src = await readFile(new URL('quickBrightness.js', root), 'utf8');
-const runtime = await readFile(new URL('orbThemeRuntime.js', root), 'utf8');
+const runtime = await readFile(new URL('runtime.js', root), 'utf8');
 const prefs = await readFile(new URL('prefs.js', root), 'utf8');
 const schema = await readFile(new URL(
     'schemas/org.gnome.shell.extensions.vliq.gschema.xml', root

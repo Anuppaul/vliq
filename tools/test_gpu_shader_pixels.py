@@ -73,7 +73,7 @@ def main():
         assert pixels[center + 3] == expected_alpha, f"{mode} lost glass at the center"
         for corner in (0, WIDTH - 1, (HEIGHT - 1) * WIDTH, WIDTH * HEIGHT - 1):
             assert pixels[4 * corner:4 * corner + 4] == bytes(4), f"{mode} painted corner {corner}"
-        # Orb and Quick Settings supply regions instead of a single dock rect.
+        # Quick Settings supply regions instead of a single dock rect.
         program["multi_region_mode"].value = 1
         program["region_count"].value = 0
         empty = (0, 0, 0, 0)

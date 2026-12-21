@@ -3,9 +3,9 @@ import {readFile} from 'node:fs/promises';
 
 const read = f => readFile(new URL(
     '../gnome-shell/vliq@wonderer.tech/' + f, import.meta.url), 'utf8');
-const [dock, panel, popup, shell, notify, orb, spotlight, css, overview] =
+const [dock, panel, popup, shell, notify, spotlight, css, overview] =
     await Promise.all(['liquidGlassDock.js', 'panelGlass.js', 'popupGlass.js',
-        'shellCards.js', 'notificationGlass.js', 'orbGlass.js',
+        'shellCards.js', 'notificationGlass.js',
         'spotlightGlass.js', 'runtime.css', 'overviewCloseGlass.js'].map(read));
 
 // Compile methods copied verbatim from shipped source, never a test stub.
@@ -86,6 +86,7 @@ const updatePopup = method(popup, 'updateAppearance(state) {',
     '_setSceneWindowCapture(', 'updateAppearance');
 let hidden = 0;
 const popupState = {_effect: {}, _milky: false,
+    _syncQuickFirstPaintFallback() {},
     _root: {hide() {hidden++;}},
     _dateInnerRoot: {hide() {hidden++;}}};
 updatePopup.call(popupState, {milky: true});
@@ -113,18 +114,12 @@ syncNotify.call({_appearance: {milky: true},
 assert.equal(hidden, 5);
 assert.equal(released, 2);
 
-// Orb and Spotlight retain native interactions but stop glass frame sync.
-const syncOrb = method(orb, '_syncRegions() {',
-    '_maybeSampleGlyph() {', '_syncRegions');
-syncOrb.call({_appearance: {milky: true},
-    _root: {hide() {hidden++;}}});
-assert.equal(hidden, 6);
 assert.doesNotMatch(spotlight, /LiquidEffect|WindowCloneManager|before-update|_syncLoopState\(/,
     'native-only Spotlight remains CSS-owned for all material modes');
 
 // All Liquid Glass surfaces now have Milky counterparts; GNOME headers
 // still stay black at 60%.
-assert.match(dock, /_nativeDockGlassVisible\(entry\)[\s\S]*?get_string\?\.\('glass-style'\) === 'milky'/);
+assert.match(dock, /_nativeDockGlassVisible\(entry\)[\s\S]*?get_string\('glass-style'\) === 'milky'/);
 assert.match(dock, /this\._syncNativeDockVisualState\(entry, true\)/);
 for (const cls of [
     '#panel.vliq-liquid-top-panel.vliq-full-header',
@@ -135,7 +130,6 @@ for (const cls of [
     'Missing fixed scoped Milky material: ' + cls);
 for (const cls of [
     '.vliq-native-notification-glass',
-    '.vliq-orb-face-v2',
     '.vliq-spotlight-glass-results',
     '.dash-background.vliq-ubuntu-dock-glass-background',
     '.vliq-milky-osd',

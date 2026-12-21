@@ -8,7 +8,12 @@
 // (capture/), and the animation drivers (animation/).
 export { setUtilsLogger, reportFrameLoopError } from './diagnostics/logging.js';
 export { ensureWindowActorAllocated, setWindowActorRescueMode, getWindowActorRescueMode, ensureGlassAllocated, setActorVisible } from './actors/allocation.js';
-export { setDiffWritesEnabled, isDiffWritesEnabled, invalidateCloneWriteCache, setTranslationIfChanged, setSizeIfChanged, setScaleIfChanged, setPivotIfChanged, setClipIfChanged, setPositionIfChanged, setCloneCulled, isCloneCulled, setOpacityIfChanged } from './actors/writes.js';
+export {
+    setDiffWritesEnabled, isDiffWritesEnabled, invalidateCloneWriteCache,
+    setTranslationIfChanged, setSizeIfChanged, setScaleIfChanged,
+    setPivotIfChanged, setClipIfChanged, setPositionIfChanged,
+    setCloneCulled, isCloneCulled, setOpacityIfChanged
+} from './actors/writes.js';
 export { setCaptureClipEnabled, isCaptureClipEnabled, setCloneCullEnabled, isCloneCullEnabled, setCullSiteEnabled, isCullSiteEnabled } from './capture/options.js';
 export { rectsIntersect, unionRectInto, getAllocatedSize, getTransformedRect, computeCaptureLayout, resolveMonitorGeometry } from './actors/geometry.js';
 export { crossFadeColorAt, shouldCrossFadeColors, lerpColorAt, setAdaptiveColorMode, getAdaptiveColorMode, resolveCrossFade, adaptiveColorTweener } from './animation/colors.js';

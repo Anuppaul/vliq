@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const root=new URL('../gnome-shell/vliq@wonderer.tech/',import.meta.url);
-const src=await readFile(new URL('orbThemeRuntime.js',root),'utf8');
+const src=await readFile(new URL('runtime.js',root),'utf8');
 const preview=await readFile(new URL('bottomTaskbarPreview.js',root),'utf8');
 let nextId=0;
 const timers=new Map(), errors=[], disconnected=[];
@@ -17,31 +17,15 @@ function methods(source,names) {
     }).join('\n');
 }
 const code=methods(src,[
-    ['disable()','_removeStaleLayers()'],
-    ['_scheduleOrbAutoHide()','_cancelOrbAutoHideTimer()'],
-    ['_cancelOrbAutoHideTimer()','_scheduleOrbAutoFade()'],
-    ['_scheduleOrbAutoFade()','_cancelOrbAutoFadeTimer()'],
-    ['_cancelOrbAutoFadeTimer()','_fadeOrbOut()'],
-    ['_cancelOpenTimer()','_cancelCloseTimer()'],
-    ['_cancelCloseTimer()','_openMenu('],
-    ['_cancelAppPreviewHide()','_hideAppPreview('],
+    ['disable()','_collectDockPreviewContainers()'],
     ['_releaseDockPreviewHook(','_scanDockHoverPreviews()'],
     ['_cleanupDockHoverPreviews()','_monitorAt('],
 ]);
 const Runtime=new Function('GLib','Main','RUNTIME_SINGLETON_KEY','logError',
     'return class Runtime {\n'+code+'\n}')(GLib,Main,'mock-runtime',(e,c)=>errors.push([e,c]));
 const rt=new Runtime();
-const settings={get_boolean:key=>key==='auto-hide-orb',get_int:()=>100,disconnect:id=>disconnected.push(id)};
-Object.assign(rt,{_settings:settings,_shellSettings:settings,_appSystem:settings,_settingsChangedId:10,
-    _rendererSettingsChangedId:15,_favoritesChangedId:11,_installedChangedId:12,_appStateChangedId:13,_monitorsChangedId:14,
-    _orb:{get_hover:()=>false},_disabled:false});
-rt._hideOrbToEdge=()=>{throw Error('obsolete timer fired');};
-rt._scheduleOrbAutoHide();
-const stale=timers.get(rt._orbAutoHideTimeoutId);
-rt._cancelOrbAutoHideTimer();rt._scheduleOrbAutoHide();
-const replacement=rt._orbAutoHideTimeoutId;
-stale();
-assert.equal(rt._orbAutoHideTimeoutId,replacement);
+const settings={get_boolean:()=>false,get_int:()=>100,disconnect:id=>disconnected.push(id)};
+Object.assign(rt,{_settings:settings,_rendererSettingsChangedId:15,_disabled:false});
 const released={};
 const mark=name=>()=>{released[name]=(released[name]??0)+1;};
 const fail=()=>{throw Error('foreign actor disposed');};
@@ -50,9 +34,7 @@ Object.assign(rt,{
     _displayColorManager:{cleanup:mark('color')},_quickBrightnessManager:{cleanup:mark('brightness')},
     _spotlightSearch:{destroy:fail},_searchSurfaceManager:{cleanup:mark('search')},
     _dragGrab:{dismiss:mark('grab')},_liquidGlassIntegration:{disable:mark('renderer')},
-    _startingBackend:{disable:mark('starting')},_closeMenu(){this._scheduleOrbAutoHide();this._scheduleOrbAutoFade();fail();},
-    _destroyClosingActors:mark('closing'),_hideOrbPageIndicator:mark('indicator'),_destroyGeometryActors:mark('geometry'),
-    _layer:{destroy:mark('layer')},_orbPageSession:{inactiveButtons:new Map([[1,[{destroy:mark('detached')}]]])},
+    _startingBackend:{disable:mark('starting')},
     _nativeDockIndicatorHooks:new Map(),_restoreNativeDockIndicator:()=>{},
 });
 const actor={disconnect:mark('actorSignal')};
@@ -61,13 +43,12 @@ const hook={hoverId:1,destroyId:2,labelVisibleId:3,labelIdleId:GLib.timeout_add(
 rt._dockPreviewHooks=new Map([[actor,hook]]);
 rt.disable();
 assert.equal(timers.size,0);
-assert.deepEqual(disconnected,[10,15,11,12,13,14]);
-for(const name of ['color','brightness','search','grab','renderer','starting','closing','indicator','geometry','layer','detached','labelSignal'])
+assert.deepEqual(disconnected,[15]);
+for(const name of ['color','brightness','search','renderer','starting','labelSignal'])
     assert.equal(released[name],1,name);
 assert.equal(released.actorSignal,2);
 assert.equal(rt._settings,null);
-assert.equal(rt._orbPageSession,null);
-assert.ok(errors.length>=3);
+assert.ok(errors.length>=2);
 rt.disable();
 assert.equal(released.renderer,1);
 const other=new Runtime(), dying={};

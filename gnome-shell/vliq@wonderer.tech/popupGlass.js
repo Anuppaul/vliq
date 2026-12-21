@@ -81,14 +81,14 @@ function finiteRect(values) {
 
 function readRadius(actor) {
     try {
-        actor.ensure_style?.();
-        const node = actor.get_theme_node?.();
+        actor.ensure_style();
+        const node = actor.get_theme_node();
         const values = [
             St.Corner.TOPLEFT,
             St.Corner.TOPRIGHT,
             St.Corner.BOTTOMRIGHT,
             St.Corner.BOTTOMLEFT,
-        ].map(corner => node?.get_border_radius?.(corner) ?? 0);
+        ].map(corner => node?.get_border_radius(corner) ?? 0);
         const radius = Math.max(...values);
         if (Number.isFinite(radius) && radius > 0)
             return radius;
@@ -147,7 +147,7 @@ function actorIsDescendantOf(actor, ancestor) {
     while (current && guard-- > 0) {
         if (current === ancestor)
             return true;
-        current = current.get_parent?.() ?? null;
+        current = current.get_parent() ?? null;
     }
 
     return false;
@@ -175,7 +175,7 @@ function quickCardState(actor) {
         if (pressed && selected && hovered && focused)
             return;
 
-        for (const child of node.get_children?.() ?? [])
+        for (const child of node.get_children() ?? [])
             walk(child);
     };
 
@@ -309,7 +309,7 @@ class PopupGlassSurface {
         this._quickFirstPaintFallback = false;
         this._quickCompositeBaseline = 0;
         this._quickCompositeCheckId = 0;
-        this._quickSignalEntries = [];
+        this._quickSignalEntries = new Map();
         this._quickThemeContext = null;
         this._quickThemeChangedId = 0;
         this._quickPatchedMenus = new Map();
@@ -324,7 +324,7 @@ class PopupGlassSurface {
         this._destroyed = false;
         this._openStateId = 0;
         const popupClasses = String(
-            this._box?.get_style_class_name?.() ??
+            this._box?.get_style_class_name() ??
             this._box?.style_class ??
             ''
         ).split(/\s+/);
@@ -415,7 +415,7 @@ class PopupGlassSurface {
 
         let guard = 32;
         while (
-            root?.get_parent?.() &&
+            root?.get_parent() &&
             root.get_parent() !== Main.layoutManager.uiGroup &&
             guard-- > 0
         ) {
@@ -423,7 +423,7 @@ class PopupGlassSurface {
         }
 
         return (
-            root?.get_parent?.() === Main.layoutManager.uiGroup
+            root?.get_parent() === Main.layoutManager.uiGroup
                 ? root
                 : null
         );
@@ -442,16 +442,16 @@ class PopupGlassSurface {
 
         // Recover stale wrapper/direct-material remnants from older VLIQ
         // revisions before installing the stage-level material.
-        const currentChild = this._bin.get_child?.() ?? null;
+        const currentChild = this._bin.get_child() ?? null;
         if (
             currentChild !== this._box &&
-            currentChild?.get_name?.() === 'vliq-popup-glass-stack' &&
-            this._box.get_parent?.() === currentChild
+            currentChild?.get_name() === 'vliq-popup-glass-stack' &&
+            this._box.get_parent() === currentChild
         ) {
             try {
                 currentChild.remove_child(this._box);
                 this._bin.set_child(this._box);
-                currentChild.destroy?.();
+                currentChild.destroy();
             } catch (error) {
                 console.error(
                     '[VLIQ][PopupGlass] stale wrapper recovery failed: ' +
@@ -461,20 +461,20 @@ class PopupGlassSurface {
             }
         }
 
-        for (const child of this._boxPointer.get_children?.() ?? []) {
+        for (const child of this._boxPointer.get_children() ?? []) {
             if (
                 child !== this._bin &&
-                child.get_name?.() === 'vliq-popup-glass-material'
+                child.get_name() === 'vliq-popup-glass-material'
             ) {
                 try {
-                    child.destroy?.();
+                    child.destroy();
                 } catch {
                     // Best-effort recovery from an older runtime.
                 }
             }
         }
 
-        if (this._bin.get_child?.() !== this._box)
+        if (this._bin.get_child() !== this._box)
             return false;
 
         this._radius = readRadius(this._box);
@@ -527,7 +527,7 @@ class PopupGlassSurface {
                 recursive = true;
                 break;
             }
-            ancestor = ancestor.get_parent?.() ?? null;
+            ancestor = ancestor.get_parent() ?? null;
         }
 
         if (overview && !recursive) {
@@ -536,10 +536,10 @@ class PopupGlassSurface {
                     source: overview,
                     reactive: false,
                 });
-                overviewSceneClone.set_name?.(
+                overviewSceneClone.set_name(
                     'vliq-popup-native-overview-scene'
                 );
-                overviewSceneClone.set_no_layout?.(true);
+                overviewSceneClone.set_no_layout(true);
                 overviewSceneClone.set_position(0, 0);
                 overviewSceneClone.set_size(1, 1);
                 overviewSceneClone.hide();
@@ -550,7 +550,7 @@ class PopupGlassSurface {
                 liquidBox.add_child(overviewSceneClone);
                 overviewSceneSource = overview;
             } catch (error) {
-                try { overviewSceneClone?.destroy?.(); } catch {}
+                try { overviewSceneClone?.destroy(); } catch {}
                 overviewSceneClone = null;
                 console.warn(
                     '[VLIQ][PopupGlass] Overview scene clone unavailable: ' +
@@ -572,16 +572,16 @@ class PopupGlassSurface {
             settings: this._settings,
             owner: 'vliq-popup',
         });
-        effect.setPadding?.(
+        effect.setPadding(
             this._surfaceAdapter?.shaderPadding ??
             GLASS_EDGE_PAD
         );
-        effect.setIsDock?.(false);
+        effect.setIsDock(false);
         effect.setSurfaceLightEnabled?.(true);
-        effect.setCornerRadius?.(this._radius);
+        effect.setCornerRadius(this._radius);
         effect.setBlurMethod?.(1);
         // Actor destruction must also release the vendor's strong effect registry.
-        liquidBox.connect?.('destroy', () => effect.cleanup?.());
+        liquidBox.connect('destroy', () => effect.cleanup?.());
         liquidBox.add_effect(effect);
 
         let dateInnerRoot = null;
@@ -613,7 +613,7 @@ class PopupGlassSurface {
                         dateInnerRoot,
                         root
                     );
-                    Main.layoutManager.uiGroup.set_child_below_sibling?.(
+                    Main.layoutManager.uiGroup.set_child_below_sibling(
                         dateInnerRoot,
                         paintRoot
                     );
@@ -621,7 +621,7 @@ class PopupGlassSurface {
             } else {
                 // Unknown hierarchy: fail safe by keeping material below other
                 // UI-group children rather than painting over native content.
-                Main.layoutManager.uiGroup.insert_child_at_index?.(
+                Main.layoutManager.uiGroup.insert_child_at_index(
                     root,
                     0
                 );
@@ -634,13 +634,13 @@ class PopupGlassSurface {
             }
         } catch (error) {
             try {
-                sceneManager.destroy?.();
+                sceneManager.destroy();
             } catch {}
             try {
-                dateInnerRoot?.destroy?.();
+                dateInnerRoot?.destroy();
             } catch {}
             try {
-                root.destroy?.();
+                root.destroy();
             } catch {}
 
             console.error(
@@ -650,13 +650,13 @@ class PopupGlassSurface {
             return false;
         }
 
-        this._box.add_style_class_name?.(GLASS_CLASS);
-        this._boxPointer.add_style_class_name?.(SHELL_CLASS);
+        this._box.add_style_class_name(GLASS_CLASS);
+        this._boxPointer.add_style_class_name(SHELL_CLASS);
         this._suppressNativeBoxPointerBorder();
         if (this._isDateMenu)
-            this._boxPointer.add_style_class_name?.(DATE_SHELL_CLASS);
+            this._boxPointer.add_style_class_name(DATE_SHELL_CLASS);
         if (this._isQuickSettings) {
-            this._boxPointer.add_style_class_name?.(QUICK_SHELL_CLASS);
+            this._boxPointer.add_style_class_name(QUICK_SHELL_CLASS);
             this._menu?.actor?.add_style_class_name?.(
                 QUICK_ROOT_CLASS
             );
@@ -670,7 +670,7 @@ class PopupGlassSurface {
         this._overviewSceneSource = overviewSceneSource;
         this._lastOverviewSceneGeometryKey = '';
         this._effect = effect;
-        this._syncQuickFirstPaintFallback?.();
+        this._syncQuickFirstPaintFallback();
         this._dateInnerRoot = dateInnerRoot;
         this._dateInnerLiquidBox = dateInnerLiquidBox;
         this._dateInnerClone = dateInnerClone;
@@ -681,20 +681,20 @@ class PopupGlassSurface {
                 'open-state-changed',
                 (_menu, isOpen) => {
                     if (!isOpen) {
-                        this._root?.hide?.();
-                        this._dateInnerRoot?.hide?.();
+                        this._root?.hide();
+                        this._dateInnerRoot?.hide();
                         this._invalidateGeometry();
                         this._cancelQuickCompositeCheck();
                         this._cancelDateTextSample();
-                        this._manager?._syncStageLoopState?.();
+                        this._manager?._syncStageLoopState();
                         return;
                     }
 
                     if (this._milky) {
                         if (this._isQuickSettings)
                             this._applyQuickThemeForegroundPolarity();
-                        this._root?.hide?.();
-                        this._dateInnerRoot?.hide?.();
+                        this._root?.hide();
+                        this._dateInnerRoot?.hide();
                         return;
                     }
 
@@ -712,7 +712,7 @@ class PopupGlassSurface {
                     this._lastSceneSyncUs = 0;
                     this._lastFullSyncUs = 0;
                     this._fullSyncDirty = true;
-                    this._manager?._ensureStageSync?.();
+                    this._manager?._ensureStageSync();
 
                     const needsCardRescan =
                         this._isDateMenu ||
@@ -734,8 +734,8 @@ class PopupGlassSurface {
                         );
                     }
                     this._invalidateGeometry();
-                    this._root?.queue_redraw?.();
-                    this._dateInnerRoot?.queue_redraw?.();
+                    this._root?.queue_redraw();
+                    this._dateInnerRoot?.queue_redraw();
                 }
             );
         } catch {
@@ -802,10 +802,10 @@ class PopupGlassSurface {
                 root?.remove_style_class_name?.('vliq-quick-foreground-dark');
                 root?.remove_style_class_name?.('vliq-quick-foreground-light');
             }
-            this._box.ensure_style?.();
+            this._box.ensure_style();
             const color =
-                this._box.get_theme_node?.()
-                    ?.get_foreground_color?.();
+                this._box.get_theme_node()
+                    ?.get_foreground_color();
             if (color)
                 useDarkText = this._milky || rgbLuminance(
                     color.red, color.green, color.blue
@@ -856,7 +856,7 @@ class PopupGlassSurface {
                     this._applyQuickThemeForegroundPolarity();
                     this._quickRegionDirty = true;
                     this._fullSyncDirty = true;
-                    this._dateInnerRoot?.queue_redraw?.();
+                    this._dateInnerRoot?.queue_redraw();
 
                     if (this._surfaceAdapter?.adaptiveText) {
                         this._scheduleDateTextSample(
@@ -877,11 +877,9 @@ class PopupGlassSurface {
             this._quickThemeContext &&
             this._quickThemeChangedId
         ) {
-            try {
-                this._quickThemeContext.disconnect(
-                    this._quickThemeChangedId
-                );
-            } catch {}
+            this._quickThemeContext.disconnect(
+                this._quickThemeChangedId
+            );
         }
 
         this._quickThemeContext = null;
@@ -931,21 +929,27 @@ class PopupGlassSurface {
     }
 
     _clearQuickSignalEntries() {
-        for (const {obj, id} of this._quickSignalEntries) {
-            try {
-                obj?.disconnect?.(id);
-            } catch {}
+        for (const [actor, ids] of this._quickSignalEntries) {
+            for (const id of ids)
+                actor.disconnect(id);
         }
-        this._quickSignalEntries = [];
+        this._quickSignalEntries.clear();
     }
 
     _watchQuickActor(actor) {
-        if (
-            !this._isQuickSettings ||
-            !actor
-        ) {
+        if (!this._isQuickSettings || !actor || this._quickSignalEntries.has(actor))
             return;
-        }
+
+        // A slider or toggle can disappear while the popup stays attached.
+        const ids = [actor.connect('destroy', () => {
+            this._quickSignalEntries.delete(actor);
+            this._quickSelectedState.delete(actor);
+            this._dateCardTextState.delete(actor);
+            this._dateCardResponses.delete(actor);
+            this._dateCardActors = this._dateCardActors.filter(item => item !== actor);
+            this._quickNeedsRescan = true;
+        })];
+        this._quickSignalEntries.set(actor, ids);
 
         const markDirty = () => {
             this._syncQuickSelectedClasses();
@@ -959,7 +963,7 @@ class PopupGlassSurface {
             // gesture. One queued redraw is sufficient until the next sync
             // consumes the dirty flag.
             if (!wasDirty)
-                this._dateInnerRoot?.queue_redraw?.();
+                this._dateInnerRoot?.queue_redraw();
         };
 
         for (const signal of [
@@ -971,14 +975,7 @@ class PopupGlassSurface {
             'notify::allocation',
         ]) {
             try {
-                const id = actor.connect(
-                    signal,
-                    markDirty
-                );
-                this._quickSignalEntries.push({
-                    obj: actor,
-                    id,
-                });
+                ids.push(actor.connect(signal, markDirty));
             } catch {
                 // Not every card actor exposes every property notification.
             }
@@ -1114,7 +1111,7 @@ class PopupGlassSurface {
                 }
             }
 
-            for (const child of actor.get_children?.() ?? [])
+            for (const child of actor.get_children() ?? [])
                 walk(child, systemItem);
         };
 
@@ -1157,9 +1154,9 @@ class PopupGlassSurface {
                     return aOverlay - bOverlay;
 
                 const [ax, ay] =
-                    a.actor.get_transformed_position?.() ?? [0, 0];
+                    a.actor.get_transformed_position() ?? [0, 0];
                 const [bx, by] =
-                    b.actor.get_transformed_position?.() ?? [0, 0];
+                    b.actor.get_transformed_position() ?? [0, 0];
                 return (ay - by) || (ax - bx);
             });
         }
@@ -1239,7 +1236,7 @@ class PopupGlassSurface {
 
             if (nextRadius !== this._dateInnerRadius) {
                 this._dateInnerRadius = nextRadius;
-                this._dateInnerEffect?.setCornerRadius?.(
+                this._dateInnerEffect?.setCornerRadius(
                     nextRadius
                 );
             }
@@ -1341,7 +1338,7 @@ class PopupGlassSurface {
             if (
                 !actor?.visible ||
                 !actor?.mapped ||
-                (actor.get_paint_opacity?.() ?? actor.opacity ?? 255) <= 0
+                (actor.get_paint_opacity() ?? actor.opacity ?? 255) <= 0
             ) {
                 continue;
             }
@@ -1457,7 +1454,7 @@ class PopupGlassSurface {
         ) {
             this._lastInnerResolutionW = screenW;
             this._lastInnerResolutionH = screenH;
-            this._dateInnerEffect.setResolution?.(
+            this._dateInnerEffect.setResolution(
                 screenW,
                 screenH
             );
@@ -1494,7 +1491,7 @@ class PopupGlassSurface {
         }
 
         if (regionsChanged) {
-            this._dateInnerEffect.setGlassRegions?.(
+            this._dateInnerEffect.setGlassRegions(
                 shaderRegions
             );
             this._lastInnerRegions =
@@ -1601,7 +1598,7 @@ class PopupGlassSurface {
                             });
                         } catch {
                             try {
-                                stream?.close?.(null);
+                                stream?.close(null);
                             } catch {}
                             resolve(null);
                         }
@@ -1609,7 +1606,7 @@ class PopupGlassSurface {
                 );
             } catch {
                 try {
-                    stream?.close?.(null);
+                    stream?.close(null);
                 } catch {}
                 resolve(null);
             }
@@ -1797,7 +1794,7 @@ class PopupGlassSurface {
         if (this._isQuickSettings) {
             const classes = actorClasses(actor);
             if (classes.includes('quick-toggle-menu')) {
-                const parent = actor.get_parent?.() ?? null;
+                const parent = actor.get_parent() ?? null;
                 if (
                     parent &&
                     actorClasses(parent).includes(
@@ -1821,8 +1818,8 @@ class PopupGlassSurface {
         // Polarity also drives the adaptive material tint on Quick Settings,
         // so repaint only when the decision actually changes.
         if (this._isQuickSettings) {
-            this._dateInnerEffect?.queue_repaint?.();
-            this._dateInnerRoot?.queue_redraw?.();
+            this._dateInnerEffect?.queue_repaint();
+            this._dateInnerRoot?.queue_redraw();
         }
     }
 
@@ -1831,9 +1828,7 @@ class PopupGlassSurface {
         this._dateTextSampleQueued = false;
 
         if (this._dateTextSampleSourceId) {
-            try {
-                GLib.source_remove(this._dateTextSampleSourceId);
-            } catch {}
+            GLib.source_remove(this._dateTextSampleSourceId);
             this._dateTextSampleSourceId = 0;
         }
     }
@@ -1982,10 +1977,10 @@ class PopupGlassSurface {
         // Remove the previous menu-wide polarity classes. Kept here as a
         // hot-swap cleanup path so a runtime revision can transition from the
         // old global scheme without requiring a Shell restart.
-        this._box?.remove_style_class_name?.(
+        this._box?.remove_style_class_name(
             DATE_TEXT_LIGHT_CLASS
         );
-        this._box?.remove_style_class_name?.(
+        this._box?.remove_style_class_name(
             DATE_TEXT_DARK_CLASS
         );
 
@@ -2026,9 +2021,7 @@ class PopupGlassSurface {
     _cancelQuickCompositeCheck() {
         if (!this._quickCompositeCheckId)
             return;
-        try {
-            GLib.source_remove(this._quickCompositeCheckId);
-        } catch {}
+        GLib.source_remove(this._quickCompositeCheckId);
         this._quickCompositeCheckId = 0;
     }
 
@@ -2049,9 +2042,9 @@ class PopupGlassSurface {
             return;
         this._quickFirstPaintFallback = pending;
         if (pending)
-            this._box.add_style_class_name?.('vliq-quick-first-paint');
+            this._box.add_style_class_name('vliq-quick-first-paint');
         else {
-            this._box.remove_style_class_name?.('vliq-quick-first-paint');
+            this._box.remove_style_class_name('vliq-quick-first-paint');
             if (!this._milky && this._menu?.isOpen &&
                 this._surfaceAdapter?.adaptiveText)
                 this._scheduleDateTextSample(
@@ -2071,10 +2064,10 @@ class PopupGlassSurface {
         this._milky = state.milky === true;
         if (this._isQuickSettings)
             this._applyQuickThemeForegroundPolarity();
-        this._syncQuickFirstPaintFallback?.();
+        this._syncQuickFirstPaintFallback();
         if (this._milky) {
-            this._root?.hide?.();
-            this._dateInnerRoot?.hide?.();
+            this._root?.hide();
+            this._dateInnerRoot?.hide();
             return;
         }
         if (wasMilky)
@@ -2101,20 +2094,9 @@ class PopupGlassSurface {
                 }
                 : state;
 
-        let brightness = null;
-        let contrast = null;
-        let saturation = null;
-
-        try {
-            brightness =
-                this._settings.get_double('menu-brightness');
-            contrast =
-                this._settings.get_double('menu-contrast');
-            saturation =
-                this._settings.get_double('menu-saturation');
-        } catch {
-            // Shared role defaults still produce the approved material.
-        }
+        const brightness = this._settings.get_double('menu-brightness');
+        const contrast = this._settings.get_double('menu-contrast');
+        const saturation = this._settings.get_double('menu-saturation');
 
         if (this._isQuickSettings) {
             applyVLIQGlassRole(
@@ -2141,22 +2123,22 @@ class PopupGlassSurface {
                 }
             );
         } else {
-            this._effect.setTintColor?.(
+            this._effect.setTintColor(
                 (profile.r ?? 255) / 255,
                 (profile.g ?? 255) / 255,
                 (profile.b ?? 255) / 255
             );
-            this._effect.setTintStrength?.(profile.opacity ?? 0.02);
-            this._effect.setBlurRadius?.(profile.blur ?? 7);
-            this._effect.setCornerRadius?.(this._radius);
+            this._effect.setTintStrength(profile.opacity ?? 0.02);
+            this._effect.setBlurRadius(profile.blur ?? 7);
+            this._effect.setCornerRadius(this._radius);
             this._effect.setBlurMethod?.(1);
 
             if (brightness !== null)
-                this._effect.setBrightness?.(brightness);
+                this._effect.setBrightness(brightness);
             if (contrast !== null)
-                this._effect.setContrast?.(contrast);
+                this._effect.setContrast(contrast);
             if (saturation !== null)
-                this._effect.setSaturation?.(saturation);
+                this._effect.setSaturation(saturation);
         }
 
         if (
@@ -2190,7 +2172,7 @@ class PopupGlassSurface {
             try {
                 this._effect._uniforms?.set?.('shadow_radius', 0);
                 this._effect._uniforms?.set?.('shadow_intensity', 0);
-                this._effect.queue_repaint?.();
+                this._effect.queue_repaint();
             } catch {
                 // Renderer internals are optional.
             }
@@ -2198,8 +2180,8 @@ class PopupGlassSurface {
 
         // Outer + nested Quick Settings now consume the same live
         // brightness/contrast/saturation values resolved above.
-        this._root?.queue_redraw?.();
-        this._dateInnerRoot?.queue_redraw?.();
+        this._root?.queue_redraw();
+        this._dateInnerRoot?.queue_redraw();
         if (this._isQuickSettings && this._menu?.isOpen &&
             this._surfaceAdapter?.adaptiveText)
             this._scheduleDateTextSample(
@@ -2228,13 +2210,13 @@ class PopupGlassSurface {
             // works in the old vendored class too, even if its per-frame
             // sync re-shows a child clone. Do not hide the wallpaper mirror.
             if (enabled)
-                windowActors.show?.();
+                windowActors.show();
             else
-                windowActors.hide?.();
+                windowActors.hide();
             changed = true;
         }
         if (changed && !nativeChanged)
-            scene.container?.queue_redraw?.();
+            scene.container?.queue_redraw();
 
         return changed;
     }
@@ -2263,9 +2245,9 @@ class PopupGlassSurface {
             return false;
 
         if (active)
-            clone.show?.();
+            clone.show();
         else
-            clone.hide?.();
+            clone.hide();
         return true;
     }
 
@@ -2321,7 +2303,7 @@ class PopupGlassSurface {
             Math.abs((clone.scale_x ?? 1) - scaleX) > 0.0001 ||
             Math.abs((clone.scale_y ?? 1) - scaleY) > 0.0001
         ) {
-            clone.set_scale?.(scaleX, scaleY);
+            clone.set_scale(scaleX, scaleY);
         }
         // The existing popup-root clip contains the entire source to the
         // necessary Date glass/blur margin. No fullscreen opaque overlay.
@@ -2366,17 +2348,17 @@ class PopupGlassSurface {
         this._lastSceneSyncUs = 0;
         this._lastFullSyncUs = 0;
         this._fullSyncDirty = true;
-        this._root?.queue_redraw?.();
-        this._effect?.queue_repaint?.();
-        this._dateInnerRoot?.queue_redraw?.();
+        this._root?.queue_redraw();
+        this._effect?.queue_repaint();
+        this._dateInnerRoot?.queue_redraw();
         return true;
     }
 
     syncFrame() {
         if (this._destroyed)
             return;
-        this._syncQuickFirstPaintFallback?.();
-        this._queueQuickCompositeCheck?.();
+        this._syncQuickFirstPaintFallback();
+        this._queueQuickCompositeCheck();
         if (this._milky)
             return; // No shader frame or backdrop clones for native Milky.
 
@@ -2429,7 +2411,7 @@ class PopupGlassSurface {
             this._root?.visible &&
             this._sceneCaptureRect
         ) {
-            this._sceneManager?.sync?.();
+            this._sceneManager?.sync();
             this._lastSceneSyncUs = nowUs;
             return;
         }
@@ -2437,7 +2419,7 @@ class PopupGlassSurface {
         // Clutter may not have mapped/allocated the native box yet. Retain
         // the work until a full sync succeeds, even at unchanged coordinates.
         this._fullSyncDirty = !this._sync(false);
-        this._syncQuickFirstPaintFallback?.();
+        this._syncQuickFirstPaintFallback();
     }
 
     _measure() {
@@ -2451,7 +2433,7 @@ class PopupGlassSurface {
             return null;
 
         const opacity =
-            actor.get_paint_opacity?.() ??
+            actor.get_paint_opacity() ??
             actor.opacity ??
             255;
 
@@ -2487,8 +2469,8 @@ class PopupGlassSurface {
     _sync(shaderOnly) {
         if (this._milky) {
             if (!shaderOnly) {
-                this._root?.hide?.();
-                this._dateInnerRoot?.hide?.();
+                this._root?.hide();
+                this._dateInnerRoot?.hide();
             }
             return true; // Native Milky menu: no offscreen scene sync.
         }
@@ -2506,24 +2488,24 @@ class PopupGlassSurface {
 
         if (
             !shaderOnly &&
-            paintRoot?.get_parent?.() === Main.layoutManager.uiGroup
+            paintRoot?.get_parent() === Main.layoutManager.uiGroup
         ) {
             try {
-                if (this._root?.get_parent?.() === Main.layoutManager.uiGroup) {
-                    Main.layoutManager.uiGroup.set_child_below_sibling?.(
+                if (this._root?.get_parent() === Main.layoutManager.uiGroup) {
+                    Main.layoutManager.uiGroup.set_child_below_sibling(
                         this._root,
                         paintRoot
                     );
                 }
                 if (
-                    this._dateInnerRoot?.get_parent?.() ===
+                    this._dateInnerRoot?.get_parent() ===
                     Main.layoutManager.uiGroup
                 ) {
-                    Main.layoutManager.uiGroup.set_child_above_sibling?.(
+                    Main.layoutManager.uiGroup.set_child_above_sibling(
                         this._dateInnerRoot,
                         this._root
                     );
-                    Main.layoutManager.uiGroup.set_child_below_sibling?.(
+                    Main.layoutManager.uiGroup.set_child_below_sibling(
                         this._dateInnerRoot,
                         paintRoot
                     );
@@ -2539,9 +2521,9 @@ class PopupGlassSurface {
             if (!shaderOnly) {
                 this._sceneCaptureRect = null;
                 if (this._root?.visible)
-                    this._root.hide?.();
+                    this._root.hide();
                 if (this._dateInnerRoot?.visible)
-                    this._dateInnerRoot.hide?.();
+                    this._dateInnerRoot.hide();
             }
             return false;
         }
@@ -2597,7 +2579,7 @@ class PopupGlassSurface {
             this._lastShaderW = glassW;
             this._lastShaderH = glassH;
 
-            this._effect?.setGlassGeometry?.(
+            this._effect?.setGlassGeometry(
                 glassX,
                 glassY,
                 glassW,
@@ -2611,7 +2593,7 @@ class PopupGlassSurface {
         ) {
             this._lastEffectResolutionW = screenW;
             this._lastEffectResolutionH = screenH;
-            this._effect?.setResolution?.(
+            this._effect?.setResolution(
                 screenW,
                 screenH
             );
@@ -2818,13 +2800,13 @@ class PopupGlassSurface {
             nowUs - this._lastSceneSyncUs >= intervalUs;
 
         if (sceneDue) {
-            this._sceneManager?.setOffset?.(
+            this._sceneManager?.setOffset(
                 -monitorX,
                 -monitorY
             );
-            this._sceneManager?.setCullRect?.(captureRect);
+            this._sceneManager?.setCullRect(captureRect);
             this._sceneManager?.applyBgCloneClip?.(captureRect);
-            this._sceneManager?.sync?.();
+            this._sceneManager?.sync();
             this._lastSceneSyncUs = nowUs;
         }
 
@@ -2846,11 +2828,11 @@ class PopupGlassSurface {
         }
 
         if (!this._root.visible) {
-            this._root.show?.();
+            this._root.show();
             // Showing a prewarmed actor with a pending allocation must also
             // let its parent allocate the full-monitor capture container.
-            this._root.queue_relayout?.();
-            this._root.get_parent?.()?.queue_relayout?.();
+            this._root.queue_relayout();
+            this._root.get_parent()?.queue_relayout();
         }
 
         if (
@@ -2858,7 +2840,7 @@ class PopupGlassSurface {
             this._dateInnerRegionCount > 0 &&
             !this._dateInnerRoot.visible
         ) {
-            this._dateInnerRoot.show?.();
+            this._dateInnerRoot.show();
         }
         return true;
     }
@@ -2918,11 +2900,11 @@ class PopupGlassSurface {
         } catch {}
 
         try {
-            this._box?.remove_style_class_name?.(GLASS_CLASS);
-            this._box?.remove_style_class_name?.('vliq-quick-first-paint');
+            this._box?.remove_style_class_name(GLASS_CLASS);
+            this._box?.remove_style_class_name('vliq-quick-first-paint');
             this._quickFirstPaintFallback = false;
-            this._box?.remove_style_class_name?.(DATE_TEXT_LIGHT_CLASS);
-            this._box?.remove_style_class_name?.(DATE_TEXT_DARK_CLASS);
+            this._box?.remove_style_class_name(DATE_TEXT_LIGHT_CLASS);
+            this._box?.remove_style_class_name(DATE_TEXT_DARK_CLASS);
 
             for (const actor of this._dateCardActors) {
                 try {
@@ -2944,7 +2926,7 @@ class PopupGlassSurface {
 
                     if (this._isQuickSettings) {
                         const parent =
-                            actor.get_parent?.() ?? null;
+                            actor.get_parent() ?? null;
                         if (
                             parent &&
                             actorClasses(parent).includes(
@@ -2961,9 +2943,9 @@ class PopupGlassSurface {
                     }
                 } catch {}
             }
-            this._boxPointer?.remove_style_class_name?.(SHELL_CLASS);
-            this._boxPointer?.remove_style_class_name?.(DATE_SHELL_CLASS);
-            this._boxPointer?.remove_style_class_name?.(QUICK_SHELL_CLASS);
+            this._boxPointer?.remove_style_class_name(SHELL_CLASS);
+            this._boxPointer?.remove_style_class_name(DATE_SHELL_CLASS);
+            this._boxPointer?.remove_style_class_name(QUICK_SHELL_CLASS);
             this._menu?.actor?.remove_style_class_name?.(
                 QUICK_ROOT_CLASS
             );
@@ -2971,15 +2953,15 @@ class PopupGlassSurface {
 
         // Destroy the clone layer before its source (root).
         try {
-            this._dateInnerRoot?.destroy?.();
+            this._dateInnerRoot?.destroy();
         } catch {}
 
         try {
-            this._sceneManager?.destroy?.();
+            this._sceneManager?.destroy();
         } catch {}
 
         try {
-            this._root?.destroy?.();
+            this._root?.destroy();
         } catch {}
 
         this._root = null;
@@ -3182,7 +3164,7 @@ export class PopupGlassManager {
     _panelHoverSwitchEnabled() {
         try {
             return Boolean(
-                this._vliqSettings?.get_boolean?.(
+                this._vliqSettings?.get_boolean(
                     'panel-menu-hover-switch'
                 )
             );
@@ -3194,25 +3176,21 @@ export class PopupGlassManager {
     }
 
     _panelHoverSwitchDelayMs() {
-        try {
-            const value =
-                this._vliqSettings?.get_int?.(
-                    'panel-menu-hover-delay-ms'
-                );
-            if (Number.isFinite(value))
-                return Math.max(0, Math.min(1000, value));
-        } catch {}
+        const value =
+            this._vliqSettings?.get_int(
+                'panel-menu-hover-delay-ms'
+            );
+        if (Number.isFinite(value))
+            return Math.max(0, Math.min(1000, value));
 
         return DEFAULT_PANEL_MENU_HOVER_DWELL_MS;
     }
 
     _cancelPanelHoverSwitch() {
         if (this._panelHoverSwitchSourceId) {
-            try {
-                GLib.source_remove(
-                    this._panelHoverSwitchSourceId
-                );
-            } catch {}
+            GLib.source_remove(
+                this._panelHoverSwitchSourceId
+            );
             this._panelHoverSwitchSourceId = 0;
         }
         this._panelHoverSwitchTarget = null;
@@ -3228,7 +3206,7 @@ export class PopupGlassManager {
         this._panelMenuHoverSignals.delete(menu);
 
         try {
-            watched.actor?.disconnect?.(
+            watched.actor?.disconnect(
                 watched.id
             );
         } catch {}
@@ -3467,17 +3445,7 @@ export class PopupGlassManager {
 
                 // Keyboard navigation is the only manager-driven transition
                 // that bypasses the hover policy.
-                let focusedMenu = null;
-                try {
-                    const keyFocus =
-                        global.stage.get_key_focus?.() ??
-                        null;
-                    focusedMenu =
-                        this._findMenuForSource?.(
-                            keyFocus
-                        ) ?? null;
-                } catch {}
-
+                const focusedMenu = this._findMenuForSource(global.stage.get_key_focus());
                 if (focusedMenu === newMenu) {
                     owner._cancelPanelHoverSwitch();
                     return originalChangeMenu.call(
@@ -3600,11 +3568,9 @@ export class PopupGlassManager {
             this._vliqSettings &&
             this._panelHoverSettingId
         ) {
-            try {
-                this._vliqSettings.disconnect(
-                    this._panelHoverSettingId
-                );
-            } catch {}
+            this._vliqSettings.disconnect(
+                this._panelHoverSettingId
+            );
         }
         this._panelHoverSettingId = 0;
 
@@ -3612,11 +3578,9 @@ export class PopupGlassManager {
             this._vliqSettings &&
             this._panelHoverDelaySettingId
         ) {
-            try {
-                this._vliqSettings.disconnect(
-                    this._panelHoverDelaySettingId
-                );
-            } catch {}
+            this._vliqSettings.disconnect(
+                this._panelHoverDelaySettingId
+            );
         }
         this._panelHoverDelaySettingId = 0;
 
@@ -3668,11 +3632,9 @@ export class PopupGlassManager {
 
     _cancelSystemPopupPrewarm() {
         if (this._systemPopupPrewarmSourceId) {
-            try {
-                GLib.source_remove(
-                    this._systemPopupPrewarmSourceId
-                );
-            } catch {}
+            GLib.source_remove(
+                this._systemPopupPrewarmSourceId
+            );
             this._systemPopupPrewarmSourceId = 0;
         }
         this._systemPopupPrewarmQueue = [];
@@ -3770,9 +3732,7 @@ export class PopupGlassManager {
         if (!this._stageSyncId)
             return;
 
-        try {
-            global.stage.disconnect(this._stageSyncId);
-        } catch {}
+        global.stage.disconnect(this._stageSyncId);
         this._stageSyncId = 0;
     }
 
@@ -3799,9 +3759,7 @@ export class PopupGlassManager {
         if (!sourceId)
             return;
 
-        try {
-            GLib.source_remove(sourceId);
-        } catch {}
+        GLib.source_remove(sourceId);
         this._pendingAttachSources.delete(menu);
     }
 
@@ -3916,7 +3874,7 @@ export class PopupGlassManager {
             menu.box?.style_class ??
             '';
         const sourceName =
-            menu.sourceActor?.get_name?.() ??
+            menu.sourceActor?.get_name() ??
             menu.sourceActor?.constructor?.name ??
             '';
 
@@ -3975,9 +3933,7 @@ export class PopupGlassManager {
         this._uninstallPanelHoverSwitchDebounce();
 
         for (const [menu, sourceId] of this._pendingAttachSources) {
-            try {
-                GLib.source_remove(sourceId);
-            } catch {}
+            GLib.source_remove(sourceId);
             this._pendingAttachSources.delete(menu);
         }
 

@@ -4,7 +4,6 @@
 
 VLIQ is a GNOME Shell material replacement, not a replacement desktop UI.
 
-The VLIQ Orb remains with its full radial launcher, tooltips, running indicators, live app previews, drag behavior and idle hide/fade. The separate floating dock and unrelated desktop-replacement paths are retired.
 
 For every supported Shell surface VLIQ preserves:
 
@@ -130,12 +129,6 @@ Top panel, OSD and native Ubuntu Dock/Dash-to-Dock continue to use the vendored 
 - removed Shell actor subtrees are released after one idle turn, preserving synchronous native GNOME reparenting while disconnecting genuinely detached nodes;
 - taskbar notification handlers are released on destroy, removal or count reconciliation, rather than waiting for the entire notification source to disappear;
 - Calendar contrast analysis is separate from the GPU glass renderer: one bounded Shell.Screenshot CPU luminance sample on open (520ms delay) and, while the Date Menu stays open, a 12-second refresh for changing backdrops. Quick Settings remains sampled on open/expansion only. This is a deliberate readability/performance tradeoff, **not** evidence of measured FPS savings.
-
-## Orb
-
-orbThemeRuntime.js owns only the Orb and the Liquid Glass integration.
-
-The Orb is draggable, supports idle hide/fade, toggles GNOME Applications on click, and opens its radial application launcher on hover. The radial launcher retains tooltips, running indicators and live app previews. There is no separate floating dock.
 
 ## GTK/libadwaita boundary
 

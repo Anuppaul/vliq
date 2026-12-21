@@ -38,7 +38,7 @@ assert.doesNotMatch(generated,/url\(|background-repeat:\s*repeat/);
 // the same fixed white material. No additional actor is constructed.
 for(const target of [
     '.vliq-native-notification-glass',
-    '.vliq-orb-face-v2','.vliq-app-button','.vliq-app-preview-card',
+    '.vliq-app-preview-card',
     '.vliq-spotlight-glass-results','.vliq-ubuntu-dock-glass-background',
     '.vliq-milky-osd','#overviewGroup .window-close',
 ]){
@@ -47,7 +47,6 @@ for(const target of [
 }
 for(const target of [
     '.vliq-global-milky .vliq-native-notification-glass',
-    '.vliq-global-milky .vliq-orb-face-v2',
     '.vliq-global-milky .dash-background',
 ]){
     assert.ok(css.includes(target),
@@ -89,12 +88,6 @@ assert.match(panel.style,/rgba\(245,249,255,0\.600\)/);
 assert.match(quick.style,/rgba\(245,249,255,0\.920\)/);
 assert.match(date.style,/rgba\(245,249,255,0\.920\)/);
 assert.ok(quick.style.startsWith('padding:3px;'));
-mode._layoutMode='split';
-painter.sync(milkyCardActors(panel,mode,state),state);
-assert.equal(panel.style,'height:36px;');
-assert.match(left.style,/rgba\(0,0,0,0\.600\)/);
-assert.equal(center.style,'');
-assert.match(right.style,/rgba\(0,0,0,0\.600\)/);
 mode._layoutMode='bottom';
 painter.sync(milkyCardActors(panel,mode,{...state,systemDarkTaskbar:true}),
     {...state,systemDarkTaskbar:true});

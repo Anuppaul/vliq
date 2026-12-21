@@ -199,7 +199,7 @@ export class SharedAdaptiveTextManager {
         const dateMenu = panel.statusArea?.dateMenu;
         const label = dateMenu?._clockDisplay ??
             dateMenu?.label_actor ?? null;
-        return label instanceof St.Label && label.get_parent?.()
+        return label instanceof St.Label && label.get_parent()
             ? label : null;
     }
 
@@ -247,10 +247,12 @@ export class SharedAdaptiveTextManager {
             found.add(dateClock);
 
         const walk = actor => {
-            if (!actor)
+            // Unmapped branches cannot contribute a visible sample. Revisit
+            // them on the next scan after mapping, including overview search.
+            if (!actor || actor.mapped === false)
                 return;
 
-            const name = actor.get_name?.() ?? '';
+            const name = actor.get_name() ?? '';
             const spotlightTree =
                 name.startsWith(
                     'vliq-spotlight'
@@ -269,7 +271,7 @@ export class SharedAdaptiveTextManager {
             if (this._isTarget(actor))
                 found.add(actor);
 
-            for (const child of actor.get_children?.() ?? [])
+            for (const child of actor.get_children() ?? [])
                 walk(child);
         };
 
@@ -337,7 +339,7 @@ export class SharedAdaptiveTextManager {
             return Boolean(
                 actor.visible &&
                 actor.mapped &&
-                (actor.get_paint_opacity?.() ?? actor.opacity ?? 255) > 0
+                (actor.get_paint_opacity() ?? actor.opacity ?? 255) > 0
             );
         } catch {
             return false;
@@ -371,7 +373,7 @@ export class SharedAdaptiveTextManager {
             if (node === root)
                 break;
 
-            node = node.get_parent?.() ?? null;
+            node = node.get_parent() ?? null;
         }
 
         return false;
@@ -403,7 +405,7 @@ export class SharedAdaptiveTextManager {
                 }
             }
 
-            for (const child of actor.get_children?.() ?? [])
+            for (const child of actor.get_children() ?? [])
                 walk(child);
         };
 
@@ -502,14 +504,14 @@ export class SharedAdaptiveTextManager {
             return;
         const host = Main.layoutManager?.uiGroup ?? Main.uiGroup;
         const milky = host?.has_style_class_name?.('vliq-global-milky');
-        const bottom = panel.has_style_class_name?.('vliq-bottom-taskbar');
+        const bottom = panel.has_style_class_name('vliq-bottom-taskbar');
         // Match the material-specific clock on Bottom, and the fixed black
         // Milky header elsewhere. Otherwise reuse the existing panel sample.
         if (bottom && milky)
             useDarkText = true;
         else if (bottom && host?.has_style_class_name?.('vliq-native-css'))
             useDarkText = !host.has_style_class_name('vliq-native-css-dark');
-        else if (bottom && panel.has_style_class_name?.('vliq-system-dark-taskbar'))
+        else if (bottom && panel.has_style_class_name('vliq-system-dark-taskbar'))
             useDarkText = false;
         else if (bottom)
             useDarkText = useDarkText ?? false;
@@ -679,7 +681,7 @@ export class SharedAdaptiveTextManager {
                             });
                         } catch {
                             try {
-                                stream?.close?.(null);
+                                stream?.close(null);
                             } catch {}
                             resolve(null);
                         }
@@ -687,7 +689,7 @@ export class SharedAdaptiveTextManager {
                 );
             } catch {
                 try {
-                    stream?.close?.(null);
+                    stream?.close(null);
                 } catch {}
                 resolve(null);
             }
@@ -1006,11 +1008,9 @@ export class SharedAdaptiveTextManager {
         this._clearStatusIconPolarity();
 
         if (this._stageId) {
-            try {
-                global.stage.disconnect(
-                    this._stageId
-                );
-            } catch {}
+            global.stage.disconnect(
+                this._stageId
+            );
             this._stageId = 0;
         }
 

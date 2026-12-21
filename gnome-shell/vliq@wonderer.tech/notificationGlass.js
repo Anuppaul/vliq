@@ -130,7 +130,7 @@ export class NotificationGlassManager {
             }),
         });
 
-        for (const actor of bannerBin.get_children?.() ?? [])
+        for (const actor of bannerBin.get_children() ?? [])
             this._attach(actor);
 
         if (tray?._banner)
@@ -168,7 +168,7 @@ export class NotificationGlassManager {
         const id = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._pendingAttaches.delete(actor);
             try {
-                if (this._enabled && actor.get_parent?.() === this._bannerBin)
+                if (this._enabled && actor.get_parent() === this._bannerBin)
                     this._attach(actor);
             } catch (error) {
                 console.warn('[VLIQ][NotificationGlass] deferred attach: ' + error);
@@ -183,7 +183,7 @@ export class NotificationGlassManager {
         if (!id)
             return;
         this._pendingAttaches.delete(actor);
-        try { GLib.source_remove(id); } catch {}
+        GLib.source_remove(id);
     }
 
     _cancelAllPendingAttaches() {
@@ -196,7 +196,7 @@ export class NotificationGlassManager {
         for (const material of this._materials.values()) {
             this._syncMilkyBannerPaint(material, state);
             if (state?.milky)
-                material.root?.hide?.();
+                material.root?.hide();
             else
                 this._applyAppearance(material, state);
             this._queueSync(material);
@@ -236,25 +236,21 @@ export class NotificationGlassManager {
 
     _readCornerRadius(actor) {
         try {
-            actor?.ensure_style?.();
+            actor?.ensure_style();
             const radius = actor
-                ?.get_theme_node?.()
-                ?.get_border_radius?.(St.Corner.TOPLEFT);
+                ?.get_theme_node()
+                ?.get_border_radius(St.Corner.TOPLEFT);
             if (Number.isFinite(radius) && radius > 0)
                 return radius;
         } catch {
             // Fall through to the renderer setting.
         }
 
-        try {
-            const radius = this._settings.get_double(
-                'notification-corner-radius'
-            );
-            if (Number.isFinite(radius) && radius > 0)
-                return radius;
-        } catch {
-            // Use the conservative fallback below.
-        }
+        const radius = this._settings.get_double(
+            'notification-corner-radius'
+        );
+        if (Number.isFinite(radius) && radius > 0)
+            return radius;
 
         return DEFAULT_RADIUS;
     }
@@ -331,15 +327,15 @@ export class NotificationGlassManager {
 
             const notificationAdapter =
                 VLIQ_GLASS_ADAPTERS.notificationBanner;
-            effect.setPadding?.(
+            effect.setPadding(
                 notificationAdapter.shaderPadding ?? 20
             );
-            effect.setIsDock?.(false);
+            effect.setIsDock(false);
             // Actor destruction must also release the vendor's strong effect registry.
-            liquidBox.connect?.('destroy', () => effect.cleanup?.());
+            liquidBox.connect('destroy', () => effect.cleanup?.());
             liquidBox.add_effect(effect);
 
-            if (bannerRoot?.get_parent?.() === Main.layoutManager.uiGroup)
+            if (bannerRoot?.get_parent() === Main.layoutManager.uiGroup)
                 Main.layoutManager.uiGroup.insert_child_below(root, bannerRoot);
             else
                 Main.layoutManager.uiGroup.add_child(root);
@@ -403,8 +399,8 @@ export class NotificationGlassManager {
             if (this._materials.has(actor)) {
                 try { this._detach(actor); } catch {}
             } else {
-                try { sceneManager?.destroy?.(); } catch {}
-                try { root?.destroy?.(); } catch {}
+                try { sceneManager?.destroy(); } catch {}
+                try { root?.destroy(); } catch {}
                 if (paintOwned) {
                     try { actor.set_style?.(originalInlineStyle); } catch {}
                     try { actor.remove_style_class_name?.('vliq-native-notification-glass'); } catch {}
@@ -417,7 +413,7 @@ export class NotificationGlassManager {
     _resolveBannerRoot(actor) {
         let root = this._bannerBin ?? actor;
         while (
-            root?.get_parent?.() &&
+            root?.get_parent() &&
             root.get_parent() !== Main.layoutManager.uiGroup
         ) {
             const parent = root.get_parent();
@@ -437,7 +433,7 @@ export class NotificationGlassManager {
             cursor !== Main.layoutManager.uiGroup
         ) {
             watched.add(cursor);
-            cursor = cursor.get_parent?.() ?? null;
+            cursor = cursor.get_parent() ?? null;
         }
 
         if (this._bannerBin)
@@ -504,9 +500,7 @@ export class NotificationGlassManager {
             (material.textGeneration ?? 0) + 1;
 
         if (material.textSampleSourceId) {
-            try {
-                GLib.source_remove(material.textSampleSourceId);
-            } catch {}
+            GLib.source_remove(material.textSampleSourceId);
             material.textSampleSourceId = 0;
         }
     }
@@ -618,7 +612,7 @@ export class NotificationGlassManager {
                             });
                         } catch {
                             try {
-                                stream?.close?.(null);
+                                stream?.close(null);
                             } catch {}
                             resolve(null);
                         }
@@ -626,7 +620,7 @@ export class NotificationGlassManager {
                 );
             } catch {
                 try {
-                    stream?.close?.(null);
+                    stream?.close(null);
                 } catch {}
                 resolve(null);
             }
@@ -847,23 +841,9 @@ export class NotificationGlassManager {
                 }
                 : state;
 
-        let brightness = null;
-        let contrast = null;
-        let saturation = null;
-
-        try {
-            brightness = this._settings.get_double(
-                'notification-brightness'
-            );
-            contrast = this._settings.get_double(
-                'notification-contrast'
-            );
-            saturation = this._settings.get_double(
-                'notification-saturation'
-            );
-        } catch {
-            // Shared material defaults remain valid.
-        }
+        const brightness = this._settings.get_double('notification-brightness');
+        const contrast = this._settings.get_double('notification-contrast');
+        const saturation = this._settings.get_double('notification-saturation');
 
         applyVLIQGlassRole(
             material.effect,
@@ -948,7 +928,7 @@ export class NotificationGlassManager {
             return;
 
         try {
-            material.sceneManager.destroy?.();
+            material.sceneManager.destroy();
         } catch {
             // Scene may already be tearing down.
         }
@@ -968,7 +948,7 @@ export class NotificationGlassManager {
             // Paint-time shader hooks must not change actor visibility.
             // The native NotificationMessage is the sole Milky card.
             if (!shaderOnly) {
-                material.root?.hide?.();
+                material.root?.hide();
                 this._releaseSceneManager(material);
             }
             return;
@@ -978,14 +958,14 @@ export class NotificationGlassManager {
             this._vendor.getTransformedRect(actor);
         if (!finiteRect(rect)) {
             if (!shaderOnly)
-                material.root.hide?.();
+                material.root.hide();
             return;
         }
 
         const [absX, absY, width, height] = rect;
 
         const opacity =
-            actor.get_paint_opacity?.() ??
+            actor.get_paint_opacity() ??
             actor.opacity ??
             255;
 
@@ -995,7 +975,7 @@ export class NotificationGlassManager {
             opacity <= 0
         ) {
             if (!shaderOnly) {
-                material.root.hide?.();
+                material.root.hide();
                 this._releaseSceneManager(material);
             }
             return;
@@ -1042,8 +1022,6 @@ export class NotificationGlassManager {
         const glassH = height + shaderPad * 2;
         const glassX = glassAbsX - monitorX;
         const glassY = glassAbsY - monitorY;
-        const contentX = absX - monitorX;
-        const contentY = absY - monitorY;
 
         const geometryChanged =
             material.lastShaderX !== glassX ||
@@ -1057,7 +1035,7 @@ export class NotificationGlassManager {
             material.lastShaderW = glassW;
             material.lastShaderH = glassH;
 
-            material.effect.setGlassGeometry?.(
+            material.effect.setGlassGeometry(
                 glassX,
                 glassY,
                 glassW,
@@ -1090,7 +1068,7 @@ export class NotificationGlassManager {
         );
 
         const sceneManager = this._ensureSceneManager(material);
-        sceneManager?.setOffset?.(
+        sceneManager?.setOffset(
             -monitorX,
             -monitorY
         );
@@ -1150,9 +1128,9 @@ export class NotificationGlassManager {
             nowUs - material.lastSceneSyncUs >= intervalUs;
 
         if (sceneDue) {
-            sceneManager?.setCullRect?.(captureRect);
+            sceneManager?.setCullRect(captureRect);
             sceneManager?.applyBgCloneClip?.(captureRect);
-            sceneManager?.sync?.();
+            sceneManager?.sync();
             material.lastSceneSyncUs = nowUs;
         }
 
@@ -1162,7 +1140,7 @@ export class NotificationGlassManager {
         ) {
             material.lastResolutionW = screenW;
             material.lastResolutionH = screenH;
-            material.effect.setResolution?.(
+            material.effect.setResolution(
                 screenW,
                 screenH
             );
@@ -1185,7 +1163,7 @@ export class NotificationGlassManager {
             material.root.opacity = opacity;
 
         if (!material.root.visible)
-            material.root.show?.();
+            material.root.show();
     }
 
     _detach(actor) {
@@ -1197,13 +1175,9 @@ export class NotificationGlassManager {
         this._cancelTextSample(material);
 
         if (material.laterId) {
-            try {
-                global.compositor.get_laters().remove(
-                    material.laterId
-                );
-            } catch {
-                // Later may already have fired.
-            }
+            global.compositor.get_laters().remove(
+                material.laterId
+            );
             material.laterId = 0;
         }
 
@@ -1225,7 +1199,7 @@ export class NotificationGlassManager {
         this._releaseSceneManager(material);
 
         try {
-            material.root?.destroy?.();
+            material.root?.destroy();
         } catch {
             // Root may already have been destroyed with Shell teardown.
         }
@@ -1262,11 +1236,7 @@ export class NotificationGlassManager {
         this._signals = [];
 
         for (const id of this._settingsSignals) {
-            try {
-                this._settings.disconnect(id);
-            } catch {
-                // Settings may already be tearing down.
-            }
+            this._settings.disconnect(id);
         }
         this._settingsSignals = [];
 

@@ -30,7 +30,7 @@ for (const [state, fill, rim] of [
     assert.ok(style.includes('rgba(255, 255, 255, ' + rim + ')'),
         'global ' + state + ' rim must match taskbar icons');
 }
-for (const name of ['vliq-three-islands',
+for (const name of [
                     'vliq-full-header', 'vliq-bottom-taskbar']) {
     assert.ok(topbar.includes(name) && topbar.includes('vliq-liquid-top-panel'),
         'common header class must apply in ' + name);
@@ -72,7 +72,7 @@ const quick = css.slice(quickStart,
     css.indexOf('/* VLIQ Spotlight', quickStart));
 for (const fragment of [calendar, quick]) {
     assert.doesNotMatch(fragment,
-        /vliq-(three-islands|full-header|bottom-taskbar)/,
+        /vliq-(full-header|bottom-taskbar)/,
         'popup inner cards must remain layout-independent');
     assert.doesNotMatch(fragment, /glass-style.*(liquid|frosted)/,
         'popup inner cards must remain material-independent');
@@ -88,4 +88,4 @@ assert.match(dock, /this\._popupGlassManager\.setup\(\)/);
 assert.match(dock, /this\._popupGlassManager\?\.updateAppearance\(state\)/);
 assert.match(dock, /this\._applyFrostedCrystalSettings\(\)/);
 assert.match(dock, /'glass-style'/);
-console.log('Global header Date/Quick paint in 3-Part/Full/Bottom and Liquid/Frosted PASS.');
+console.log('Global header Date/Quick paint in Full/Bottom and Liquid/Frosted PASS.');

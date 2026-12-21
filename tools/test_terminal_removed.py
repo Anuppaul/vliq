@@ -11,7 +11,7 @@ class RetiredTerminalFeatureTests(unittest.TestCase):
         for name in ("terminalBackdropBlur.js", "terminalBlurMask.js"):
             self.assertFalse((EXT / name).exists(), name)
         prefs = (EXT / "prefs.js").read_text(encoding="utf-8")
-        runtime = (EXT / "orbThemeRuntime.js").read_text(encoding="utf-8")
+        runtime = (EXT / "runtime.js").read_text(encoding="utf-8")
         schema = (EXT / "schemas" /
                   "org.gnome.shell.extensions.vliq.gschema.xml").read_text(encoding="utf-8")
         for content in (prefs, runtime, schema):

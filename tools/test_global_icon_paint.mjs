@@ -2,16 +2,16 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 // The accepted Bottom Taskbar app-icon paint and white running dot must be
-// reproduced across native Ubuntu Dock, Overview Dash and the VLIQ Orb.
+// reproduced across native Ubuntu Dock and Overview Dash.
 // No cloned app buttons, separate dot actors, input wrappers or frame timers.
 const root = '../gnome-shell/vliq@wonderer.tech/';
-const [css, orb, bottom, preview, integration] = await Promise.all([
-    'runtime.css', 'orbThemeRuntime.js', 'bottomTaskbar.js',
+const [css, runtime, bottom, preview, integration] = await Promise.all([
+    'runtime.css', 'runtime.js', 'bottomTaskbar.js',
     'bottomTaskbarPreview.js', 'liquidGlassDock.js',
 ].map(f => readFile(new URL(root + f, import.meta.url), 'utf8')));
 
 const start = css.indexOf('/* VLIQ app icon consistency');
-assert.ok(start >= 0, 'shared Dock/Orb style block exists');
+assert.ok(start >= 0, 'shared Dock style block exists');
 const shared = css.slice(start);
 function rule(needle) {
     const at = shared.indexOf(needle);
@@ -58,23 +58,15 @@ for (const selector of [
     '#overviewGroup #dash .dash-item-container .app-well-app:hover .overview-icon',
     '#overviewGroup #dash .dash-item-container .overview-tile:hover .overview-icon',
     '#overviewGroup #dash .dash-item-container .show-apps:hover .overview-icon',
-    '.vliq-app-button:hover',
-    '.vliq-app-button:focus',
-    '.vliq-app-button:active',
 ]) {
     assert.ok(shared.includes(selector),
         'global native hover state missing: ' + selector);
 }
-assert.match(css, /\.vliq-global-milky \.vliq-app-button/,
-    'Milky White must match the existing Liquid Orb target');
-assert.match(css, /\.vliq-global-milky \.vliq-app-button[\s\S]*?rgba\(245,249,255,0\.920\)/,
-    'Orb Milky paint preserves fixed 92% opacity');
 for (const selector of [
     '#dashtodockDashContainer .app-well-app-running-dot',
     '#dashtodockDashContainer .app-grid-running-dot',
     '#overviewGroup #dash .app-well-app-running-dot',
     '#overviewGroup #dash .app-grid-running-dot',
-    '.vliq-running-dot',
 ]) assert.ok(shared.includes(selector),
     'global native dot missing: ' + selector);
 const dot = rule('#dashtodockDashContainer .app-well-app-running-dot');
@@ -88,10 +80,7 @@ for (const token of [
         'original Bottom Taskbar running dot changed');
     assert.ok(dot.includes(token), 'native Dock dot parity lost');
 }
-assert.match(orb, /const dotSize = 5;/,
-    'Orb running dot is exactly the same 5px size');
-assert.match(orb, /style_class: 'vliq-running-dot'/);
-assert.match(orb, /this\._globalWindowPreview\.onButtonHover\(item, true\)/,
+assert.match(runtime, /this\._globalWindowPreview\.onButtonHover\(item, true\)/,
     'global native thumbnail preview must still be active');
 assert.match(bottom, /style_class: 'vliq-taskbar-running-dot'/);
 assert.match(preview, /new Clutter\.Clone\(/);
@@ -108,11 +97,6 @@ const dynamic = integration.slice(
 assert.doesNotMatch(dynamic, /\.vliq-running-dot \{/, 'generated CSS must not override the dot palette');
 assert.match(bottom, /_paintRunningDot\(dot, ink = this\._readRunningDotInk\(\)\)/);
 assert.match(bottom, /vliq-status-ink-dark'\)\)\s*return '#32343b'/);
-for (const selector of ['.vliq-global-milky .vliq-running-dot']) {
-    const start = css.indexOf(selector);
-    assert.ok(start >= 0);
-    assert.match(css.slice(start, css.indexOf('}', start)), /background-color: #32343b !important/);
-}
 assert.doesNotMatch(dynamic,
     /\.vliq-running-dot \{\\n' \+\s*'  background-color: ' \+ accentColor/,
     'desktop accent may never recolor native running indicators');

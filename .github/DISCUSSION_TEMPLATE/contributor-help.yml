@@ -10,7 +10,6 @@ body:
     attributes:
       label: Area
       options:
-        - Orb
         - Spotlight
         - Dock
         - Quick Settings / Calendar / PopupMenu

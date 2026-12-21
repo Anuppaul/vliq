@@ -79,6 +79,7 @@ class Actor {
     }
     get_hover() {return this.hover;}
     set_hover(hover) {this.hover = hover;this.emit('notify::hover');}
+    get_transformed_size() {return [this.width, this.height];}
     get_transformed_position() {return [this.x, this.y];}
     get_preferred_width() {
         assert.ok(this.get_stage(), 'never measure detached preview');
@@ -277,14 +278,14 @@ assert.ok(narrow._popup.x >= 8);
 narrow.destroy();
 assert.equal(chromeAdds, chromeRemoves);
 
-// Global reuse: the SAME live preview also anchors to Orb and any
+// Global reuse: the SAME live preview also anchors to any
 // Ubuntu Dock orientation, without depending on a bottom panel allocation.
 layout.primaryMonitor = {x: 0, y: 0, width: 1920, height: 1080};
 layout.monitors = [
     {x: 0, y: 0, width: 1920, height: 1080},
     {x: 1920, y: 0, width: 1280, height: 1024},
 ];
-panelBox.y = 0; // 3-Part / Full Header layout
+panelBox.y = 0; // Full Header layout
 const positions = [
     {side: 'bottom', x: 800, y: 50, lower: true},
     {side: 'top', x: 800, y: 900, upper: true},
@@ -303,7 +304,7 @@ for (const position of positions) {
     assert.ok(shared._popup, position.side + ' popup exists');
     if (position.lower)
         assert.ok(shared._popup.y > position.y + 44,
-            'top-mounted Orb preview opens beneath its icon');
+            'top-mounted preview opens beneath its icon');
     if (position.upper)
         assert.ok(shared._popup.y < position.y,
             'bottom-mounted Dock preview opens above its icon');

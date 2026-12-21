@@ -85,7 +85,7 @@ layout._readAppearance = () => ({systemDarkTaskbar: true, milky: false});
 setClass.call(layout);
 assert.ok(classes.has('vliq-system-dark-taskbar'),
     'leaving Milky restores the common dark material');
-for (const other of ['split', 'full']) {
+for (const other of ['full']) {
     layout._layoutMode = other;
     setClass.call(layout);
     assert.ok(!classes.has('vliq-system-dark-taskbar'),
@@ -97,9 +97,8 @@ setClass.call(layout);
 assert.ok(!classes.has('vliq-system-dark-taskbar'),
     'Quick Settings Light Style restores the saved material');
 assert.match(top, /this\._syncSystemDarkTaskbarStyle\(\)/);
-assert.match(top, /remove_style_class_name\?\.\('vliq-system-dark-taskbar'\)/);
+assert.match(top, /remove_style_class_name\('vliq-system-dark-taskbar'\)/);
 assert.match(top, /systemDarkTaskbar: mode === 'bottom'/);
-assert.match(top, /\{cornerRadius: RADIUS, cssOnly: this\._forceCssOnly\}/);
 
 // The actual bounded GPU actor is suppressed for Dark+Bottom, not for
 // Liquid/Frosted on any other native panel layout.

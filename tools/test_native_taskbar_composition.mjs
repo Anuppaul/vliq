@@ -8,7 +8,7 @@ import test from 'node:test';
 const root = new URL('../gnome-shell/vliq@wonderer.tech/', import.meta.url);
 const names = ['nativeCssIntegration.js', 'topBarIslands.js', 'bottomTaskbar.js',
     'panelGlass.js', 'fullscreenPanelGuard.js', 'frameBudget.js', 'milkyPaint.js',
-    'orbThemeRuntime.js'];
+    'runtime.js'];
 const sources = Object.fromEntries(await Promise.all(names.map(async name => [
     name, (await readFile(new URL(name, root), 'utf8'))
         .replace(/^import[\s\S]*?;\s*$/gm, '').replace(/^export\s+/gm, ''),
@@ -17,22 +17,6 @@ function load(name, context, result) {
     return new Function(...Object.keys(context), sources[name] + '\nreturn ' + result + ';')(
         ...Object.values(context));
 }
-function runtimeMethod(signature) {
-    const source = sources['orbThemeRuntime.js'];
-    const start = source.indexOf('    ' + signature + ' {');
-    const next = source.slice(start + 1).search(/\n    [A-Za-z_]\w*\([^\n]*\) \{/);
-    assert.ok(start >= 0 && next >= 0);
-    return source.slice(start, start + 1 + next);
-}
-const settingsCallbackStart = sources['orbThemeRuntime.js'].indexOf(
-    "        this._settingsChangedId = this._settings.connect('changed',");
-const settingsCallbackEnd = sources['orbThemeRuntime.js'].indexOf(
-    '\n        });', settingsCallbackStart) + '\n        });'.length;
-assert.ok(settingsCallbackStart >= 0 && settingsCallbackEnd > settingsCallbackStart);
-const OrbOwnership = new Function('return class OrbOwnership {' +
-    runtimeMethod('_isBottomTaskbarMode()') + '\n' + runtimeMethod('_syncOrbTaskbarMode()') +
-    '\nconnectSettings() {' + sources['orbThemeRuntime.js'].slice(settingsCallbackStart, settingsCallbackEnd) + '}};')();
-
 function fixture({missingPanel = false, missingRight = false,
     indicators = true, dockManager = true, dockPresent = true,
     monitorWidth = 1920, appCount = 2, dateWidth = 40} = {}) {
@@ -114,6 +98,7 @@ function fixture({missingPanel = false, missingRight = false,
         get_style() {return this.style ?? null;}
         set_style(value) {this.style = value;}
         get_hover() {return this.hover === true;}
+        remove_all_transitions() {this.assertAlive('remove_all_transitions');}
         show() {this.assertAlive('show'); this.visible = true; this.emit('notify::visible');}
         hide() {this.assertAlive('hide'); this.visible = false; this.emit('notify::visible');}
         queue_redraw() {}
@@ -139,7 +124,7 @@ function fixture({missingPanel = false, missingRight = false,
     const appIds = Array.from({length: appCount}, (_, index) =>
         ['one.desktop', 'two.desktop'][index] ?? 'app-' + index + '.desktop');
     const settings = new Settings({'top-header-layout': 'bottom',
-        'glass-style': 'frosted', 'orb-enabled': true});
+        'glass-style': 'frosted'});
     const interfaceSettings = new Settings({'color-scheme': 'default'});
     const shellSettings = new Settings({'favorite-apps': appIds});
     const host = new Actor({name: 'uiGroup', width: monitorWidth, height: 1080});
@@ -154,6 +139,7 @@ function fixture({missingPanel = false, missingRight = false,
     Object.assign(panel, {_leftBox: left, _centerBox: center,
         _rightBox: missingRight ? null : right, statusArea: {}});
     const stage = new Actor(), display = new Actor(), overview = new Actor();
+    display.get_monitor_in_fullscreen = () => false;
     const layout = new Actor();
     Object.assign(layout, {uiGroup: host, panelBox,
         primaryMonitor: {index: 0, x: 0, y: 0, width: monitorWidth, height: 1080},
@@ -161,7 +147,7 @@ function fixture({missingPanel = false, missingRight = false,
         _queueUpdateRegions() {},
         _updateBoxes() {panelBox.set_position(0, 0);},
     });
-    let workspaceClicks = 0, appClicks = 0, launches = 0, hoverAnchor = null;
+    let workspaceClicks = 0, appClicks = 0, launches = 0;
     overview.showApps = () => {launches++;};
     overview.toggle = () => {workspaceClicks++;};
     const appSystem = new Actor();
@@ -173,7 +159,7 @@ function fixture({missingPanel = false, missingRight = false,
     appSystem.lookup_app = id => apps.find(app => app.get_id() === id);
     function nativeMenu(name, width = 40) {
         const button = new Actor({name, width, style_class: 'panel-button'});
-        const pointer = {
+        const pointer = new Actor({
             disposed: false,
             _userArrowSide: 0,
             updateArrowSide(side) {
@@ -183,11 +169,11 @@ function fixture({missingPanel = false, missingRight = false,
                 }
                 this._userArrowSide = side;
             },
-        };
+        });
         const menu = {isOpen: false, box: new Actor(), _boxPointer: pointer};
         button.connect('clicked', () => {menu.isOpen = !menu.isOpen;});
         // Shell retires the popup before the container's destroy observers.
-        button.connect('destroy', () => {pointer.disposed = true;});
+        button.connect('destroy', () => {pointer.destroy(); pointer.disposed = true;});
         return {container: button, menu};
     }
     const quick = nativeMenu('panelQuickSettings');
@@ -265,27 +251,11 @@ function fixture({missingPanel = false, missingRight = false,
     const NativeCssIntegration = load('nativeCssIntegration.js', {GLib, Gio, St,
         Main, global, TopBarIslands, ...guard, ...paint, console: quiet}, 'NativeCssIntegration');
     const backend = new NativeCssIntegration({vliqSettings: settings});
-    backend.setBottomTaskbarLauncher(() => {launches++;},
-        (anchor, hovered) => {hoverAnchor = hovered ? anchor : null;});
-    const orb = new Actor({name: 'vliq-orb'}), ownershipReports = [];
-    const runtime = new OrbOwnership();
-    Object.assign(runtime, {_settings: settings, _liquidGlassIntegration: backend,
-        _orb: orb, _disabled: false});
-    for (const name of ['_cancelOpenTimer', '_cancelCloseTimer', '_cancelOrbAutoHideTimer',
-        '_cancelOrbAutoFadeTimer', '_closeMenu', '_scheduleOrbAutoHide', '_scheduleOrbAutoFade'])
-        runtime[name] = () => {};
-    const syncOwnership = runtime._syncOrbTaskbarMode.bind(runtime);
-    runtime._syncOrbTaskbarMode = () => {
-        syncOwnership();
-        ownershipReports.push({status: settings.get_string('top-header-runtime-status'),
-            owned: backend.ownsBottomTaskbarChrome(), orbVisible: orb.visible});
-    };
-    runtime.connectSettings();
     return {backend, NativeCssIntegration, settings, interfaceSettings, Main, layout, panel,
         host, panelBox, left, center, right, stage, dockRoot, dockIcons,
-        quick, addIndicators, advance, timers, warnings, orb, ownershipReports, disposedAccesses,
+        quick, addIndicators, advance, timers, warnings, disposedAccesses,
         get activity() {return activity;}, get date() {return date;},
-        get calls() {return {workspaceClicks, appClicks, launches, hoverAnchor};},
+        get calls() {return {workspaceClicks, appClicks, launches};},
         nativeSignalCount: () => actors.filter(actor => !actor.destroyed)
             .reduce((sum, actor) => sum + actor.handlers.size, 0),
     };
@@ -321,10 +291,10 @@ test('Native CSS composes one functional bottom taskbar and restores native cont
     assert.equal(f.date.menu.box.get_children()[0].get_name(), 'calendar');
     assert.equal(f.calls.launches, 1);
     assert.equal(f.calls.appClicks, 1);
-    assert.ok(f.calls.hoverAnchor === bar._start);
+    assert.equal(f.calls.launches, 1, "hover cannot reopen Applications");
     f.layout._updateBoxes();
     assert.equal(f.panelBox.y, 1040, 'native relayout cannot displace owned bottom chrome');
-    f.settings.set_string('top-header-layout', 'split');
+    f.settings.set_string('top-header-layout', 'full');
     assert.equal(f.backend.ownsBottomTaskbarChrome(), false);
     assert.ok(f.date.container.get_parent() === f.center);
     assert.equal(f.dockRoot.visible, true);
@@ -361,10 +331,6 @@ for (const late of ['panel', 'right box']) {
             assert.equal(f.backend.ownsBottomTaskbarChrome(), true,
                 'initial unavailability must not permanently strand the selected layout');
             assert.ok(f.date.container.get_parent() === f.right);
-            assert.equal(f.ownershipReports.at(-1)?.owned, true,
-                'status listeners must see the completed late ownership');
-            assert.equal(f.orb.visible, false,
-                'the existing runtime status listener hides the floating Orb after late attachment');
         } finally {f.backend.disable();}
         assert.equal(f.timers.size, 0);
     });
@@ -431,29 +397,15 @@ test('bottom composition follows replaced native workspace and Date actors witho
         'replacement and teardown must release native wrappers before disposal');
 });
 
-test('Native ownership is visible before status publication so the existing Orb listener sees the handoff', () => {
-    const f = fixture();
-    try {
-        f.backend.enable();
-        const active = f.ownershipReports.filter(report => report.status.startsWith('Bottom Taskbar active'));
-        assert.ok(active.length > 0);
-        assert.ok(active.every(report => report.owned && !report.orbVisible),
-            'a published active taskbar must already own chrome and hide the standalone Orb');
-    } finally {f.backend.disable();}
-});
-
-test('late native attachment refreshes Orb ownership even when the previous session stored an active status', () => {
+test('late native attachment restores taskbar ownership even when the previous session stored an active status', () => {
     const f = fixture({missingPanel: true});
     f.settings.values['top-header-runtime-status'] = 'Bottom Taskbar active (CSS fallback)';
     try {
         f.backend.enable();
-        assert.equal(f.orb.visible, true);
         f.Main.panel = f.panel;
         f.layout.emit('startup-complete');
         for (let i = 0; i < 6; i++) f.advance();
         assert.equal(f.backend.ownsBottomTaskbarChrome(), true);
-        assert.equal(f.orb.visible, false,
-            'a persisted equal status must not suppress the successful ownership notification');
     } finally {f.backend.disable();}
 });
 
@@ -538,7 +490,6 @@ test('late uiGroup availability restores Native CSS and system-dark classes befo
         assert.equal(f.backend.ownsBottomTaskbarChrome(), true);
         assert.equal(f.host.has_style_class_name('vliq-native-css'), true);
         assert.equal(f.host.has_style_class_name('vliq-native-css-dark'), true);
-        assert.equal(f.orb.visible, false);
     } finally {f.backend.disable();}
     assert.equal(f.host.has_style_class_name('vliq-native-css'), false);
     assert.equal(f.host.has_style_class_name('vliq-native-css-dark'), false);

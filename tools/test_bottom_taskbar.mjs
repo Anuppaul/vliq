@@ -23,6 +23,7 @@ const stage = {
     },
 };
 class Actor {
+    has_style_class_name(name) {return this.style_class?.split(' ').includes(name) ?? false;}
     constructor(properties = {}) {
         Object.assign(this, properties);
         this.children = [];
@@ -57,6 +58,9 @@ class Actor {
             if (cursor === this) return true;
         return false;
     }
+    get_transformed_position() {return this.get_position();}
+    get_transformed_size() {return [this.width, this.height];}
+    get_preferred_width() {return [this.width, this.width];}
     get_position() {return [this.x ?? 0, this.y ?? 0];}
     set_position(x, y) {this.x = x; this.y = y;}
     hide() {
@@ -144,10 +148,10 @@ panel._leftBox.add_child(activities);
 panel._centerBox.add_child(date);
 const arrows = [];
 function menu() {
-    return {_boxPointer: {
+    return {_boxPointer: new Actor({
         _userArrowSide: St.Side.TOP,
         updateArrowSide(side) {this._userArrowSide = side;arrows.push(side);},
-    }};
+    })};
 }
 const dateMenu = menu(), quickMenu = menu();
 panel.statusArea = {activities: {container: activities},
@@ -238,7 +242,6 @@ const launcherHovers=[];
 const taskbar = new BottomTaskbar({
     panel, layout, appSystem, shellSettings,
     getDockEntries: () => dockEntries,
-    onLauncherClick: () => launches++,
     onLauncherHover: (actor, hovered) =>
         launcherHovers.push([actor, hovered]),
 });
@@ -332,20 +335,8 @@ assert.equal(taskbar._centerGroup.reactive, false,
 assert.equal(taskbar._start.reactive, true);
 taskbar._start.set_hover(true);
 taskbar._start.set_hover(false);
-assert.deepEqual(launcherHovers, [
-    [taskbar._start, true], [taskbar._start, false],
-], 'native Start hover routes to the existing Orb radial launcher');
-const lateHover=[];
-taskbar.setLauncherHoverCallback((actor, hovered) =>
-    lateHover.push([actor, hovered]));
-taskbar._start.set_hover(true);
-taskbar._start.set_hover(false);
-assert.deepEqual(lateHover, [
-    [taskbar._start, true], [taskbar._start, false],
-], 'hot-loaded Orb callback reaches the original Start without rebuilding it');
-assert.equal(launcherHovers.length,2,
-    'the replaced Orb hover callback must be retired');
 assert.equal(taskbar._appStrip.get_children()[0].reactive, true);
+assert.equal(launcherHovers.length, 0, 'hovering Start does not launch anything');
 const firstPreviewButton = taskbar._appStrip.get_children()[1];
 firstPreviewButton.set_hover(true);
 assert.equal(taskbar._previewManager.hovers.at(-1)[0].app, appBeta,
@@ -758,6 +749,15 @@ panel.statusArea.newExtension = {menu: extraMenu};
 stage.tick(400_000);
 assert.equal(extraMenu._boxPointer._userArrowSide, St.Side.BOTTOM,
     'late panel extension popup opens above taskbar');
+const retiredPointer = menu()._boxPointer;
+panel.statusArea.temporary = {menu: {_boxPointer: retiredPointer}};
+taskbar._syncMenuArrows();
+assert.equal(retiredPointer._userArrowSide, St.Side.BOTTOM);
+retiredPointer.emit('destroy');
+assert.equal(taskbar._menuSides.has(retiredPointer), false);
+retiredPointer.updateArrowSide = () => assert.fail('access after popup destruction');
+taskbar._syncMenuArrows();
+delete panel.statusArea.temporary;
 const previewBeforeCleanup = taskbar._previewManager;
 taskbar.cleanup();
 assert.equal(notificationTray.handlers.size, 0,

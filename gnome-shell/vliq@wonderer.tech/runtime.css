@@ -1,91 +1,3 @@
-.vliq-orb-hitbox-v2,
-.vliq-orb-hitbox-v2:hover,
-.vliq-orb-hitbox-v2:focus,
-.vliq-orb-hitbox-v2:open,
-.vliq-orb-hitbox-v2:dragging {
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    margin: 0;
-    background-color: transparent;
-    background-image: none;
-    border: 0;
-    box-shadow: none;
-}
-
-.vliq-orb-content-v2 {
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    margin: 0;
-    background-color: transparent;
-    border: 0;
-    box-shadow: none;
-}
-
-.vliq-orb-face-v2,
-.vliq-orb-face-v2:hover,
-.vliq-orb-face-v2:focus,
-.vliq-orb-face-v2:open,
-.vliq-orb-face-v2:dragging {
-    border-radius: 999px;
-    background-color: transparent !important;
-    background-image: none !important;
-    border: 0 !important;
-    box-shadow: none !important;
-}
-
-.vliq-orb-glyph-v2 {
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    margin: 0;
-    color: #F9F6F2;
-    background-color: transparent;
-    icon-shadow: none;
-}
-
-/* Full Orb radial launcher ------------------------------------------------ */
-
-.vliq-app-button,
-.vliq-app-button:hover,
-.vliq-app-button:focus,
-.vliq-app-button:active {
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    margin: 0;
-    border-radius: 999px;
-    color: #F9F6F2;
-    background-color: transparent !important;
-    background-image: none !important;
-    border: 0 !important;
-    box-shadow: none !important;
-}
-
-.vliq-app-content {
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    margin: 0;
-}
-
-.vliq-orb-geometry-link {
-    min-width: 1px;
-    min-height: 2px;
-    background-color: rgba(255, 255, 255, 0.20);
-    border-radius: 999px;
-    box-shadow: none;
-}
-
-.vliq-running-dot {
-    min-width: 3px;
-    min-height: 3px;
-    border-radius: 999px;
-    background-color: rgba(255, 255, 255, 0.96);
-    box-shadow: none;
-}
-
 .vliq-glass-container {
     min-width: 0;
     min-height: 0;
@@ -118,7 +30,6 @@
     margin: 0;
     background-color: transparent;
 }
-
 
 /* Preview cards use a fixed native 16:9 shape. One v10 Liquid Glass
  * material paints beneath real windows as the first child. This slightly
@@ -180,28 +91,6 @@
     background-color: transparent;
     border: 0;
     box-shadow: none;
-}
-
-.vliq-orb-page-indicator {
-    padding: 4px 8px;
-    border-radius: 999px;
-    color: #F9F6F2;
-    background-color: rgba(255, 255, 255, 0.085);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: none;
-    font-size: 10px;
-    font-weight: 650;
-}
-
-.vliq-tooltip {
-    padding: 6px 10px;
-    border-radius: 999px;
-    color: #F9F6F2;
-    background-color: rgba(20, 22, 28, 0.92);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 5px 18px 0 rgba(0, 0, 0, 0.30);
-    font-size: 11px;
-    font-weight: 650;
 }
 
 /* Shared adaptive Shell text --------------------------------------------- */
@@ -296,89 +185,6 @@
     background-image: none;
     border-radius: 0px !important;
     box-shadow: none;
-}
-
-/* GNOME 50 3-Part Header: appearance-controlled materials.
- * Liquid/Frosted: each native panel box has one bounded VLIQ shader under
- * its controls. Milky: that shader is hidden and the accepted gray-white
- * CSS card paints the original native box. No actor reparenting or new
- * hover wrappers. Keep visual fallbacks for GPU initialization failures. */
-#panel.vliq-liquid-top-panel.vliq-three-islands {
-    background-color: transparent !important;
-    background-image: none !important;
-    border: 0 !important;
-    box-shadow: none !important;
-}
-#panel.vliq-three-islands #panelLeft.vliq-panel-island,
-#panel.vliq-three-islands #panelCenter.vliq-panel-island,
-#panel.vliq-three-islands #panelRight.vliq-panel-island {
-    background-color: rgba(232, 242, 255, 0.13) !important;
-    background-image: none !important;
-    border-radius: 16px !important;
-    border: 0 !important;
-    box-shadow: none !important;
-}
-/* Once a Liquid/Frosted GPU material is ready, it alone paints the
- * main glass card; never stack a second CSS milky veil above it. */
-#panel.vliq-three-islands #panelLeft.vliq-panel-island-ready,
-#panel.vliq-three-islands #panelCenter.vliq-panel-island-ready,
-#panel.vliq-three-islands #panelRight.vliq-panel-island-ready {
-    background-color: transparent !important;
-    background-image: none !important;
-    border: 0 !important;
-    box-shadow: none !important;
-}
-/* Fixed Milky header material. The native three header islands are
- * the ONLY split-panel paint owners; other GNOME widgets stay native. */
-.vliq-global-milky #panel.vliq-three-islands #panelLeft.vliq-panel-island,
-.vliq-global-milky #panel.vliq-three-islands #panelCenter.vliq-panel-island,
-.vliq-global-milky #panel.vliq-three-islands #panelRight.vliq-panel-island {
-    background-color: rgba(0,0,0,0.60) !important;
-    background-image: none !important;
-    border-radius: 16px !important;
-    border: 0 !important;
-    box-shadow: none !important;
-}
-/* When a glass shader cannot attach in Liquid/Frosted mode, preserve the
- * existing white native card fallback instead of painting a dark Milky card. */
-#panel.vliq-three-islands #panelLeft.vliq-panel-island-css-fallback,
-#panel.vliq-three-islands #panelCenter.vliq-panel-island-css-fallback,
-#panel.vliq-three-islands #panelRight.vliq-panel-island-css-fallback {
-    background-color: rgba(245, 249, 255, 0.24) !important;
-    background-image: none !important;
-    border-radius: 16px !important;
-    border: 0 !important;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20) !important;
-}
-/* Empty/inactive islands cannot paint orphan pills, in any material mode.
- * Match the specificity of the Milky rules so hiding always wins. */
-.vliq-global-milky #panel.vliq-three-islands #panelLeft.vliq-panel-island.vliq-panel-island-inactive,
-.vliq-global-milky #panel.vliq-three-islands #panelCenter.vliq-panel-island.vliq-panel-island-inactive,
-.vliq-global-milky #panel.vliq-three-islands #panelRight.vliq-panel-island.vliq-panel-island-inactive,
-#panel.vliq-three-islands #panelLeft.vliq-panel-island.vliq-panel-island-inactive,
-#panel.vliq-three-islands #panelCenter.vliq-panel-island.vliq-panel-island-inactive,
-#panel.vliq-three-islands #panelRight.vliq-panel-island.vliq-panel-island-inactive {
-    background-color: transparent !important;
-    background-image: none !important;
-    border: 0 !important;
-    box-shadow: none !important;
-}
-#panel.vliq-three-islands .panel-corner {
-    -panel-corner-radius: 0px;
-    -panel-corner-background-color: transparent;
-    -panel-corner-border-color: transparent;
-}
-/* The island itself owns the surface. Avoid a second nested hover pill,
- * in Liquid, Frosted and Milky. No change to click/focus handling. */
-#panel.vliq-three-islands .vliq-panel-island .panel-button,
-#panel.vliq-three-islands .vliq-panel-island .panel-button:hover,
-#panel.vliq-three-islands .vliq-panel-island .panel-button:focus,
-#panel.vliq-three-islands .vliq-panel-island .panel-button:active,
-#panel.vliq-three-islands .vliq-panel-island .panel-button:checked {
-    background-color: transparent !important;
-    background-image: none !important;
-    border: 0 !important;
-    box-shadow: none !important;
 }
 
 /* User-selectable FULL Top Header. One bounded native-panel LiquidEffect
@@ -636,10 +442,8 @@
     box-shadow: none !important;
 }
 
-/* End independent panel islands. Native GNOME menu controls are untouched. */
-
 /* Shared native GNOME indicator buttons in ALL VLIQ header layouts:
- * 3-Part Header (Date in panelCenter), Full Header and Bottom Taskbar
+ * Full Header and Bottom Taskbar
  * (Date relocated to panelRight). Match the existing taskbar icon hover
  * material without changing allocation, click targets, icons or spacing.
  * These paint-only rules are intentionally independent of glass-style:
@@ -669,7 +473,7 @@
  * .clock-display-box and the .clock label. Suppress their paint in all
  * three layouts, leaving exactly the ONE outer .panel-button hover card.
  * Foreground color is deliberately NOT overridden here: Bottom Taskbar
- * keeps its fixed white clock; Full/3-Part keep adaptive text contrast. */
+ * keeps its fixed white clock; Full Header keeps adaptive text contrast. */
 #panel.vliq-liquid-top-panel .clock-display .clock-display-box,
 #panel.vliq-liquid-top-panel .clock-display .clock-display-box:hover,
 #panel.vliq-liquid-top-panel .clock-display .clock-display-box:focus,
@@ -780,8 +584,6 @@
     box-shadow: none;
 }
 
-
-
 /* Native notification banner --------------------------------------------- */
 /* NotificationGlassManager owns the real refractive surface. Native message
  * paint is stripped so there is one card, one rim and zero extra shadow. */
@@ -844,8 +646,6 @@
     border-color: transparent;
     box-shadow: none;
 }
-
-
 
 /* Generic panel / context popups ----------------------------------------- */
 /* Keep menu semantics and geometry native; only replace opaque menu-item
@@ -923,7 +723,6 @@
 .vliq-liquid-shell-card .separator {
     background-color: rgba(255, 255, 255, 0.18);
 }
-
 
 /* Modal / system dialog refinement -------------------------------------- */
 .modal-dialog.vliq-liquid-shell-card .modal-dialog-button,
@@ -1099,7 +898,6 @@
     background-image: none !important;
     box-shadow: none !important;
 }
-
 
 /* Overview / Search / App Grid ------------------------------------------ */
 /*
@@ -2206,7 +2004,7 @@
 }
 
 /* Fixed, *scoped* Milky: only Full/Bottom Header and three header
- * islands use opaque-leaning black at 60%. No noise texture or layer. */
+ * headers use opaque-leaning black at 60%. No noise texture or layer. */
 .vliq-global-milky #panel.vliq-liquid-top-panel.vliq-full-header,
 .vliq-global-milky #panel.vliq-liquid-top-panel.vliq-full-header.vliq-top-header-ready,
 .vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar,
@@ -2287,8 +2085,6 @@
 .vliq-global-milky .vliq-native-notification-glass:hover,
 .vliq-global-milky .vliq-native-notification-glass:focus,
 .vliq-global-milky .vliq-milky-osd,
-.vliq-global-milky .vliq-orb-face-v2,
-.vliq-global-milky .vliq-app-button,
 .vliq-global-milky .vliq-spotlight-glass-entry,
 .vliq-global-milky .vliq-spotlight-glass-results,
 .vliq-global-milky .dash-background.vliq-ubuntu-dock-glass-background,
@@ -2320,7 +2116,6 @@
  * Same exact Bottom Taskbar hover/pressed material everywhere:
  * - Ubuntu Dock floating and extended/panel modes
  * - GNOME Overview Dash
- * - Orb radial app buttons
  * Keep every native icon, running state, click target and padding intact.
  * Paint only the existing icon/indicator actors; NO new clone or timer. */
 
@@ -2371,8 +2166,7 @@
 #dashtodockDashContainer .app-well-app-running-dot,
 #dashtodockDashContainer .app-grid-running-dot,
 #overviewGroup #dash .app-well-app-running-dot,
-#overviewGroup #dash .app-grid-running-dot,
-.vliq-running-dot {
+#overviewGroup #dash .app-grid-running-dot {
     min-width: 5px;
     min-height: 5px;
     background-color: #F9F6F2 !important;
@@ -2381,23 +2175,9 @@
     box-shadow: none !important;
 }
 
-/* Orb: same native 120ms milky card on hover. The existing radial actor
- * retains circular hit testing, scale animation and app launch behavior. */
-.vliq-app-button:hover,
-.vliq-app-button:focus {
-    background-color: rgba(245, 249, 255, 0.24) !important;
-    background-image: none !important;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20) !important;
-    transition-duration: 120ms;
-}
-.vliq-app-button:active {
-    background-color: rgba(245, 249, 255, 0.34) !important;
-    background-image: none !important;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32) !important;
-}
 /* Follow GNOME Quick Settings' native Dark Style ONLY on Bottom Taskbar.
  * The JS class exists for non-Milky Bottom layouts in native Dark Style.
- * Full Header, 3-Part, Dock, menus, and
+ * Full Header, Dock, menus, and
  * notifications retain their normal GNOME/VLIQ material styles. */
 #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar,
 #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar.vliq-top-header-ready,
@@ -2440,7 +2220,6 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
-
 /* VLIQ Spotlight — GLOBAL dark rounded-rectangle search field.
  * This is independent of Liquid/Frosted/Milky and GNOME light/dark theme.
  * Do not change the overview/App Grid search box or window content.
@@ -2478,7 +2257,6 @@
 .vliq-spotlight-card .vliq-spotlight-results.vliq-spotlight-glass-results {
     border-radius: 18px !important;
 }
-
 
 /* VLIQ Spotlight: the RESULTS list matches the globally dark search
  * field. Scope all changes to VLIQ's own Spotlight card, never the GNOME
@@ -2524,56 +2302,13 @@
     box-shadow: none !important;
 }
 
-
 /* Shader-independent VLIQ fallback. Scope every rule to the real GNOME
  * uiGroup class: no fullscreen effects, clone actors, overlays or input
  * replacements. The native actors retain popup geometry and accessibility. */
-.vliq-native-css #panel.vliq-three-islands #panelLeft.vliq-panel-island,
-.vliq-native-css #panel.vliq-three-islands #panelCenter.vliq-panel-island,
-.vliq-native-css #panel.vliq-three-islands #panelRight.vliq-panel-island,
-.vliq-native-css #panel.vliq-liquid-top-panel.vliq-full-header,
-.vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar,
-.vliq-native-css .popup-menu-content,
-.vliq-native-css .datemenu-popover,
-.vliq-native-css .quick-settings,
-.vliq-native-css .modal-dialog,
-.vliq-native-css .message-banner {
-    background-color: rgba(230, 234, 241, 0.96) !important;
-    background-image: none !important;
-    border-color: rgba(80, 90, 104, 0.18) !important;
-    color: #32343b !important;
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.32) !important;
-}
-.vliq-native-css #panel.vliq-three-islands .vliq-panel-island.vliq-panel-island-inactive {
-    background-color: transparent !important;
-    box-shadow: none !important;
-}
 .vliq-native-css #panel.vliq-liquid-top-panel.vliq-bottom-taskbar,
 .vliq-native-css #panel.vliq-liquid-top-panel.vliq-full-header {
     border: 0 !important;
     border-radius: 0 !important;
-}
-.vliq-native-css .popup-menu-content StLabel,
-.vliq-native-css .quick-settings StLabel,
-.vliq-native-css .datemenu-popover StLabel,
-.vliq-native-css .modal-dialog StLabel {
-    color: #32343b !important;
-}
-/* Respect GNOME's Dark Style without introducing an extra VLIQ dark preset. */
-.vliq-native-css.vliq-native-css-dark #panel.vliq-three-islands #panelLeft.vliq-panel-island,
-.vliq-native-css.vliq-native-css-dark #panel.vliq-three-islands #panelCenter.vliq-panel-island,
-.vliq-native-css.vliq-native-css-dark #panel.vliq-three-islands #panelRight.vliq-panel-island,
-.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-full-header,
-.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar,
-.vliq-native-css.vliq-native-css-dark .popup-menu-content,
-.vliq-native-css.vliq-native-css-dark .datemenu-popover,
-.vliq-native-css.vliq-native-css-dark .quick-settings,
-.vliq-native-css.vliq-native-css-dark .modal-dialog,
-.vliq-native-css.vliq-native-css-dark .message-banner {
-    background-color: rgba(29, 31, 35, 0.97) !important;
-    border-color: rgba(255, 255, 255, 0.12) !important;
-    color: #F9F6F2 !important;
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.08) !important;
 }
 .vliq-native-css.vliq-native-css-dark .popup-menu-content StLabel,
 .vliq-native-css.vliq-native-css-dark .quick-settings StLabel,
@@ -2991,8 +2726,6 @@
     color: #32343b !important;
 }
 
-
-
 /* Scope panel polarity to native controls only; never recolor app icons. */
 .vliq-native-css #panel #panelQuickSettings,
 .vliq-native-css #panel #panelQuickSettings StIcon,
@@ -3046,7 +2779,6 @@
 .vliq-global-milky #panel.vliq-bottom-taskbar #panelActivities .workspace-dot {
     background-color: #32343b !important;
 }
-
 
 #panel.vliq-status-ink-light #panelQuickSettings,
 #panel.vliq-status-ink-light #panelQuickSettings StIcon,
@@ -3118,12 +2850,11 @@
     color: #32343b !important;
 }
 
-/* Running dots share panel ink; Milky dock/Orb surfaces use dark ink. */
+/* Running dots share panel ink; Milky dock surfaces use dark ink. */
 .vliq-global-milky #dashtodockDashContainer .app-well-app-running-dot,
 .vliq-global-milky #dashtodockDashContainer .app-grid-running-dot,
 .vliq-global-milky #overviewGroup #dash .app-well-app-running-dot,
-.vliq-global-milky #overviewGroup #dash .app-grid-running-dot,
-.vliq-global-milky .vliq-running-dot {
+.vliq-global-milky #overviewGroup #dash .app-grid-running-dot {
     background-color: #32343b !important;
 }
 
@@ -3299,4 +3030,32 @@
     background-color: rgba(245,249,255,0.60) !important;
     background-image: none !important;
     box-shadow: none !important;
+}
+
+/* Native CSS uses Ubuntu black regardless of the saved GPU material. */
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-full-header,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-bottom-taskbar.vliq-system-dark-taskbar,
+.vliq-native-css.vliq-native-css-dark .popup-menu-content,
+.vliq-native-css.vliq-native-css-dark .quick-settings,
+.vliq-native-css.vliq-native-css-dark .datemenu-popover,
+.vliq-native-css.vliq-native-css-dark .popup-menu-content.quick-settings,
+.vliq-native-css.vliq-native-css-dark .popup-menu-content.datemenu-popover,
+.vliq-native-css.vliq-native-css-dark .quick-toggle-menu,
+.vliq-native-css.vliq-native-css-dark .notification-banner,
+.vliq-native-css.vliq-native-css-dark .osd-window,
+.vliq-native-css.vliq-native-css-dark .switcher-list,
+.vliq-native-css.vliq-native-css-dark .message-banner,
+.vliq-native-css.vliq-native-css-dark .modal-dialog,
+.vliq-native-css.vliq-native-css-dark .vliq-taskbar-window-previews,
+.vliq-native-css.vliq-native-css-dark #dashtodockDashContainer .dash-background {
+    background-color: #000000 !important;
+    border-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+}
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel .panel-button,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel .panel-button StLabel,
+.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel .panel-button StIcon {
+    color: #ffffff !important;
 }

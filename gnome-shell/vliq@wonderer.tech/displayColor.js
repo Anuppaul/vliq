@@ -86,8 +86,8 @@ export class DisplayColorManager {
                 return false;
             const host = getFullDesktopBrightnessHost();
             const compositor = global.compositor;
-            if (!host || host.get_stage?.() !== global.stage ||
-                !host.mapped || !host.has_allocation?.() ||
+            if (!host || host.get_stage() !== global.stage ||
+                !host.mapped || !host.has_allocation() ||
                 !Number.isFinite(host.width) || !Number.isFinite(host.height) ||
                 host.width <= 1 || host.height <= 1 || host.get_effect(EFFECT) ||
                 typeof compositor?.disable_unredirect !== 'function' ||
@@ -114,7 +114,7 @@ export class DisplayColorManager {
         try {
             if (host && effect && host.get_effect(EFFECT) === effect)
                 host.remove_effect(effect);
-            host?.queue_redraw?.();
+            host?.queue_redraw();
         } catch (error) {
             console.warn('[VLIQ][DisplayColor] effect cleanup: ' + error);
         } finally {

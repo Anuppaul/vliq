@@ -1,5 +1,5 @@
 // Fixed Milky material, intentionally independent of legacy GSettings:
-// native Bottom/Full/3-Part header = black 60%, Date/Quick Settings = white.
+// native Bottom/Full header = black 60%, Date/Quick Settings = white.
 // No grain, image URLs, shader or per-frame work.
 const HEADER_FILL='rgba(0,0,0,0.600)';
 const BOTTOM_FILL='rgba(245,249,255,0.600)';
@@ -25,9 +25,6 @@ export function buildMilkyAppearanceCss(state = {}) {
     if (!state.milky)
         return '';
     const headers=[
-        ...['panelLeft','panelCenter','panelRight'].map(id =>
-            '.vliq-global-milky #panel.vliq-three-islands #' + id +
-            '.vliq-panel-island'),
         '.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-full-header',
         '.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-full-header.vliq-top-header-ready',
         '.vliq-global-milky #panel.vliq-liquid-top-panel.vliq-bottom-taskbar',
@@ -57,7 +54,6 @@ export function buildMilkyAppearanceCss(state = {}) {
         '.vliq-global-milky .vliq-app-preview-card.vliq-liquid-shell-card',
         '.vliq-global-milky .vliq-native-notification-glass',
         '.vliq-global-milky .vliq-milky-osd',
-        '.vliq-global-milky .vliq-orb-face-v2',
         '.vliq-global-milky .vliq-app-button',
         '.vliq-global-milky .vliq-spotlight-glass-entry',
         '.vliq-global-milky .vliq-spotlight-glass-results',
@@ -66,16 +62,10 @@ export function buildMilkyAppearanceCss(state = {}) {
         '.vliq-global-milky #overviewGroup .window-close.vliq-window-close-shared-glass',
         '.vliq-global-milky #overviewGroup .window-icon.vliq-window-icon-shared-glass',
     ];
-    const inactive=['panelLeft','panelCenter','panelRight'].map(id =>
-        '.vliq-global-milky #panel.vliq-three-islands #' + id +
-        '.vliq-panel-island.vliq-panel-island-inactive');
     return fixedSurfaceCss(headers.filter(s=>!s.includes('vliq-bottom-taskbar')),milkyPaintTokens('header')) +
         fixedSurfaceCss(headers.filter(s=>s.includes('vliq-bottom-taskbar')),milkyPaintTokens('bottom')) +
         fixedSurfaceCss([...popups,...otherLiquidSurfaces],
-            milkyPaintTokens('popup')) +
-        fixedSurfaceCss(inactive,{
-            fill:'transparent',rim:'none',
-        });
+            milkyPaintTokens('popup'));
 }
 
 // St.Widget inline paint bypasses stylesheet load order. These role-specific
@@ -97,22 +87,11 @@ export function milkyCardActors(panel,islands,_state={}) {
     };
     add(panel.statusArea?.quickSettings?.menu?.box,'popup');
     add(panel.statusArea?.dateMenu?.menu?.box,'popup');
-    const mode=islands?._layoutMode ??
-        (panel.has_style_class_name?.('vliq-bottom-taskbar')
-            ?'bottom':panel.has_style_class_name?.('vliq-three-islands')
-                ?'split':'full');
-    if(mode==='full'||mode==='bottom')
-        add(panel,mode==='bottom'?'bottom':'header');
-    else if(mode==='split'){
-        for(const actor of [panel._leftBox,panel._centerBox,panel._rightBox]){
-            if(actor?.has_style_class_name?.('vliq-panel-island') &&
-                !actor?.has_style_class_name?.('vliq-panel-island-inactive'))
-                add(actor,'header');
-        }
-    }
+    const bottom = islands?._layoutMode === 'bottom' ||
+        panel.has_style_class_name?.('vliq-bottom-taskbar');
+    add(panel, bottom ? 'bottom' : 'header');
     return result;
 }
-
 
 export class MilkyActorPainter {
     constructor() {

@@ -160,7 +160,6 @@ def verify(payload: dict[str, bytes]) -> dict[str, str]:
         "prefs.js",
         "stylesheet.css",
         "runtime.js",
-        "orbThemeRuntime.js",
         "quickBrightness.js",
         "displayColor.js",
         "icons/display-color-symbolic.svg",

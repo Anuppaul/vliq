@@ -22,8 +22,6 @@ const surfaces = [
     '.vliq-liquid-shell-card',                 // modal, Alt+Tab, dialogs
     '.vliq-app-preview-card.vliq-liquid-shell-card',
     '.vliq-native-notification-glass',         // top notification banners
-    '.vliq-orb-face-v2',                       // launcher orb
-    '.vliq-app-button',                        // Orb app buttons
     '.vliq-spotlight-glass-entry',
     '.vliq-spotlight-glass-results',
     '.vliq-milky-osd',                         // volume/brightness OSD
@@ -60,7 +58,7 @@ assert.match(notifications, /this\._syncMilkyBannerPaint\(\s*material,\s*this\._
     'new banner in already-selected Milky must be white immediately');
 assert.match(cards,/const CARD_CLASS = 'vliq-liquid-shell-card'/);
 assert.match(popups,/const GLASS_CLASS = 'vliq-liquid-popup-content'/);
-assert.match(native,/buildMilkyAppearanceCss\(state\)/);
+assert.doesNotMatch(native,/buildMilkyAppearanceCss\(state\)/);
 assert.doesNotMatch(actual,/url\(|background-repeat:\s*repeat/,
     'no Grain or new texture render');
 assert.equal(buildMilkyAppearanceCss({milky:false}), '');
@@ -109,19 +107,13 @@ assert.equal(actor.style,transparentStyle,
 assert.equal(material.useDarkText,null);
 assert.equal(samples,1,'Liquid/Frosted resumes adaptive foreground sampling');
 
-// Shader-independent backend must produce GNOME CSS *newlines*, not literal
-// escaped "\\n" text that causes St.Theme to reject the stylesheet.
-const methodStart=native.indexOf('    _milkyCss(state) {');
-const methodEnd=native.indexOf('    _syncMilkyNativeActors(state) {',methodStart);
-assert.ok(methodStart>0&&methodEnd>methodStart);
-const nativeCss=new Function('milkyPaintTokens','buildMilkyAppearanceCss',
-    'return ({'+native.slice(methodStart,methodEnd)+'})._milkyCss;')(
-    milkyPaintTokens,buildMilkyAppearanceCss).call({}, {milky:true});
-assert.match(nativeCss,/\.vliq-native-css\.vliq-global-milky \.notification-banner/);
-assert.match(nativeCss,/\.vliq-native-css\.vliq-global-milky \.popup-menu-content/);
-assert.match(nativeCss,/\.vliq-native-css\.vliq-global-milky \.switcher-list/);
-assert.match(nativeCss,/\.vliq-native-css\.vliq-global-milky \.osd-window/);
-assert.doesNotMatch(nativeCss,/\\n/,
-    'Native CSS rules must be separated by actual newlines, not literal slash-n');
+const blackRule = css.split('}').find(rule =>
+    rule.includes('.vliq-native-css.vliq-native-css-dark #panel.vliq-liquid-top-panel.vliq-full-header') &&
+    rule.includes('background-color: #000000 !important'));
+assert.ok(blackRule);
+for (const selector of ['.vliq-bottom-taskbar', '.notification-banner',
+    '.popup-menu-content', '.switcher-list', '.osd-window', '.datemenu-popover',
+    '.quick-settings', '.dash-background'])
+    assert.ok(blackRule.includes(selector), selector);
 
-console.log('Milky parity: notifications, popup/app menus, dialogs, previews, Orb, Spotlight, Dock, OSD and overview; headers black, all other Liquid surfaces white PASS.');
+console.log('Milky parity: notifications, popup/app menus, dialogs, previews, Spotlight, Dock, OSD and overview; headers black, all other Liquid surfaces white PASS.');

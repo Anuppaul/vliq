@@ -1,9 +1,9 @@
 # Publishing VLIQ on GNOME Extensions
 
-**Status: preparing first submission, not approved or published.**
+[VLIQ version 1](https://extensions.gnome.org/review/79377) is awaiting review.
 
 This guide describes the source package, reproducible release build, local
-checks, first EGO upload, and reviewer handoff. It does **not** imply that GNOME
+checks, EGO upload, and reviewer handoff. It does **not** imply that GNOME
 has accepted the extension.
 
 ## Official target
@@ -95,7 +95,7 @@ Before uploading a version:
       Store-built inner ZIP, verify that the extension loads and Preferences
       opens **without** running `gnome-shell/install.sh`.
 - [ ] On GNOME 50, verify Liquid Glass, Frosted Crystal, Milky Glass, original wallpaper,
-      Orb, Spotlight, Calendar, Quick Settings, Dock
+      Spotlight, Calendar, Quick Settings, Dock
       autohide, GNOME Overview and clean **disable/re-enable**.
 - [ ] Test wallpaper change, multi-monitor, app windows behind native
       popups, and rapid open/close transitions with no persistent black

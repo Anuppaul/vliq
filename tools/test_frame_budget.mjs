@@ -16,7 +16,7 @@ assert.equal(frameDue(1000000, 0, 24), true);
 assert.equal(frameDue(1010000, 1000000, 24), false);
 assert.equal(frameDue(1040000, 1000000, 24), false);
 assert.equal(frameDue(1042000, 1000000, 24), true);
-// An expanded Orb page never waits longer than its 30 FPS region budget.
+// A multi-region surface never waits longer than its 30 FPS region budget.
 assert.equal(frameDue(1020000, 1000000, 30), false);
 assert.equal(frameDue(1034000, 1000000, 30), true);
 // A monotonic clock reset must not stall a visible glass surface.

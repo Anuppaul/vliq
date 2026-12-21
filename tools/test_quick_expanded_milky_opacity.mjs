@@ -34,14 +34,7 @@ function body(source, selector) {
 for (const sheet of [
     css,
     buildMilkyAppearanceCss({milky: true}),
-    native,
 ]) {
-    if (sheet === native) {
-        // The shader-free backend transforms the shared selectors; it must
-        // not invent a second, weaker 18%-alpha overlay material.
-        assert.match(sheet, /buildMilkyAppearanceCss\(state\)/);
-        continue;
-    }
     const rule = body(sheet, expanded);
     assert.ok(rule.includes('background-color: ' + expected + ' !important;'),
         'expanded Wi-Fi/Wired/Bluetooth/Power menus must retain 92% white opacity');

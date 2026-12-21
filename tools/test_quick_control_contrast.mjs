@@ -296,7 +296,7 @@ function testBottomTaskbarContrast(css) {
             assert.equal(computed(panel, sheet)['background-color'], 'rgba(245,249,255,0.60)', name + ' Milky background');
         if (hostClasses.includes('vliq-native-taskbar-dark')) {
             const popup = actor('StBoxLayout', 'popup-menu-content quick-settings', host);
-            assert.equal(computed(popup, sheet)['background-color'], 'rgba(29, 31, 35, 0.97)', 'Native Dark Quick Settings background stays unchanged');
+            assert.equal(computed(popup, sheet)['background-color'], '#000000', 'Native Dark Quick Settings background stays unchanged');
             assert.equal(computed(actor('StLabel', '', popup), sheet).color, '#F9F6F2', 'Native Dark Quick Settings text stays unchanged');
         }
     }

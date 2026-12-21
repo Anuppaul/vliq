@@ -43,7 +43,6 @@ jobs:
             tools/test_single_glass_paint.mjs \
             tools/test_wallpaper_retired.mjs \
             tools/test_frame_budget.mjs \
-            tools/test_orb_transitions.mjs \
             tools/test_native_dock_autohide.mjs \
             tools/test_glass_flicker.mjs \
             tools/test_native_dock_settings.mjs \
@@ -67,7 +66,6 @@ jobs:
             tools/test_calendar_flat_cards.mjs \
             tools/test_popup_hover_card_parity.mjs \
             tools/test_global_header_popup_parity.mjs \
-            tools/test_three_part_main_card.mjs \
             tools/test_quick_premium_spacing.mjs \
             tools/test_quick_expanded_milky_opacity.mjs \
             tools/test_quick_first_click.mjs \
@@ -76,7 +74,6 @@ jobs:
             tools/test_quick_brightness.mjs \
             tools/test_native_css_renderer.mjs \
             tools/test_native_taskbar_composition.mjs \
-            tools/test_native_milky_controls.mjs \
             tools/test_milky_actor_paint.mjs \
             tools/test_milky_fixed_roles.mjs \
             tools/test_milky_liquid_surface_parity.mjs \
@@ -84,6 +81,7 @@ jobs:
             tools/test_store_bootstrap_async.mjs \
             tools/test_bootstrap_lifecycle.mjs \
             tools/test_preview_glass.mjs \
+            tools/test_overview_transitions.mjs \
             tools/test_top_bar_islands.mjs \
             tools/test_bottom_taskbar.mjs \
             tools/test_bottom_taskbar_preview.mjs \
@@ -94,7 +92,6 @@ jobs:
             tools/test_bottom_taskbar_date_contrast.mjs \
             tools/test_desktop_layout_preferences.mjs \
             tools/test_widgets_removed.mjs \
-            tools/test_preview_layout.mjs \
             tools/test_liquid_optics.mjs \
             tools/test_frosted_crystal.mjs \
             tools/test_liquid_frosted_milky_white.mjs \
