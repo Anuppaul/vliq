@@ -52,6 +52,7 @@ export class BottomTaskbar {
         this._originalCenterTranslation = 0;
         this._placingPanel = false;
         this._dockPaint = new Map();
+        this._suppressedDockStruts = new WeakSet();
         this._dockVisibilityWatchers = new Map();
         this._dockConcealingActors = new Set();
         this._dockRootCache = new WeakMap();
@@ -407,6 +408,8 @@ export class BottomTaskbar {
                 // and avoid one-frame flashing at the top edge.
                 [box, 'notify::allocation', () => this._placePanel()],
                 [this._display, 'workareas-changed', () => {
+                    // Ubuntu Dock can re-register the same root as fixed chrome.
+                    this._dockRootCache = new WeakMap();
                     this._previewManager?.close();
                     this._placePanel();
                     this._syncCenterAlignment();
@@ -1066,6 +1069,14 @@ export class BottomTaskbar {
         if (root === panelBox || root === this._panel ||
             root.contains(panelBox) || root.contains(this._panel))
             return null;
+        // GNOME 50 reserves fixed chrome even when the actor is hidden.
+        // Only the bottom panel should determine maximized window bounds.
+        const chrome = this._layout._trackedActors?.find(item => item.actor === root);
+        if (chrome?.affectsStruts) {
+            this._suppressedDockStruts.add(chrome);
+            chrome.affectsStruts = false;
+            this._layout._queueUpdateRegions();
+        }
         this._dockRootCache.set(container, {
             parent: directParent,
             root,
@@ -1251,6 +1262,13 @@ export class BottomTaskbar {
             } catch {}
         }
         this._dockPaint.clear();
+        // Restore only registrations we changed that still belong to Shell.
+        for (const chrome of this._layout?._trackedActors ?? []) {
+            if (this._suppressedDockStruts.delete(chrome)) {
+                chrome.affectsStruts = true;
+                this._layout._queueUpdateRegions();
+            }
+        }
         this._dockRootCache = new WeakMap();
         this._lastMenuReconcileUs = 0;
         this._enabled = false;

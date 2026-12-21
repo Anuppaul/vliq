@@ -618,7 +618,7 @@ export default class VLIQPreferences extends ExtensionPreferences {
         const backendValues = ['auto', 'native-css'];
         const backendRow = new Adw.ComboRow({
             title: 'Rendering backend',
-            subtitle: 'Auto uses GPU effects when available. Native CSS uses solid black panels and menus without shaders.',
+            subtitle: 'Auto uses GPU effects when available. Native CSS uses black panels and keeps the system menu theme.',
             model: Gtk.StringList.new([
                 'Auto (GPU with fallback)',
                 'Native CSS (Ubuntu Black)',
