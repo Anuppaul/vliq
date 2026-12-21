@@ -18,6 +18,75 @@ const DOCK_PREVIEW_RESCAN_MS = 1400;
 const RUNTIME_SINGLETON_KEY = '__vliqDesktopActiveRuntime';
 const VLIQ_SCHEMA_ID = 'org.gnome.shell.extensions.vliq';
 
+// Ubuntu ships separate icon themes for each Yaru accent. Wallpaper tools
+// can change the desktop accent without selecting the corresponding icons.
+function watchYaruAccent(preferences) {
+    const variants = {
+        blue: '-blue', teal: '-prussiangreen', green: '-olive',
+        yellow: '-yellow', orange: '', red: '-red', pink: '-magenta',
+        purple: '-purple', slate: '-sage', brown: '-wartybrown',
+    };
+    let desktop = null;
+    let accentId = 0;
+    let original = null;
+    let applied = null;
+
+    function sync() {
+        const current = desktop.get_string('icon-theme');
+        const suffix = current.endsWith('-dark') ? '-dark' : '';
+        if (!Object.values(variants).some(v => current === 'Yaru' + v + suffix))
+            return;
+
+        const variant = variants[desktop.get_string('accent-color')];
+        if (variant === undefined || !desktop.is_writable('icon-theme'))
+            return;
+        const target = 'Yaru' + variant + suffix;
+        if (current === target)
+            return;
+        const installed = GLib.get_system_data_dirs().some(dir =>
+            GLib.file_test(GLib.build_filenamev([dir, 'icons', target, 'index.theme']),
+                GLib.FileTest.IS_REGULAR));
+        if (!installed)
+            return;
+        if (current !== applied)
+            original = desktop.get_user_value('icon-theme');
+        if (desktop.set_string('icon-theme', target))
+            applied = target;
+    }
+
+    function stop() {
+        if (!desktop)
+            return;
+        desktop.disconnect(accentId);
+        if (desktop.get_string('icon-theme') === applied && desktop.is_writable('icon-theme')) {
+            if (original)
+                desktop.set_value('icon-theme', original);
+            else
+                desktop.reset('icon-theme');
+        }
+        desktop = original = applied = null;
+    }
+
+    function update() {
+        if (!preferences.get_boolean('sync-yaru-icons')) {
+            stop();
+            return;
+        }
+        if (desktop)
+            return;
+        desktop = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        accentId = desktop.connect('changed::accent-color', sync);
+        sync();
+    }
+
+    const id = preferences.connect('changed::sync-yaru-icons', update);
+    update();
+    return () => {
+        preferences.disconnect(id);
+        stop();
+    };
+}
+
 function createCanonicalVLIQSettings(uuid) {
     const schemaDir = GLib.build_filenamev([
         GLib.get_user_data_dir(),
@@ -107,6 +176,8 @@ export default class VLIQRuntime extends Extension {
         this._searchSurfaceManager =
             new SearchSurfaceManager();
         this._searchSurfaceManager.setup();
+
+        this._stopYaruSync = watchYaruAccent(this._settings);
 
         // A CSS-only backend is a first-class option, not a last-resort
         // broken-theme state. Auto chooses optics when initialization works,
@@ -381,6 +452,10 @@ export default class VLIQRuntime extends Extension {
         this._rendererSettingsChangedId = 0;
         if (signal)
             step('renderer settings', () => this._settings.disconnect(signal));
+        if (this._stopYaruSync) {
+            step('Yaru icons', this._stopYaruSync);
+            this._stopYaruSync = null;
+        }
         step('Dock hooks', () => this._cleanupDockHoverPreviews());
         step('window preview', () => this._globalWindowPreview?.destroy());
         this._globalWindowPreview = null;

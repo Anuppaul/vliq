@@ -175,6 +175,11 @@ export default class VLIQPreferences extends ExtensionPreferences {
             'preferences-desktop-appearance-symbolic'
         );
 
+        const icons = new Adw.PreferencesGroup({title: 'Ubuntu Icons'});
+        appearancePage.add(icons);
+        addSwitch(icons, settings, 'sync-yaru-icons', 'Match Yaru icons to accent color',
+            'Switch the system Yaru icon theme when the desktop accent changes, including wallpaper updates. Other icon themes are left unchanged.');
+
         // Independent styles: choosing Frosted Crystal never rewrites the
         // existing Liquid v10 Advanced optics or user tint/blur preferences.
         // Gio.Settings makes this switch persistent and live while Shell runs.

@@ -22,6 +22,11 @@
       <summary>Runtime hot-swap error status</summary>
     </key>
 
+    <key name="sync-yaru-icons" type="b">
+      <default>false</default>
+      <summary>Match the Ubuntu Yaru icon theme to the desktop accent</summary>
+    </key>
+
     <key name="app-preview-size" type="i">
       <default>100</default>
       <range min="50" max="180"/>
