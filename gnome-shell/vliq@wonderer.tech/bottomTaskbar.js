@@ -7,6 +7,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {BottomTaskbarPreview} from './bottomTaskbarPreview.js';
 
@@ -355,7 +356,10 @@ export class BottomTaskbar {
                     child: icon,
                 });
                 this._start.connect('clicked', () => {
-                    Main.overview.showApps();
+                    if (Main.overview.visibleTarget)
+                        Main.overview.hide();
+                    else
+                        Main.overview.showApps();
                 });
                 (this._centerGroup ?? panel._centerBox)
                     .insert_child_at_index(this._start, 0);
@@ -421,6 +425,7 @@ export class BottomTaskbar {
                     this._previewManager?.close()],
                 [this._appSystem, 'installed-changed', () => this._refreshApps()],
                 [this._appSystem, 'app-state-changed', () => this._refreshApps()],
+                [this._settings, 'changed::taskbar-app-order', () => this._refreshApps()],
                 [this._shellSettings, 'changed::favorite-apps',
                     () => this._refreshApps()],
                 // Existing native indicators should keep their arrow
@@ -823,6 +828,76 @@ export class BottomTaskbar {
             dot.set_style(style);
     }
 
+    _moveApp(source, targetId) {
+        if (!this._enabled || !this._settings || source?.taskbar !== this || this._cancelledDrop)
+            return false;
+        const ids = this._appStrip.get_children().map(button => button._delegate.id);
+        const from = ids.indexOf(source.id);
+        const to = ids.indexOf(targetId);
+        if (from < 0 || to < 0 || from === to)
+            return false;
+        ids.splice(from, 1);
+        ids.splice(to, 0, source.id);
+
+        // Keep slots for closed apps without pinning them in GNOME Favorites.
+        const saved = this._settings.get_strv('taskbar-app-order');
+        const visible = new Set(ids);
+        const order = [...new Set([...saved, ...ids])];
+        let next = 0;
+        return this._settings.set_strv('taskbar-app-order',
+            order.map(id => visible.has(id) ? ids[next++] : id));
+    }
+
+    _makeAppDraggable(item, icon) {
+        const {button} = item;
+        const id = item.app.get_id();
+        const delegate = {
+            taskbar: this,
+            id,
+            getDragActor: () => {
+                item.dragIcon = item.app.create_icon_texture(APP_ICON_SIZE);
+                return item.dragIcon;
+            },
+            getDragActorSource: () => icon,
+            handleDragOver: source => source?.taskbar === this && source.id !== id
+                ? DND.DragMotionResult.MOVE_DROP : DND.DragMotionResult.NO_DROP,
+            acceptDrop: source => this._moveApp(source, id),
+        };
+        button._delegate = delegate;
+        const draggable = DND.makeDraggable(button);
+        draggable.connect('drag-begin', () => {
+            this._previewManager?.close();
+            this._draggingItem = item;
+            button.opacity = 100;
+        });
+        // Escape can precede button release while GNOME animates snap-back.
+        draggable.connect('drag-cancelled', () => {
+            // Stop GNOME 50 from starting a second snap-back on that release.
+            if (this._draggingItem !== item || this._cancelledDrop)
+                return;
+            this._cancelledDrop = {
+                dragDrop: event => event.dropActor === item.dragIcon
+                    ? DND.DragDropResult.FAILURE : DND.DragDropResult.CONTINUE,
+            };
+            DND.addDragMonitor(this._cancelledDrop);
+        });
+        draggable.connect('drag-end', () => {
+            item.dragIcon = null;
+            if (this._draggingItem === item)
+                this._clearAppDrag();
+            if (this._appItems.get(id) === item)
+                button.opacity = 255;
+        });
+    }
+
+    _clearAppDrag() {
+        this._draggingItem = null;
+        if (this._cancelledDrop) {
+            DND.removeDragMonitor(this._cancelledDrop);
+            this._cancelledDrop = null;
+        }
+    }
+
     _refreshApps() {
         if (!this._enabled || !this._appStrip)
             return;
@@ -873,6 +948,13 @@ export class BottomTaskbar {
         }
         for (const app of running)
             add(app);
+
+        const saved = this._settings?.get_strv('taskbar-app-order') ?? [];
+        if (saved.length) {
+            const ranks = new Map(saved.map((id, index) => [id, index]));
+            ordered.sort((a, b) => (ranks.get(a.get_id()) ?? saved.length) -
+                (ranks.get(b.get_id()) ?? saved.length));
+        }
 
         // Reconcile by stable desktop-file ID rather than rebuilding the
         // complete strip whenever a Shell.App switches RUNNING/STOPPED.
@@ -948,15 +1030,17 @@ export class BottomTaskbar {
                     track_hover: true,
                 });
                 item = {app, button, dot, badge};
+                this._makeAppDraggable(item, icon);
                 // Resolve the current Shell.App when clicked. The shell can
                 // refresh AppSystem references while an actor remains stable.
                 button.connect('clicked', () => {
                     this._previewManager?.close();
                     this._activateApp(item.app);
                 });
-                button.connect('notify::hover', () =>
-                    this._previewManager?.onButtonHover(item,
-                        button.get_hover() ?? button.hover ?? false));
+                button.connect('notify::hover', () => {
+                    if (!this._draggingItem)
+                        this._previewManager?.onButtonHover(item, button.get_hover());
+                });
                 this._appItems.set(id, item);
                 this._appStrip.insert_child_at_index(button, index);
             } else {
@@ -1216,6 +1300,7 @@ export class BottomTaskbar {
         this._previewManager = null;
         try { this._start?.destroy(); } catch {}
         try { this._appStrip?.destroy(); } catch {}
+        this._clearAppDrag();
         this._appItems.clear();
         this._runningDotInk = null;
         try { this._centerGroup?.destroy(); } catch {}
