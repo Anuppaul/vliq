@@ -242,6 +242,11 @@ function fixture({missingPanel = false, missingRight = false,
         '{MilkyActorPainter, milkyCardActors, milkyPaintTokens, buildMilkyAppearanceCss}');
     const PanelGlassSurface = load('panelGlass.js', {GLib, frameDue, console: quiet}, 'PanelGlassSurface');
     const BottomTaskbar = load('bottomTaskbar.js', {GLib, Gio, St, Main, global,
+        DND: {makeDraggable(button) {
+            const gesture = new Actor();
+            button.connect('destroy', () => gesture.destroy());
+            return gesture;
+        }},
         Clutter: {ActorAlign: {CENTER: 1, END: 2, START: 3}, BinLayout: class {}},
         Shell: {AppSystem: {get_default: () => appSystem}}, console: quiet,
         BottomTaskbarPreview: class {close() {} closeForItem() {} destroy() {}},

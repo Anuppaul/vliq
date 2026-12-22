@@ -213,7 +213,11 @@ const notificationTray = new Actor();
 notificationTray.sources = [];
 notificationTray.getSources = () => notificationTray.sources;
 const Main = {panel, layoutManager: layout, messageTray: notificationTray,
-    overview: {showApps() {launches++;}},
+    overview: {
+        visibleTarget: false,
+        showApps() {launches++; this.visibleTarget = true;},
+        hide() {this.visibleTarget = false;},
+    },
     activateWindow(window) {
         activatedWindow = window;
         window.activate();
@@ -231,15 +235,32 @@ class MockTaskbarPreview {
     close() {this.closed++;}
     destroy() {this.destroyed = true;this.close();}
 }
+let dragMonitor = null;
 const BottomTaskbar = new Function(
     'St','Clutter','Gio','GLib','Shell','Main','global','console',
-    'BottomTaskbarPreview',
+    'BottomTaskbarPreview', 'DND',
     source + '\nreturn BottomTaskbar;'
 )(St,Clutter,{Settings: class extends Actor {}},glib,
     {AppSystem: {get_default: () => appSystem}},Main,
-    {stage, display}, {warn() {}, log() {}}, MockTaskbarPreview);
+    {stage, display}, {warn() {}, log() {}}, MockTaskbarPreview, {
+        makeDraggable: button => button.gesture = new Actor(),
+        DragMotionResult: {MOVE_DROP: 2, NO_DROP: 0},
+        DragDropResult: {FAILURE: 0, CONTINUE: 2},
+        addDragMonitor(monitor) {dragMonitor = monitor;},
+        removeDragMonitor(monitor) {assert.equal(monitor, dragMonitor); dragMonitor = null;},
+    });
 const launcherHovers=[];
+let savedOrder = [];
+const layoutSettings = new Actor();
+layoutSettings.get_strv = () => savedOrder;
+layoutSettings.set_strv = (key, value) => {
+    assert.equal(key, 'taskbar-app-order');
+    savedOrder = value;
+    layoutSettings.emit('changed::' + key);
+    return true;
+};
 const taskbar = new BottomTaskbar({
+    settings: layoutSettings,
     panel, layout, appSystem, shellSettings,
     getDockEntries: () => dockEntries,
     onLauncherHover: (actor, hovered) =>
@@ -573,6 +594,35 @@ assert.equal(dockPanelSurface.visible, false,
 assert.ok(dockPanelSurface.hideCalls >= 1);
 taskbar._start.emit('clicked');
 assert.equal(launches, 1, 'VLIQ Start opens applications');
+taskbar._start.emit('clicked');
+assert.equal(Main.overview.visibleTarget, false, 'second Start click closes Applications');
+assert.equal(launches, 1);
+const strip = taskbar._appStrip;
+const [a, b, c] = strip.get_children();
+a.gesture.emit('drag-begin');
+assert.equal(a.opacity, 100);
+assert.equal(c._delegate.handleDragOver(a._delegate), 2);
+const dragIcon = a._delegate.getDragActor();
+a.gesture.emit('drag-cancelled');
+assert.equal(dragMonitor.dragDrop({dropActor: dragIcon}), 0);
+assert.equal(dragMonitor.dragDrop({dropActor: {}}), 2);
+assert.equal(c._delegate.acceptDrop(a._delegate), false, 'release during snap-back');
+a.gesture.emit('drag-end', 0, false);
+assert.equal(dragMonitor, null);
+assert.equal(a.opacity, 255);
+assert.deepEqual(savedOrder, [], 'cancelled drag leaves order untouched');
+assert.equal(c._delegate.acceptDrop({}), false, 'ignore unrelated drags');
+a.gesture.emit('drag-begin');
+assert.equal(c._delegate.acceptDrop(a._delegate), true);
+a.gesture.emit('drag-end', 0, true);
+assert.deepEqual(strip.get_children(), [b, c, a]);
+assert.deepEqual(savedOrder, ['beta.desktop', 'gamma.desktop', 'alpha.desktop']);
+taskbar._refreshApps();
+assert.deepEqual(strip.get_children(), [b, c, a]);
+assert.equal(b._delegate.acceptDrop(a._delegate), true);
+assert.deepEqual(strip.get_children(), [a, b, c]);
+assert.deepEqual(favorites, ['alpha.desktop', 'beta.desktop']);
+layoutSettings.set_strv('taskbar-app-order', []);
 // Pinned/stopped app launches; running/minimized app restores and raises.
 const clickedPinnedButton = taskbar._appStrip.get_children()[0];
 const clickedPinnedDot = clickedPinnedButton.get_children()[0].get_children()[1];

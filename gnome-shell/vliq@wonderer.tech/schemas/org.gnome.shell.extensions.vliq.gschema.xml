@@ -69,6 +69,11 @@
       <summary>Diagnostic status of the Quick Settings brightness control</summary>
     </key>
 
+    <key name="taskbar-app-order" type="as">
+      <default>[]</default>
+      <summary>Desktop IDs in the preferred bottom taskbar order</summary>
+    </key>
+
     <key name="top-header-layout" type="s">
       <default>'full'</default>
       <choices>

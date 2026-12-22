@@ -347,8 +347,12 @@
     border: 0 !important;
     box-shadow: none !important;
 }
+/* Keep the gap inside each drop target so a release between icons lands. */
+#panel.vliq-bottom-taskbar .vliq-taskbar-app-button {
+    padding: 3px 7px;
+}
 #panel.vliq-bottom-taskbar .vliq-taskbar-apps {
-    spacing: 4px;
+    spacing: 0px;
     padding: 0px;
 }
 #panel.vliq-bottom-taskbar .vliq-taskbar-app-content {
